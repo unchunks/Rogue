@@ -1,66 +1,187 @@
 cmake_minimum_required(VERSION 3.15)
-project(RogueGame VERSION 1.0 LANGUAGES CXX)
 
-# C++標準の設定 (一般的なC++17を指定。必要に応じて変更してください)
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED True)
-
-# コンパイラごとのフラグ設定 (Makefileの -Wall に相当)
-if(MSVC)
-    # Windows/Visual Studio の場合
-    add_compile_options(/W3 /utf-8)
-else()
-    # GCC / Clang の場合
-    add_compile_options(-Wall -Wextra)
-endif()
-
-# SDL2と拡張ライブラリの検索
-# ※Windowsではパッケージマネージャ(vcpkg等)の利用を想定しています
-find_package(SDL2 CONFIG REQUIRED)
-find_package(SDL2_image CONFIG REQUIRED)
-find_package(SDL2_ttf CONFIG REQUIRED)
-find_package(SDL2_mixer CONFIG REQUIRED)
-
-# ソースファイルの収集 (Makefileの OBSRC = src/*.cpp に相当)
-# サブディレクトリも含むように GLOB_RECURSE を使用しています
-file(GLOB_RECURSE SOURCES "src/*.cpp")
-
-# メイン実行ファイルのターゲット (Makefileの OBJ_NAME = rogue に相当)
-add_executable(rogue ${SOURCES})
-
-# インクルードディレクトリの指定 (-I./src に相当)
-target_include_directories(rogue PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-
-# ライブラリのリンク (Makefileの -lSDL2 などに相当)
-target_link_libraries(rogue PRIVATE
-    SDL2::SDL2main
-    SDL2::SDL2
-    SDL2_image::SDL2_image
-    SDL2_ttf::SDL2_ttf
-    SDL2_mixer::SDL2_mixer
+project(RogueGame
+    VERSION 1.0
+    LANGUAGES CXX
 )
 
-# 【重要】実行ファイルと同じ階層に assets フォルダを自動コピーする
-# ゲーム起動時に画像や音声等のパスエラーを防ぐための処理です
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets")
-    add_custom_command(TARGET rogue POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${CMAKE_CURRENT_SOURCE_DIR}/assets"
-        "$<TARGET_FILE_DIR:rogue>/assets"
+# ---------------------------------------------------------------------------
+# Project options
+# ---------------------------------------------------------------------------
+option(ROGUE_BUILD_GAME "Build the playable SDL2 game executable" ON)
+
+include(CTest)
+option(ROGUE_BUILD_TESTS "Build the lightweight unit tests" ${BUILD_TESTING})
+
+option(ROGUE_COPY_ASSETS
+    "Copy the assets directory next to the built game executable"
+    ON
+)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# ---------------------------------------------------------------------------
+# Helper functions
+# ---------------------------------------------------------------------------
+function(rogue_enable_warnings target_name)
+    if(MSVC)
+        target_compile_options(${target_name} PRIVATE /W3 /utf-8)
+    else()
+        target_compile_options(${target_name} PRIVATE -Wall -Wextra)
+    endif()
+endfunction()
+
+# Prefer SDL2 package config files (vcpkg/MSYS2 provide these), but fall back
+# to pkg-config so Linux distributions and MSYS2 shells also work naturally.
+function(rogue_find_config_or_pkg out_var package_name pkg_config_name)
+    find_package(${package_name} CONFIG QUIET)
+
+    if(${package_name}_FOUND)
+        foreach(candidate ${ARGN})
+            if(TARGET ${candidate})
+                set(${out_var} ${candidate} PARENT_SCOPE)
+                return()
+            endif()
+        endforeach()
+    endif()
+
+    find_package(PkgConfig REQUIRED)
+    string(MAKE_C_IDENTIFIER "${package_name}" pkg_prefix)
+    set(pkg_prefix "ROGUE_PKG_${pkg_prefix}")
+    pkg_check_modules(${pkg_prefix} REQUIRED IMPORTED_TARGET ${pkg_config_name})
+    set(${out_var} "PkgConfig::${pkg_prefix}" PARENT_SCOPE)
+endfunction()
+
+# ---------------------------------------------------------------------------
+# Game target
+# ---------------------------------------------------------------------------
+if(ROGUE_BUILD_GAME)
+    rogue_find_config_or_pkg(ROGUE_SDL2_TARGET
+        SDL2
+        sdl2
+        SDL2::SDL2
+        SDL2::SDL2-static
+        SDL2::SDL2-shared
     )
+    rogue_find_config_or_pkg(ROGUE_SDL2_IMAGE_TARGET
+        SDL2_image
+        SDL2_image
+        SDL2_image::SDL2_image
+        SDL2_image::SDL2_image-static
+        SDL2_image::SDL2_image-shared
+    )
+    rogue_find_config_or_pkg(ROGUE_SDL2_TTF_TARGET
+        SDL2_ttf
+        SDL2_ttf
+        SDL2_ttf::SDL2_ttf
+        SDL2_ttf::SDL2_ttf-static
+        SDL2_ttf::SDL2_ttf-shared
+    )
+    rogue_find_config_or_pkg(ROGUE_SDL2_MIXER_TARGET
+        SDL2_mixer
+        SDL2_mixer
+        SDL2_mixer::SDL2_mixer
+        SDL2_mixer::SDL2_mixer-static
+        SDL2_mixer::SDL2_mixer-shared
+    )
+
+    set(ROGUE_SDL_LIBRARIES
+        ${ROGUE_SDL2_TARGET}
+        ${ROGUE_SDL2_IMAGE_TARGET}
+        ${ROGUE_SDL2_TTF_TARGET}
+        ${ROGUE_SDL2_MIXER_TARGET}
+    )
+
+    # SDL2main is needed by some Windows toolchains, but is absent for others
+    # and should remain optional.
+    set(ROGUE_SDL2MAIN_TARGET "")
+    if(TARGET SDL2::SDL2main)
+        set(ROGUE_SDL2MAIN_TARGET SDL2::SDL2main)
+    endif()
+
+    file(GLOB ROGUE_CORE_SOURCES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
+    )
+    list(REMOVE_ITEM ROGUE_CORE_SOURCES
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp"
+    )
+
+    add_library(rogue_core STATIC ${ROGUE_CORE_SOURCES})
+    rogue_enable_warnings(rogue_core)
+    target_include_directories(rogue_core
+        PUBLIC
+            "${CMAKE_CURRENT_SOURCE_DIR}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    )
+    target_link_libraries(rogue_core PUBLIC ${ROGUE_SDL_LIBRARIES})
+
+    add_executable(rogue "${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp")
+    rogue_enable_warnings(rogue)
+    target_link_libraries(rogue PRIVATE ${ROGUE_SDL2MAIN_TARGET} rogue_core)
+
+    if(ROGUE_COPY_ASSETS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets")
+        add_custom_command(TARGET rogue POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_directory
+                "${CMAKE_CURRENT_SOURCE_DIR}/assets"
+                "$<TARGET_FILE_DIR:rogue>/assets"
+            COMMENT "Copying game assets"
+            VERBATIM
+        )
+    endif()
+
+    install(TARGETS rogue RUNTIME DESTINATION bin)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets")
+        install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets/"
+            DESTINATION "share/rogue/assets"
+        )
+    endif()
 endif()
 
-# --- テスト用ターゲットのビルド (Makefileの test に相当) ---
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_AinB.cpp")
-    add_executable(test_run tests/test_AinB.cpp)
-    target_include_directories(test_run PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/tests/include
-        ${CMAKE_CURRENT_SOURCE_DIR}/src
+# ---------------------------------------------------------------------------
+# Tests
+#
+# These tests use the minimal SDL stubs in tests/include, so they can be built
+# even on machines where the real SDL2 development libraries are not installed.
+# ---------------------------------------------------------------------------
+if(ROGUE_BUILD_TESTS)
+    enable_testing()
+
+    add_executable(test_ainb
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_AinB.cpp"
     )
-    # ターミナルから `cmake --build . --target run_test` でテストを実行可能に
-    add_custom_target(run_test
-        COMMAND test_run
-        DEPENDS test_run
-        WORKING_DIRECTORY "$<TARGET_FILE_DIR:test_run>"
+    rogue_enable_warnings(test_ainb)
+    target_include_directories(test_ainb
+        PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/include"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src"
+            "${CMAKE_CURRENT_SOURCE_DIR}"
     )
+    add_test(NAME test_ainb COMMAND test_ainb)
+
+    add_executable(test_player
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_Player.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Player.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Character.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Tile.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/LTexture.cpp"
+    )
+    rogue_enable_warnings(test_player)
+    target_include_directories(test_player
+        PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/include"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src"
+            "${CMAKE_CURRENT_SOURCE_DIR}"
+    )
+    add_test(NAME test_player COMMAND test_player)
+
+    add_custom_target(run_tests
+        COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure
+        DEPENDS test_ainb test_player
+        USES_TERMINAL
+    )
+
+    # Backward-compatible convenience target matching the old Makefile name.
+    add_custom_target(run_test DEPENDS run_tests)
 endif()

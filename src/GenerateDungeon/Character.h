@@ -57,7 +57,7 @@ public:
 
 	/// @brief データ系座標を返す
     Ivec2 getDataPos() const {return Ivec2(static_cast<int>(mBox.x / TILE_W), static_cast<int>(mBox.y / TILE_H));}
-	
+
 	/// @brief 前方の座標を返す
     /// @return NO_DIRECTIONの場合は現在地を返す
 	Ivec2 getFrontDataPos();
@@ -65,15 +65,15 @@ public:
 
     /// @brief 向いている方向に移動。当たり判定も含む
     /// @param _tiles 当たり判定用の全タイルの配列
-    bool move(std::vector<class Tile> _tiles, const std::vector<class Character>& _otherCharacters);
-    
+    bool move(const std::vector<class Tile>& _tiles, const std::vector<class Character>& _otherCharacters);
+
     /// @brief 向いている方向に移動。当たり判定も含む
     /// @param _destination 移動先のデータ系座標
     /// @param _tiles 当たり判定用の全タイルの配列
-    bool moveTo(Ivec2 _destination, std::vector<Tile> _tiles, const std::vector<Character>& _otherCharacters);
+    bool moveTo(Ivec2 _destination, const std::vector<Tile>& _tiles, const std::vector<Character>& _otherCharacters);
     void setCamera(SDL_Rect& _camera);
     void render(SDL_Rect& _camera);
-    bool collided(std::vector<Tile> _tiles, Ivec2 _data_pos, std::vector<class Character> _otherCharacters);
+    bool collided(const std::vector<Tile>& _tiles, Ivec2 _data_pos, const std::vector<class Character>& _otherCharacters);
 
     static LTexture mCharTexture;
     // LTexture mCharTexture;
@@ -86,17 +86,17 @@ protected:
     /// @brief 矩形とタイルの衝突判定
     /// @param _tiles 全タイルの配列
     /// @param _data_pos 対象のデータ系座標
-    bool touchWall(std::vector<Tile> _tiles, Ivec2 _data_pos);
+    bool touchWall(const std::vector<Tile>& _tiles, Ivec2 _data_pos);
 
     /// @brief キャラとキャラの衝突判定
-    /// @param _otherCharacters 
-    /// @param _data_pos 
+    /// @param _otherCharacters
+    /// @param _data_pos
     /// @return 当たっていたらtrue
     bool touchChars(const std::vector<class Character>& _otherCharacters, Ivec2 _data_pos);
 
     /// @brief キャラとキャラの衝突判定
-    /// @param _otherCharacter 
-    /// @param _data_pos 
+    /// @param _otherCharacter
+    /// @param _data_pos
     /// @return 当たっていたらtrue
     bool touchChar(const class Character & _otherCharacter, Ivec2 _data_pos);
 

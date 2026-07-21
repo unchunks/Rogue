@@ -17,7 +17,7 @@ Tile::Tile( int x, int y, CELL_TYPE tileType )
     mType = tileType;
 }
 
-void Tile::render( SDL_Rect& camera )
+void Tile::render( SDL_Rect& camera ) const
 {
 	//タイルが画面上にある場合s
     if( AinB( mBox, camera) )
@@ -27,12 +27,12 @@ void Tile::render( SDL_Rect& camera )
     }
 }
 
-CELL_TYPE Tile::getType()
+CELL_TYPE Tile::getType() const
 {
     return mType;
 }
 
-SDL_Rect Tile::getBox()
+SDL_Rect Tile::getBox() const
 {
     return mBox;
 }

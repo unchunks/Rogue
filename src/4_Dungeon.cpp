@@ -134,17 +134,7 @@ void Dungeon::Input(SDL_Event event)
         //     break;
         // case SDLK_t:    // ランダムな位置にワープ
         //     player.isMoved = false;
-        //     switch (gNowScene)
-        //     {
-        //         case DUNGEON_AREA_DIVIDE:
-        //             player.setDataPos(getRandomDataPos(area_divide.getRoomNum()));
-        //             break;
-        //         case DUNGEON_RRA:
-        //             player.setDataPos(getRandomDataPos(rra.getRoomNum()));
-        //             break;
-        //         default:
-        //             break;
-        //     }
+        //     player.setDataPos(getRandomDataPos());
         //     break;
         // case SDLK_e:    // 敵の近くにワープ
         //     player.isMoved = false;
@@ -198,8 +188,9 @@ void Dungeon::Update()
         // }
         if( (player.onTileCenter()) && ( isOtherPos( player.getFrontDataPos() ) >= 0 ) )
         {
+            // attack() はダメージを適用する副作用を持つため、一度だけ呼ぶ。
+            // 以前は2回呼ばれており、ダメージが二重に入っていた。
             log.addText(player.attack(whichEnemy(player.getFrontDataPos())));
-            player.attack(whichEnemy(player.getFrontDataPos()));
         }
         else
         {
@@ -282,8 +273,8 @@ GOTO_FOUND:
                     // 隣り合っている場合は攻撃
                     if (e.adjacent(player) != NO_DIRECTION)
                     {
+                        // attack() は副作用を持つため一度だけ呼ぶ（二重ダメージ防止）。
                         log.addText(e.attack(player));
-                        e.attack(player);
                         break;
                     }
 
@@ -339,22 +330,7 @@ GOTO_FOUND:
                         "　VIT:" + std::to_string(player.getVIT())
                     );
                 }
-                ENEMY_TYPE new_e_type = static_cast<ENEMY_TYPE>(random_num(random_engine) % static_cast<int>(ENEMY_TYPE_NUMBER));
-                e = Enemy(new_e_type, e.ID);
-                e.sprile_clips = enemy_sprite_clips.at(static_cast<int>(new_e_type));
-                Ivec2 data_pos;
-                switch (gNowScene)
-                {
-                    case DUNGEON_AREA_DIVIDE:
-                        data_pos = getRandomDataPos(area_divide.getRoomNum());
-                        break;
-                    case DUNGEON_RRA:
-                        data_pos = getRandomDataPos(rra.getRoomNum());
-                        break;
-                    default:
-                        break;
-                }
-                e.setDataPos(data_pos);
+                e = EnemyFactory::createRandom(e.ID, enemy_sprite_clips, getRandomDataPos());
             }
             // std::cout << "\n\n";
             // SDL_Log("Input: 現在%dターン目", turn);
@@ -379,7 +355,7 @@ void Dungeon::Output()
     if (!in_dungeon || go_next_floor)
         return;
 
-    for (auto tile : tileSet)
+    for (const auto& tile : tileSet)
         tile.render(camera);
 
     player.render(camera);
@@ -468,24 +444,12 @@ void Dungeon::InitDungeon()
         log.addText("ついに最下層に到達した！");
     }
 
-    // 選択した方法でダンジョンを生成
-    switch (gNowScene)
-    {
-    case DUNGEON_AREA_DIVIDE:
-        area_divide.generate();
-        for (int y = 0; y < FLOOR_H; y++)
-            for (int x = 0; x < FLOOR_W; x++)
-                floor[y][x] = area_divide.buff[y + 1][x + 1];
-        break;
-    case DUNGEON_RRA:
-        rra.generate();
-        for (int y = 0; y < FLOOR_H; y++)
-            for (int x = 0; x < FLOOR_W; x++)
-                floor[y][x] = rra.buff[y + 1][x + 1];
-        break;
-    default:
-        break;
-    }
+    // GoF Strategy:
+    // 選択されたシーンに応じて生成アルゴリズムを差し替える。
+    // Dungeon 本体は AreaDivide / RRA の具体型を直接扱わない。
+    dungeonGenerator = DungeonGenerationStrategyFactory::create(gNowScene);
+    dungeonGenerator->generate();
+    dungeonGenerator->copyTo(floor);
 
     // タイルマップを読み込み
     if (!setTiles())
@@ -493,17 +457,7 @@ void Dungeon::InitDungeon()
 
     Ivec2 data_pos;
     // SDL_Log("InitDungeon: プレイヤーを初期化");
-    switch (gNowScene)
-    {
-    case DUNGEON_AREA_DIVIDE:
-        data_pos = getRandomDataPos(area_divide.getRoomNum());
-        break;
-    case DUNGEON_RRA:
-        data_pos = getRandomDataPos(rra.getRoomNum());
-        break;
-    default:
-        break;
-    }
+    data_pos = getRandomDataPos();
     // SDL_Log("InitDungeon: 初期スポーン地点(%d, %d)", data_pos.x, data_pos.y);
     player.setDataPos(data_pos);
     player.isMoved = false;
@@ -514,22 +468,8 @@ void Dungeon::InitDungeon()
     enemies = std::vector<Enemy>(NUM_ENEMY, Enemy(DEKA, id));
     for (auto &e : enemies)
     {
-        e = Enemy(static_cast<ENEMY_TYPE>(random_num(random_engine) % static_cast<int>(ENEMY_TYPE_NUMBER)), id);
-        e.sprile_clips = enemy_sprite_clips.at(static_cast<int>(e.getEnemyType()));
-
         // SDL_Log("InitDungeon: 敵の位置を初期化");
-        switch (gNowScene)
-        {
-        case DUNGEON_AREA_DIVIDE:
-            data_pos = getRandomDataPos(area_divide.getRoomNum());
-            break;
-        case DUNGEON_RRA:
-            data_pos = getRandomDataPos(rra.getRoomNum());
-            break;
-        default:
-            break;
-        }
-        e.setDataPos(data_pos);
+        e = EnemyFactory::createRandom(id, enemy_sprite_clips, getRandomDataPos());
         // SDL_Log("InitDungeon: 敵の位置(%d, %d)", e.getDataPos().x, e.getDataPos().y);
         id++;
     }
@@ -568,21 +508,17 @@ bool Dungeon::canGetOn(Ivec2 _data_pos)
     return true;
 }
 
-Ivec2 Dungeon::getRandomDataPos(int _roomCount)
+Ivec2 Dungeon::getRandomDataPos()
 {
-    int roomNum = rand() % _roomCount;
-    Room room = Room();
-    switch (gNowScene)
-    {
-    case DUNGEON_AREA_DIVIDE:
-        room = area_divide.getRoom(roomNum);
-        break;
-    case DUNGEON_RRA:
-        room = rra.getRoom(roomNum);
-        break;
-    default:
-        break;
-    }
+    if (!dungeonGenerator)
+        throw std::runtime_error("Dungeon generator strategy is not selected");
+
+    const int roomCount = dungeonGenerator->roomCount();
+    if (roomCount <= 0)
+        throw std::runtime_error("Dungeon generator has no rooms");
+
+    int roomNum = rand() % roomCount;
+    Room room = dungeonGenerator->roomAt(roomNum);
     Ivec2 data_pos;
     data_pos.x = room.x + rand() % room.w;
     data_pos.y = room.y + rand() % room.h;
@@ -611,79 +547,49 @@ bool Dungeon::setTiles()
     // The tile offsets
     int x = 0, y = 0;
 
-    // Open the map
-    std::ifstream map("dungeon.map");
-    std::string strMap;
+    // メモリ上の floor[][] から直接タイルを構築する。
+    // 以前は dungeon.map をディスクから読み直していたが、書き出し先
+    // (output_path: TMPDIR or /tmp) と読み込み元（カレントディレクトリ）が
+    // 一致せず、Windows では /tmp が存在しないという問題があった。
+    // 生成結果はすでに floor[][] にあるため、ファイル I/O は不要。
+    for (int i = 0; i < TOTAL_TILES; ++i)
+    {
+        const int row = i / FLOOR_W;
+        const int col = i % FLOOR_W;
+        int tileType = static_cast<int>(floor[row][col]);
 
-    // マップが読み込めなかった場合
-    if (map.fail())
-    {
-        SDL_Log("Unable to load map file!\n");
-        tilesLoaded = false;
-    }
-    else
-    {
-        // Initialize the tiles
-        for (int i = 0; i < TOTAL_TILES; ++i)
+        // 有効なタイル番号か確認
+        if ((tileType >= 0) && (tileType < TOTAL_TILE_SPRITES))
         {
-            // Determines what kind of tile will be made
-            int tileType = -1;
-
-            // Read tile from map file
-            map >> tileType;
-
-            // If the was a problem in reading the map
-            if (map.fail())
-            {
-                // Stop loading map
-                SDL_Log("Error loading map: Unexpected end of file!\n");
-                tilesLoaded = false;
-                break;
-            }
-
-            // If the number is a valid tile number
-            if ((tileType >= 0) && (tileType < TOTAL_TILE_SPRITES))
-            {
-                tileSet.at(i) = Tile(x, y, static_cast<CELL_TYPE>(tileType));
-            }
-            // If we don't recognize the tile type
-            else
-            {
-                // Stop loading map
-                SDL_Log("Error loading map: Invalid tile type at %d!\n", i);
-                tilesLoaded = false;
-                break;
-            }
-
-            // Move to next tile spot
-            x += TILE_W;
-
-            // If we've gone too far
-            if (x >= LEVEL_WIDTH)
-            {
-                // Move back
-                x = 0;
-
-                // Move to the next row
-                y += TILE_H;
-            }
+            tileSet.at(i) = Tile(x, y, static_cast<CELL_TYPE>(tileType));
+        }
+        else
+        {
+            SDL_Log("Error loading map: Invalid tile type at %d!\n", i);
+            tilesLoaded = false;
+            break;
         }
 
-        int mapTilesetW = 5;
-        int mapTilesetH = 4;
-        if (tilesLoaded)
-            for (y = 0; y < mapTilesetH; y++)
-                for (x = 0; x < mapTilesetW; x++)
-                {
-                    gTileClips[y * mapTilesetW + x].x = x * TILE_W;
-                    gTileClips[y * mapTilesetW + x].y = y * TILE_H;
-                    gTileClips[y * mapTilesetW + x].w = TILE_W;
-                    gTileClips[y * mapTilesetW + x].h = TILE_H;
-                }
+        // 次のタイル位置へ
+        x += TILE_W;
+        if (x >= LEVEL_WIDTH)
+        {
+            x = 0;
+            y += TILE_H;
+        }
     }
 
-    // Close the file
-    map.close();
+    const int mapTilesetW = 5;
+    const int mapTilesetH = 4;
+    if (tilesLoaded)
+        for (y = 0; y < mapTilesetH; y++)
+            for (x = 0; x < mapTilesetW; x++)
+            {
+                gTileClips[y * mapTilesetW + x].x = x * TILE_W;
+                gTileClips[y * mapTilesetW + x].y = y * TILE_H;
+                gTileClips[y * mapTilesetW + x].w = TILE_W;
+                gTileClips[y * mapTilesetW + x].h = TILE_H;
+            }
 
     // If the map was loaded fine
     return tilesLoaded;
@@ -698,17 +604,10 @@ void Dungeon::updateEnemyRoute(Enemy &_enemy, GOAL_TYPE _goalType)
     case RANDOM_POS:
         while (!canGetOn(goal))
         {
-            switch (gNowScene)
-            {
-            case DUNGEON_AREA_DIVIDE:
-                goal = area_divide.getRandomFloorDataPos();
-                break;
-            case DUNGEON_RRA:
-                goal = rra.getRandomFloorDataPos();
-                break;
-            default:
-                break;
-            }
+            if (!dungeonGenerator)
+                throw std::runtime_error("Dungeon generator strategy is not selected");
+
+            goal = dungeonGenerator->randomFloorDataPos();
 
             // SDL_Log("updateEnemyRoute: RANDOM_POS = GOAL(%d, %d)", goal.x, goal.y);
 

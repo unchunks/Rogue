@@ -18,8 +18,8 @@ public:
     Enemy(int _x, int _y, int _maxHP, int _STR, int _VIT, int _id);
     ~Enemy();
 
-    void walk(std::vector<class Tile> _tiles, class Character& _player, const std::vector<class Enemy>& _otherEnemies);
-    void walkTo(Ivec2 _destination, std::vector<class Tile> _tiles, class Character& _player, const std::vector<class Enemy>& _otherEnemies);
+    void walk(const std::vector<class Tile>& _tiles, class Character& _player, const std::vector<class Enemy>& _otherEnemies);
+    void walkTo(Ivec2 _destination, const std::vector<class Tile>& _tiles, class Character& _player, const std::vector<class Enemy>& _otherEnemies);
     
     /// @brief 目的地を設定し、ルートを検索
     /// @param dungeon データ系のマップ情報

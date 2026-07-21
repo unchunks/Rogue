@@ -1,15 +1,16 @@
 #pragma once
 
-#include <iostream>
-#include <vector>
+#include <array>
+#include <memory>
 
 #include <SDL.h>
 #include <SDL_image.h>
 #include <SDL_ttf.h>
-#include "../SDL2/SDL_mixer.h"
+#include <SDL_mixer.h>
 
 #include "Functions/Util.h"
-
+#include "GenerateDungeon/Enum.h"
+#include "Scene/Scene.h"
 #include "Scene/1_Start.h"
 #include "Scene/2_Home.h"
 #include "Scene/3_DungeonMenu.h"
@@ -28,19 +29,22 @@ public:
     void Shutdown();
 
 private:
+    Scene* CurrentScene() const;
     void Input();
     void Update();
     void Output();
 
-    SDL_Event event;
-    Mix_Music* mMusic;
-
+    SDL_Event event{};
+    Mix_Music* mMusic = nullptr;
     bool mIsRunning;
+    bool mIsShutdown = false;
 
-    class Start *mStart;
-    class Home *mHome;
-    class DungeonMenu *mDungeonMenu;
-    class Dungeon *mDungeon;
-    class Congratulations *mCongratulations;
-    class GameOver *mGameOver;
+    std::unique_ptr<Start> mStart;
+    std::unique_ptr<Home> mHome;
+    std::unique_ptr<DungeonMenu> mDungeonMenu;
+    std::unique_ptr<Dungeon> mDungeon;
+    std::unique_ptr<Congratulations> mCongratulations;
+    std::unique_ptr<GameOver> mGameOver;
+
+    std::array<Scene*, SCENE_COUNT> mSceneTable{};
 };

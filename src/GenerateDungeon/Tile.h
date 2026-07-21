@@ -15,13 +15,13 @@ class Tile
 		Tile( int x, int y, CELL_TYPE tileType );
 
 		//タイルを表示
-		void render( SDL_Rect& camera );
+		void render( SDL_Rect& camera ) const;
 
 		//タイプを取得
-		CELL_TYPE getType();
+		CELL_TYPE getType() const;
 
 		//Rectの衝突判定
-		SDL_Rect getBox();
+		SDL_Rect getBox() const;
 
     private:
 		//タイルの属性

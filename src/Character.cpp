@@ -23,7 +23,7 @@ Character::~Character()
     sprile_clips.shrink_to_fit();
 }
 
-bool Character::move(std::vector<Tile> _tiles, const std::vector<Character>& _otherCharacters)
+bool Character::move(const std::vector<Tile>& _tiles, const std::vector<Character>& _otherCharacters)
 {
     Ivec2 front = getDataPos();
     switch (mDir)
@@ -109,7 +109,7 @@ bool Character::move(std::vector<Tile> _tiles, const std::vector<Character>& _ot
     return false;
 }
 
-bool Character::moveTo(Ivec2 _destination, std::vector<Tile> _tiles, const std::vector<Character>& _otherCharacters)
+bool Character::moveTo(Ivec2 _destination, const std::vector<Tile>& _tiles, const std::vector<Character>& _otherCharacters)
 {
     if(_destination.x < getDataPos().x)
     {
@@ -350,14 +350,14 @@ bool Character::onTileCenter()
     return false;
 }
 
-bool Character::collided(std::vector<Tile> _tiles, Ivec2 _data_pos, std::vector<class Character> _otherCharacters)
+bool Character::collided(const std::vector<Tile>& _tiles, Ivec2 _data_pos, const std::vector<class Character>& _otherCharacters)
 {
     return (mapOver() || touchWall(_tiles, _data_pos) || touchChars(_otherCharacters, _data_pos));
 }
 
-bool Character::touchWall(std::vector<Tile> _tiles, Ivec2 _data_pos)
+bool Character::touchWall(const std::vector<Tile>& _tiles, Ivec2 _data_pos)
 {
-    for (auto _tile : _tiles)
+    for (const auto& _tile : _tiles)
     {
         // 壁でなければスキップ
         if ((_tile.getType() == FLOOR) || (_tile.getType() == AISLE) || (_tile.getType() == STEP))

@@ -127,7 +127,7 @@ Enemy::~Enemy()
     route.shrink_to_fit();
 }
 
-void Enemy::walk(std::vector<class Tile> _tiles, class Character& _player, const std::vector<class Enemy>& _otherEnemies)
+void Enemy::walk(const std::vector<class Tile>& _tiles, class Character& _player, const std::vector<class Enemy>& _otherEnemies)
 {
     std::vector<Character> otherCharacters;
     otherCharacters.push_back(static_cast<Character>(_player));
@@ -163,7 +163,7 @@ void Enemy::walk(std::vector<class Tile> _tiles, class Character& _player, const
     }
 }
 
-void Enemy::walkTo(Ivec2 _destination, std::vector<class Tile> _tiles, class Character& _player, const std::vector<class Enemy>& _otherEnemies)
+void Enemy::walkTo(Ivec2 _destination, const std::vector<class Tile>& _tiles, class Character& _player, const std::vector<class Enemy>& _otherEnemies)
 {
     _destination.x = _destination.x / TILE_W;
     _destination.y = _destination.y / TILE_H;

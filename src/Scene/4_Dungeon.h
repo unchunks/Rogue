@@ -13,16 +13,15 @@
 #include "../GenerateDungeon/Const.h"
 #include "../GenerateDungeon/Enum.h"
 
-#include "../GenerateDungeon/AreaDivide.h"
-#include "../GenerateDungeon/RRA.h"
+#include "../GenerateDungeon/DungeonGenerationStrategy.h"
 
 #include "../GenerateDungeon/Player.h"
 #include "../GenerateDungeon/Enemy.h"
+#include "../GenerateDungeon/EnemyFactory.h"
 #include "../GenerateDungeon/Const.h"
 #include "../GenerateDungeon/Tile.h"
 #include "../GenerateDungeon/LTexture.h"
-
-#include "../Game.h"
+#include "Scene.h"
 
 enum GOAL_TYPE
 {
@@ -30,15 +29,15 @@ enum GOAL_TYPE
     PLAYER_POS
 };
 
-class Dungeon
+class Dungeon : public Scene
 {
 public:
     Dungeon();
     ~Dungeon();
 
-    void Input(SDL_Event event);
-    void Update();
-    void Output();
+    void Input(SDL_Event event) override;
+    void Update() override;
+    void Output() override;
 
 // ダンジョン生成
     void InitDungeon();
@@ -65,10 +64,9 @@ private:
     /// @return 移動できるなら true
     bool canGetOn(Ivec2 _data_pos);
 
-    /// @brief ランダムな座標を返す
-    /// @param _roomCount 
+    /// @brief 現在の生成方式からランダムな座標を返す
     /// @return データ系座標
-    Ivec2 getRandomDataPos(int _roomCount);
+    Ivec2 getRandomDataPos();
 
     /// @brief 座標にいる敵を返す
     /// @param _data_pos 
@@ -80,8 +78,7 @@ private:
 
     CELL_TYPE floor[FLOOR_H][FLOOR_W];
 
-    AreaDivide area_divide;
-    RRA rra;
+    std::unique_ptr<IDungeonGenerationStrategy> dungeonGenerator;
 
     Player player = Player(0, 0, PLAYER_HP, PLAYER_STR, PLAYER_VIT);
     std::vector<Enemy> enemies = std::vector<Enemy>(NUM_ENEMY, Enemy(DEKA, 0));

@@ -1,0 +1,76 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 21,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "debug",
+      "displayName": "Debug build",
+      "description": "Build the game and tests with debug information.",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "ROGUE_BUILD_GAME": "ON",
+        "ROGUE_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "release",
+      "displayName": "Release build",
+      "description": "Optimized game build.",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "ROGUE_BUILD_GAME": "ON",
+        "ROGUE_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "tests-only",
+      "displayName": "Tests only",
+      "description": "Build only the lightweight tests; does not require SDL2 development libraries.",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/tests-only",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "ROGUE_BUILD_GAME": "OFF",
+        "ROGUE_BUILD_TESTS": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "debug",
+      "configurePreset": "debug"
+    },
+    {
+      "name": "release",
+      "configurePreset": "release"
+    },
+    {
+      "name": "tests-only",
+      "configurePreset": "tests-only"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "debug",
+      "configurePreset": "debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "tests-only",
+      "configurePreset": "tests-only",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}

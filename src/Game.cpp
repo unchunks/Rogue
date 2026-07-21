@@ -78,7 +78,7 @@ bool Game::Init()
         SDL_Log("Unable to initialize SDL_Mix: %s", Mix_GetError());
         return false;
     }
-    
+
     sdlResult = Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 4096);
     if (sdlResult < 0)
     {
@@ -125,12 +125,22 @@ bool Game::Init()
         return false;
     }
 
-    mStart = new Start();
-    mHome = new Home();
-    mDungeonMenu = new DungeonMenu();
-    mDungeon = new Dungeon();
-    mCongratulations = new Congratulations();
-    mGameOver = new GameOver();
+    mStart = std::make_unique<Start>();
+    mHome = std::make_unique<Home>();
+    mDungeonMenu = std::make_unique<DungeonMenu>();
+    mDungeon = std::make_unique<Dungeon>();
+    mCongratulations = std::make_unique<Congratulations>();
+    mGameOver = std::make_unique<GameOver>();
+
+    // SCENE 値 -> シーン実体 の対応表を構築。
+    // 区域分割法と RRA は生成方法が違うだけで同じ Dungeon シーンを使う。
+    mSceneTable[START]               = mStart.get();
+    mSceneTable[HOME]                = mHome.get();
+    mSceneTable[DUNGEON_MENU]        = mDungeonMenu.get();
+    mSceneTable[DUNGEON_AREA_DIVIDE] = mDungeon.get();
+    mSceneTable[DUNGEON_RRA]         = mDungeon.get();
+    mSceneTable[CONGRATULATIONS]     = mCongratulations.get();
+    mSceneTable[GAME_OVER]           = mGameOver.get();
 
     Mix_PlayMusic(mMusic, -1);
 
@@ -157,7 +167,7 @@ void Game::RunLoop()
         // SDL_Log("Output");
         Output();
 
-	
+
         /* フレーム数に1を加える */
         // SDL_AtomicAdd(&frames, 1);
 
@@ -169,9 +179,15 @@ void Game::RunLoop()
     }
 }
 
+Scene* Game::CurrentScene() const
+{
+    if (gNowScene < 0 || gNowScene >= SCENE_COUNT)
+        return nullptr;
+    return mSceneTable[gNowScene];
+}
+
 void Game::Input()
 {
-    Button staticButton;
     while (SDL_PollEvent(&event))
     {
         if (event.type == SDL_QUIT)
@@ -182,34 +198,9 @@ void Game::Input()
         {
             continue;
         }
-        
-        switch (gNowScene)
-        {
-            case START:         
-                mStart->Input(event);       
-                break;
 
-            case HOME:          
-                mHome->Input(event);        
-                break;
-
-            case DUNGEON_MENU:  
-                mDungeonMenu->Input(event); 
-                break;
-
-            case DUNGEON_AREA_DIVIDE:
-            case DUNGEON_RRA:   
-                mDungeon->Input(event);     
-                break;
-            
-            case CONGRATULATIONS:
-                mCongratulations->Input(event);
-                break;
-            
-            case GAME_OVER:
-                mGameOver->Input(event);
-                break;
-        }
+        if (Scene* scene = CurrentScene())
+            scene->Input(event);
     }
     const Uint8 *state = SDL_GetKeyboardState(NULL);
     if (state[SDL_SCANCODE_ESCAPE]) mIsRunning = false;
@@ -218,28 +209,8 @@ void Game::Input()
 //画面の切り替わり後はここから
 void Game::Update()
 {
-    switch (gNowScene)
-    {
-        case START:         
-            mStart->Update();
-            break;
-        case HOME:          
-            mHome->Update();
-            break;
-        case DUNGEON_MENU:  
-            mDungeonMenu->Update();
-            break;
-        case DUNGEON_AREA_DIVIDE:
-        case DUNGEON_RRA:   
-            mDungeon->Update();
-            break;
-        case CONGRATULATIONS:
-            mCongratulations->Update();
-            break;
-        case GAME_OVER:
-            mGameOver->Update();
-            break;
-    }
+    if (Scene* scene = CurrentScene())
+        scene->Update();
 }
 
 void Game::Output()
@@ -247,34 +218,18 @@ void Game::Output()
     SDL_SetRenderDrawColor(gRenderer, 50, 50, 50, 255);
     SDL_RenderClear(gRenderer);
 
-    switch (gNowScene)
-    {
-        case START:
-            mStart->Output();
-            break;
-        case HOME:
-            mHome->Output();
-            break;
-        case DUNGEON_MENU:
-            mDungeonMenu->Output();
-            break;
-        case DUNGEON_AREA_DIVIDE:
-        case DUNGEON_RRA:
-            mDungeon->Output();
-            break;
-        case CONGRATULATIONS:
-            mCongratulations->Output();
-            break;
-        case GAME_OVER:
-            mGameOver->Output();
-            break;
-    }
+    if (Scene* scene = CurrentScene())
+        scene->Output();
 
     SDL_RenderPresent(gRenderer);
 }
 
 void Game::Shutdown()
 {
+    if (mIsShutdown)
+        return;
+    mIsShutdown = true;
+
     Mix_HaltMusic();
     Mix_FreeMusic(mMusic);
     mMusic = NULL;
@@ -282,32 +237,16 @@ void Game::Shutdown()
     gClickEffect = NULL;
     Mix_CloseAudio();
 
-    
-    delete mStart;
-    mStart = nullptr;
-    delete mHome;
-    mHome = nullptr;
-    delete mDungeonMenu;
-    mDungeonMenu = nullptr;
-    delete mDungeon;
-    mDungeon = nullptr;
-    delete mCongratulations;
-    mCongratulations = nullptr;
-    delete mGameOver;
-    mGameOver = nullptr;
-
-    // try {
-    //     delete mStart;
-    //     delete mHome;
-    //     delete mDungeonMenu;
-    //     delete mDungeon;
-    //     delete mCongratulations;
-    //     delete mGameOver;
-
-    // } catch (const std::exception& e) {
-    //     std::cout << "class" << std::endl;
-    //     std::cout << e.what() << std::endl;
-    // }
+    // シーンは unique_ptr 管理なので reset() で解放。
+    // ダングリングを避けるため、参照表を先にクリアする。
+    for (auto& slot : mSceneTable)
+        slot = nullptr;
+    mStart.reset();
+    mHome.reset();
+    mDungeonMenu.reset();
+    mDungeon.reset();
+    mCongratulations.reset();
+    mGameOver.reset();
 
     SDL_DestroyRenderer(gRenderer);
     gRenderer = NULL;

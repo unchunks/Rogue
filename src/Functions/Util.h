@@ -14,6 +14,8 @@ inline std::string resource_path(const char* relative_path) {
         // 通常の実行の場合
         path = "assets/";
     }
+    // NOTE: 以前はここで return しておらず、戻り値が未定義だった（重大バグ）。
+    return path + relative_path;
 }
 
 inline std::string output_path(const std::string& filename) {

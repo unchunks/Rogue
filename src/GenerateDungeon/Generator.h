@@ -20,10 +20,10 @@ public:
     Generator();
     ~Generator();
 
-    Area getArea(int id) { return areas[id]; }
-    Room getRoom(int id) { return rooms[id]; }
-    int getAreaNum() { return areas.size(); }
-    int getRoomNum() { return rooms.size(); }
+    Area getArea(int id) const { return areas[id]; }
+    Room getRoom(int id) const { return rooms[id]; }
+    int getAreaNum() const { return static_cast<int>(areas.size()); }
+    int getRoomNum() const { return static_cast<int>(rooms.size()); }
 
     /// @brief ランダムなデータ系座標を返す
     Ivec2 getRandomFloorDataPos();
@@ -34,6 +34,11 @@ public:
     CELL_TYPE buff[BUFF_FLOOR_H][BUFF_FLOOR_W];
 
 protected:
+    // GoF Template Method を意識した共通初期化処理。
+    // 各生成アルゴリズムは generate() の先頭でこれを呼び、
+    // 「床・エリア・部屋の初期状態を整える」手順を共有する。
+    void resetGenerationState();
+
     void initFloor();
     void fillSurround();
     void eraseDeadEnd();

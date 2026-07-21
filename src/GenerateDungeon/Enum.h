@@ -9,6 +9,7 @@ enum SCENE
     DUNGEON_RRA,
     CONGRATULATIONS,
     GAME_OVER,
+    SCENE_COUNT,
 };
 
 enum CELL_TYPE {

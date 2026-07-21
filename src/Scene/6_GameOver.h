@@ -9,18 +9,17 @@
 #include "../Functions/Color.h"
 #include "../GenerateDungeon/Const.h"
 #include "../GenerateDungeon/Enum.h"
+#include "Scene.h"
 
-#include "../Game.h"
-
-class GameOver
+class GameOver : public Scene
 {
 public:
     GameOver();
     ~GameOver();
 
-    void Input(SDL_Event event);
-    void Update();
-    void Output();
+    void Input(SDL_Event event) override;
+    void Update() override;
+    void Output() override;
 
 private:
     void LoadData();
