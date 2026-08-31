@@ -5,6 +5,10 @@
 
 
 ## 実行方法
+（ビルド）
+
+cmake -S . -B build -G Ninja "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
+
 （AppImageから実行）
 リリースからAppImageをダウンロードしてください。
 ```

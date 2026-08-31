@@ -1,0 +1,46 @@
+---
+description: シーンクラスの Input/Update/Output パターン
+globs: "src/Scene/**,src/[0-9]_*.cpp"
+alwaysApply: false
+---
+
+# シーンアーキテクチャ
+
+各画面はシーンクラスとして実装する。
+
+## ファイル配置
+
+- ヘッダ: `src/Scene/<番号>_<名前>.h`（例: `Scene/4_Dungeon.h`）
+- 実装: `src/<番号>_<名前>.cpp`（例: `4_Dungeon.cpp`）
+
+## 必須インターフェース
+
+```cpp
+class Dungeon
+{
+public:
+    Dungeon();
+    ~Dungeon();
+
+    void Input(SDL_Event event);
+    void Update();
+    void Output();
+};
+```
+
+## 実装の流れ
+
+- `Input` … キー入力・マウスイベントの処理。ターン進行のトリガー
+- `Update` … ゲーム状態の更新（移動・戦闘・AI）
+- `Output` … `gRenderer` への描画
+
+## シーン遷移
+
+`gNowScene`（`SCENE` 列挙）を変更して `Game` に遷移を依頼する。`Game.h` が全シーンヘッダを include している。
+
+## 新シーン追加手順
+
+1. `src/Scene/N_Name.h` にクラス定義
+2. `src/N_Name.cpp` に実装
+3. `Enum.h` の `SCENE` に値を追加
+4. `Game.h` / `Game.cpp` に include と遷移処理を追加

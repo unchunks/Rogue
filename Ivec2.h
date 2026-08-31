@@ -10,11 +10,7 @@ public:
         x = 0;
         y = 0;
     }
-    Ivec2(const Ivec2& _vec)
-    {
-        x = _vec.x;
-        y = _vec.y;
-    }
+    Ivec2(const Ivec2& _vec) = default;
     Ivec2(int _x, int _y)
     {
         x = _x;

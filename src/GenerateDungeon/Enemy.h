@@ -13,7 +13,7 @@
 class Enemy : public Character
 {
 public:
-    Enemy(const Enemy& other);
+    Enemy(const Enemy& other) = default;
     Enemy(ENEMY_TYPE _enemy_type, int _id);
     Enemy(int _x, int _y, int _maxHP, int _STR, int _VIT, int _id);
     ~Enemy();

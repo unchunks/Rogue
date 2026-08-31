@@ -1,21 +1,5 @@
 #include "GenerateDungeon/Enemy.h"
 
-Enemy::Enemy(const Enemy& other)
-:ID(other.ID)
-{
-    maxHP = other.maxHP;
-    STR   = other.STR;
-    VIT   = other.VIT;
-    mName = other.mName;
-    enemy_type = other.enemy_type;
-    mBox.x = other.mBox.x;
-    mBox.y = other.mBox.y;
-    mState = other.mState;
-    mDir = other.mDir;
-    mType = other.mType;
-    nowHP = other.nowHP;
-}
-
 Enemy::Enemy(ENEMY_TYPE _enemy_type, int _id)
 : Character(), ID(_id), elapsedTurn(0)
 {
@@ -100,24 +84,16 @@ Enemy::Enemy(ENEMY_TYPE _enemy_type, int _id)
     mBox.y = 0;
     mState = SEARCH;
     mDir = DOWN;
-    mType = ENEMY;
+    mCategory = ENEMY;
     nowHP = maxHP;
 }
 
 Enemy::Enemy(int _x, int _y, int _maxHP, int _STR, int _VIT, int _id)
-: Character(), ID(_id), elapsedTurn(0)
+: Character(_x, _y, _maxHP, _STR, _VIT, SEARCH, DOWN, ENEMY, "　オリジナル　"), ID(_id), elapsedTurn(0)
 {
     enemy_type = DEKA;
-    maxHP = DEKA_HP;
-    STR   = DEKA_STR;
-    VIT   = DEKA_VIT;
-    mName = "　オリジナル　";
     mBox.x = 0;
     mBox.y = 0;
-    mState = SEARCH;
-    mDir = DOWN;
-    mType = ENEMY;
-    nowHP = maxHP;
     EXP = DEKA_EXP;
 }
 

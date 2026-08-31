@@ -92,7 +92,7 @@ private:
     std::vector<SDL_Rect> mPlayerSpriteClips;
     std::vector<std::vector<SDL_Rect>> enemy_sprite_clips;
 
-    CHAR_TYPE nowTurn;
+    CHAR_CATEGORY nowTurn;
 
     Log log;
 

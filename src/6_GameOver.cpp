@@ -97,7 +97,7 @@ void GameOver::Output()
 {
     SDL_SetRenderDrawColor(gRenderer, 255, 45, 45, 255);
     SDL_RenderFillRect(gRenderer, &over_back);
-    SDL_Surface *surface = TTF_RenderUTF8_Blended(gFontB, "GameOver", {255, 255, 255});
+    SDL_Surface *surface = TTF_RenderUTF8_Blended(gFontB, "GameOver", {255, 255, 255, 255});
     SDL_Texture *texture = SDL_CreateTextureFromSurface(gRenderer, surface);
     SDL_RenderCopy(gRenderer, texture, NULL, &over_text);
     SDL_FreeSurface(surface);

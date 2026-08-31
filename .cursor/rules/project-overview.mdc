@@ -1,0 +1,41 @@
+---
+description: Rogue ローグライクゲームのプロジェクト概要とアーキテクチャ
+alwaysApply: true
+---
+
+# Rogue プロジェクト概要
+
+C++17 + SDL2 のターン制ローグライク。実行ファイル名は `rogue`。
+
+## ビルド
+
+```bash
+cmake -S . -B build -G Ninja "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
+cmake --build build
+```
+
+SDL2 系ライブラリは CMake FetchContent で自動取得。`assets/` は POST_BUILD で実行ファイル横へコピー。
+
+## ディレクトリ
+
+- `src/Scene/` … シーンヘッダ（`1_Start.h` 〜 `6_GameOver.h`）
+- `src/*.cpp` … シーン実装・ゲームロジック（`4_Dungeon.cpp` 等）
+- `src/GenerateDungeon/` … マップ生成、Character/Enemy/Player/Tile、定数・列挙
+- `src/Functions/` … `resource_path()`, Color, Util
+- `src/UI/` … Button, Log
+- `Ivec2.h` … プロジェクトルートの2D整数ベクトル
+
+## グローバル状態
+
+`Extern.cpp` で定義: `gWindow`, `gRenderer`, `gFontN`, `gFontB`, `gClickEffect`, `gNowScene`
+
+## シーン遷移
+
+`Game` が `SCENE` 列挙（`gNowScene`）で画面を切り替える。各シーンは `Input` / `Update` / `Output` を実装。
+
+## 座標
+
+- **データ系**: タイル単位 → `getDataPos()` / `setDataPos()`
+- **画像系**: ピクセル単位 → `getImagePos()` / `setImagePos()`
+
+詳細は `docs/CODING_CONVENTIONS.md` を参照。

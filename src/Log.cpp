@@ -42,7 +42,7 @@ void Log::render(SDL_Renderer *renderer)
     for(const auto& text : texts)
     {
         // SDL_Log("%s", text.c_str());
-        SDL_Surface *surface = TTF_RenderUTF8_Blended(fontN, text.c_str(), {255, 255, 255});
+        SDL_Surface *surface = TTF_RenderUTF8_Blended(fontN, text.c_str(), {255, 255, 255, 255});
         if(surface == NULL)
         {
             SDL_Log("TTF_RenderUTF8_Blended failed: %s", TTF_GetError());

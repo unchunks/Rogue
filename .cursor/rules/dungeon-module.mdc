@@ -1,0 +1,44 @@
+---
+description: GenerateDungeon モジュールの設計とエンティティ規約
+globs: "src/GenerateDungeon/**,src/Character.cpp,src/Enemy.cpp,src/Player.cpp"
+alwaysApply: false
+---
+
+# GenerateDungeon モジュール
+
+ダンジョン生成・キャラクター・タイルの中核モジュール。
+
+## 主要クラス
+
+| クラス | 責務 |
+|--------|------|
+| `Character` | 移動・攻撃・当たり判定の基底 |
+| `Player` | プレイヤー（EXP・レベルアップ） |
+| `Enemy` | 敵 AI（索敵・経路探索） |
+| `Tile` | マップタイル描画・種別 |
+| `AreaDivide` | 区域分割法によるダンジョン生成 |
+| `RRA` | Random Room Assignment 生成 |
+| `AStar` | 経路探索 |
+| `LTexture` | SDL テクスチャラッパー |
+
+## 定数・列挙の置き場
+
+- 数値定数 → `Const.h`（`TILE_W`, `PLAYER_HP`, `NUM_ENEMY` 等）
+- 列挙型 → `Enum.h`（`CELL_TYPE`, `DIRECTION`, `ENEMY_TYPE` 等）
+
+## キャラクター設計
+
+- 移動は `move()` / `moveTo()`。衝突時は `true` を返す
+- 隣接判定は `adjacent()`、タイル中心は `onTileCenter()`
+- 共有テクスチャは `static LTexture mCharTexture`
+- スプライトクリップは `sprile_clips`（既存の綴りを維持）
+
+## ダンジョン生成
+
+- `CELL_TYPE floor[FLOOR_H][FLOOR_W]` で論理マップを保持
+- `std::vector<Tile> tileSet` で描画用タイルを管理
+- 生成方式は `AreaDivide` または `RRA` を選択
+
+## ターン制
+
+`CHAR_CATEGORY nowTurn`（`PLAYER` / `ENEMY`）でターンを管理。スペースキーで敵ターンへ移行。

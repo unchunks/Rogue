@@ -13,6 +13,7 @@ public:
         x = y = 0;
         w = h = 0;
     };
+    Room (const Room& room) = default;
     Room(int _x, int _y, int _w, int _h)
         :x(_x), y(_y), w(_w), h(_h){};
     Room(Area area)
@@ -23,7 +24,7 @@ public:
         h = area.h - 2*ROOM_MARGIN;
     }
 
-    void operator = (Room room)
+    void operator= (const Room room)
     {
         x = room.x;
         y = room.y;

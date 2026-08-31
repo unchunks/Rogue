@@ -1,0 +1,53 @@
+---
+description: C++ コーディング規約（命名・ヘッダ・スタイル）
+globs: "**/*.{h,cpp}"
+alwaysApply: false
+---
+
+# C++ コーディング規約
+
+## 命名
+
+| 対象 | 規則 | 例 |
+|------|------|-----|
+| クラス | PascalCase | `Character`, `LTexture` |
+| 列挙型・値 | UPPER_SNAKE_CASE | `SCENE`, `LEFT`, `FLOOR` |
+| メンバ変数 | `m` 接頭辞（新規推奨） | `mState`, `mBox` |
+| グローバル | `g` 接頭辞 | `gRenderer` |
+| 引数 | `_` 接頭辞 | `_tiles`, `_opponent` |
+| 定数 | `constexpr` + UPPER_SNAKE | `TILE_W`（`Const.h` に集約） |
+| メソッド | camelCase | `move()`, `onTileCenter()` |
+| ゲッター/セッター | `get`/`set` + PascalCase | `getDataPos()`, `setDir()` |
+
+## ヘッダ
+
+- `#pragma once` を使う
+- インクルード順: 標準ライブラリ → SDL → プロジェクト内
+- グローバルは `extern` 宣言、定義は `Extern.cpp` のみ
+
+## スタイル
+
+```cpp
+// ✅ 関数ブレースは次の行（Allman）
+bool Game::Init()
+{
+    if (sdlResult != 0)
+    {
+        SDL_Log("Unable to initialize SDL: %s", SDL_GetError());
+        return false;
+    }
+    return true;
+}
+```
+
+- 公開 API は `/// @brief` でドキュメント化
+- 意図が不明な処理は日本語コメントで補足
+- SDL エラーは `SDL_Log()` で記録
+- アセットパスは `resource_path("filename")` を使う
+- マジックナンバーは `Const.h` に追加する
+
+## 変更の原則
+
+- 既存コードのスタイル（タブ/スペース、命名の揺れ）に合わせる
+- 無関係なリファクタリングやフォーマット変更を混ぜない
+- 新規 `.cpp` は `src/` 直下に置けば CMake が自動検出

@@ -49,7 +49,7 @@ enum DIRECTION {
     NO_DIRECTION
 };
 
-enum CHAR_TYPE {
+enum CHAR_CATEGORY {
     PLAYER,
     ENEMY
 };

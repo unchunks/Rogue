@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <string>
 
-inline std::string resource_path(const char* relative_path) {
+inline std::string resource_path(const char* filename) {
     const char* appdir = getenv("APPDIR");
     std::string path;
 
@@ -14,6 +14,8 @@ inline std::string resource_path(const char* relative_path) {
         // 通常の実行の場合
         path = "assets/";
     }
+
+    return path + filename;
 }
 
 inline std::string output_path(const std::string& filename) {

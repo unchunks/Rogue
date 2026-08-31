@@ -24,7 +24,7 @@ class Character
 {
 public:
     Character();
-    Character(int _x, int _y, int _maxHP, int _STR, int _VIT, STATE _state, DIRECTION _dir, CHAR_TYPE _type, std::string _name);
+    Character(int _x, int _y, int _maxHP, int _STR, int _VIT, STATE _state, DIRECTION _dir, CHAR_CATEGORY _category, std::string _name);
     ~Character();
 
     DIRECTION adjacent(const class Character& _opponent);
@@ -49,7 +49,7 @@ public:
     int getVIT() const {return VIT;}
     STATE getState() const {return mState;}
     DIRECTION getDir() const {return mDir;}
-    CHAR_TYPE getType() const {return mType;}
+    CHAR_CATEGORY getType() const {return mCategory;}
     std::string getName() const {return mName;}
 
     /// @brief 画像系座標を返す
@@ -108,10 +108,11 @@ protected:
     int maxHP, STR, VIT;
     STATE mState;
     DIRECTION mDir;
-    CHAR_TYPE mType;
+    CHAR_CATEGORY mCategory;
 
     //プレイヤーの衝突判定
     SDL_Rect mBox;
+    int x, y;
 
     int mAnimFrame;
     bool receivingDamage;

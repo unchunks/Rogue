@@ -1,0 +1,69 @@
+---
+description: Git Flow によるブランチ管理・コミット・マージのルール
+globs: "**/*"
+alwaysApply: true
+---
+
+# Git Flow 規約
+
+コードを編集する際は、必ず Git Flow に基づいてブランチを分けて作業する。`main` / `develop` に直接コミットしない。
+
+## ブランチ構成
+
+| ブランチ | 用途 | 作成元 | 消去 |
+|----------|------|--------|------|
+| `main` | 本番リリース（リリースタグ付き） | `develop` からマージ | 永続 |
+| `develop` | 開発の集約ライン | 永続 | 永続 |
+| `feature/*` | 新機能・改善 | `develop` | マージ後削除 |
+| `bugfix/*` | 開発中のバグ修正 | `develop` | マージ後削除 |
+| `hotfix/*` | 本番の緊急修正 | `main` | マージ後削除 |
+| `release/*` | リリース準備（テスト・調整） | `develop` | マージ後削除 |
+
+- 命名は小文字 + ハイフン: `feature/add-dungeon-hud`, `bugfix/fix-double-attack`
+- 既存の `feature/*` 命名規則に合わせる
+
+## 作業フロー
+
+1. **開始前**: 作業ブランチが最新か確認し、`develop`（または `main`）を基点にブランチを作成する
+   ```bash
+   git checkout develop
+   git pull origin develop
+   git checkout -b feature/<topic>
+   ```
+2. **作業中**: 関連する変更をまとまりごとにコミットする
+3. **完了後**: 基点ブランチへマージし、作業ブランチを削除する
+   ```bash
+   git checkout develop
+   git merge --no-ff feature/<topic>
+   git branch -d feature/<topic>
+   ```
+
+## コミット規約
+
+- 1 コミット = 1 論理単位（機能・修正・リファクタを混在させない）
+- 件名は 50 文字以内、英小文字で始める。必要なら本文で理由・影響範囲を日本語で補足
+- 例:
+  - `add dungeon hud`
+  - `fix enemy spawn overlap`
+  - `refactor tile rendering`
+
+## マージ・プッシュ
+
+- マージは `--no-ff` を基本とし、履歴を明確にする
+- マージ前に必ずビルドが通ることを確認する
+  ```bash
+  cmake -S . -B build -G Ninja "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
+  cmake --build build
+  ```
+- `main` へのマージは `release/*` 経由で行い、リリース時はタグを付ける
+  ```bash
+  git tag -a v1.0.0 -m "release v1.0.0"
+  git push origin main --tags
+  ```
+
+## 禁止事項
+
+- `main` / `develop` への直接コミット・直接プッシュ
+- 未レビュー・未ビルドの変更のマージ
+- 作業ブランチの放置（マージ後は必ず削除）
+- `git push --force`（共有ブランチへの強制プッシュ）

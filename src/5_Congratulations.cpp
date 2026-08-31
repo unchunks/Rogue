@@ -97,7 +97,7 @@ void Congratulations::Output()
 {
     SDL_SetRenderDrawColor(gRenderer, 255, 238, 58, 255);
     SDL_RenderFillRect(gRenderer, &cong_back);
-    SDL_Surface *surface = TTF_RenderUTF8_Blended(gFontB, "Congratulations!", {255, 255, 255});
+    SDL_Surface *surface = TTF_RenderUTF8_Blended(gFontB, "Congratulations!", {255, 255, 255, 255});
     SDL_Texture *texture = SDL_CreateTextureFromSurface(gRenderer, surface);
     SDL_RenderCopy(gRenderer, texture, NULL, &cong_text);
     SDL_FreeSurface(surface);
