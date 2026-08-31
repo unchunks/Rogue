@@ -191,8 +191,8 @@ void Dungeon::Update()
         // }
         if( (player.onTileCenter()) && ( isOtherPos( player.getFrontDataPos() ) >= 0 ) )
         {
-            log.addText(player.attack(whichEnemy(player.getFrontDataPos())));
-            player.attack(whichEnemy(player.getFrontDataPos()));
+            std::string attackLog = player.attack(whichEnemy(player.getFrontDataPos()));
+            log.addText(attackLog);
         }
         else
         {
@@ -275,8 +275,8 @@ GOTO_FOUND:
                     // 隣り合っている場合は攻撃
                     if (e.adjacent(player) != NO_DIRECTION)
                     {
-                        log.addText(e.attack(player));
-                        e.attack(player);
+                        std::string attackLog = e.attack(player);
+                        log.addText(attackLog);
                         break;
                     }
 
