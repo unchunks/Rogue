@@ -153,13 +153,6 @@ void Dungeon::Input(SDL_Event event)
         //         enemies.at(0).getDataPos().y + 2));
         //     break;
         default:
-            turn++;
-            nowTurn = ENEMY;
-            player.isMoved = false;
-            for(auto &e : enemies)
-            {
-                e.isMoved = true;
-            }
             break;
         }
         if(!player.isMoved || turn % 3 == 0)
@@ -612,74 +605,77 @@ bool Dungeon::setTiles()
     int x = 0, y = 0;
 
     // Open the map
-    std::ifstream map("dungeon.map");
+    std::ifstream map(output_path("dungeon.map"));
     std::string strMap;
 
     // マップが読み込めなかった場合
     if (map.fail())
     {
         SDL_Log("Unable to load map file!\n");
-        tilesLoaded = false;
+        map.close();
+        return false;
     }
-    else
+
+    // Initialize the tiles
+    for (int i = 0; i < TOTAL_TILES; ++i)
     {
-        // Initialize the tiles
-        for (int i = 0; i < TOTAL_TILES; ++i)
+        // Determines what kind of tile will be made
+        int tileType = -1;
+
+        // Read tile from map file
+        map >> tileType;
+
+        // If the was a problem in reading the map
+        if (map.fail())
         {
-            // Determines what kind of tile will be made
-            int tileType = -1;
-
-            // Read tile from map file
-            map >> tileType;
-
-            // If the was a problem in reading the map
-            if (map.fail())
-            {
-                // Stop loading map
-                SDL_Log("Error loading map: Unexpected end of file!\n");
-                tilesLoaded = false;
-                break;
-            }
-
-            // If the number is a valid tile number
-            if ((tileType >= 0) && (tileType < TOTAL_TILE_SPRITES))
-            {
-                tileSet.at(i) = Tile(x, y, static_cast<CELL_TYPE>(tileType));
-            }
-            // If we don't recognize the tile type
-            else
-            {
-                // Stop loading map
-                SDL_Log("Error loading map: Invalid tile type at %d!\n", i);
-                tilesLoaded = false;
-                break;
-            }
-
-            // Move to next tile spot
-            x += TILE_W;
-
-            // If we've gone too far
-            if (x >= LEVEL_WIDTH)
-            {
-                // Move back
-                x = 0;
-
-                // Move to the next row
-                y += TILE_H;
-            }
+            // Stop loading map
+            SDL_Log("Error loading map: Unexpected end of file!\n");
+            tilesLoaded = false;
+            break;
         }
 
-        int mapTilesetW = 5;
-        int mapTilesetH = 4;
-        if (tilesLoaded)
-            for (y = 0; y < mapTilesetH; y++)
-                for (x = 0; x < mapTilesetW; x++)
-                {
-                    gTileClips[y * mapTilesetW + x].x = x * TILE_W;
-                    gTileClips[y * mapTilesetW + x].y = y * TILE_H;
-                    gTileClips[y * mapTilesetW + x].w = TILE_W;
-                    gTileClips[y * mapTilesetW + x].h = TILE_H;
-                }
+        // If the number is a valid tile number
+        if ((tileType >= 0) && (tileType < TOTAL_TILE_SPRITES))
+        {
+            tileSet.at(i) = Tile(x, y, static_cast<CELL_TYPE>(tileType));
+        }
+        // If we don't recognize the tile type
+        else
+        {
+            // Stop loading map
+            SDL_Log("Error loading map: Invalid tile type at %d!\n", i);
+            tilesLoaded = false;
+            break;
+        }
+
+        // Move to next tile spot
+        x += TILE_W;
+
+        // If we've gone too far
+        if (x >= LEVEL_WIDTH)
+        {
+            // Move back
+            x = 0;
+
+            // Move to the next row
+            y += TILE_H;
+        }
+    }
+
+    int mapTilesetW = 5;
+    int mapTilesetH = 4;
+    if (tilesLoaded) 
+    {
+        for (y = 0; y < mapTilesetH; y++) 
+        {
+            for (x = 0; x < mapTilesetW; x++)
+            {
+                gTileClips[y * mapTilesetW + x].x = x * TILE_W;
+                gTileClips[y * mapTilesetW + x].y = y * TILE_H;
+                gTileClips[y * mapTilesetW + x].w = TILE_W;
+                gTileClips[y * mapTilesetW + x].h = TILE_H;
+            }
+        }
     }
 
     // Close the file
