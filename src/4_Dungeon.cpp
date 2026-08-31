@@ -552,39 +552,80 @@ int Dungeon::isOtherPos(Ivec2 _data_pos)
 
 bool Dungeon::canGetOn(Ivec2 _data_pos)
 {
+    if (_data_pos.x < 0 || _data_pos.x >= FLOOR_W || _data_pos.y < 0 || _data_pos.y >= FLOOR_H)
+        return false;
     if ((floor[_data_pos.y][_data_pos.x] != FLOOR)
      && (floor[_data_pos.y][_data_pos.x] != AISLE)
      && (floor[_data_pos.y][_data_pos.x] != STEP))
         return false;
-    if (isOtherPos(_data_pos) > 0)
+    if (isOtherPos(_data_pos) >= 0)
         return false;
     return true;
 }
 
 Ivec2 Dungeon::getRandomDataPos(int _roomCount)
 {
-    int roomNum = rand() % _roomCount;
-    Room room = Room();
-    switch (gNowScene)
+    if (_roomCount <= 0)
     {
-    case DUNGEON_AREA_DIVIDE:
-        room = area_divide.getRoom(roomNum);
-        break;
-    case DUNGEON_RRA:
-        room = rra.getRoom(roomNum);
-        break;
-    default:
-        break;
+        SDL_Log("getRandomDataPos: invalid room count");
+        return player.getDataPos();
     }
-    Ivec2 data_pos;
-    data_pos.x = room.x + rand() % room.w;
-    data_pos.y = room.y + rand() % room.h;
-    while (!canGetOn(data_pos))
+
+    constexpr int MAX_ATTEMPTS = 200;
+    for (int attempt = 0; attempt < MAX_ATTEMPTS; ++attempt)
     {
-        data_pos.x = room.x + rand() % room.w;
-        data_pos.y = room.y + rand() % room.h;
+        int roomNum = random_num(random_engine) % _roomCount;
+        Room room = Room();
+        switch (gNowScene)
+        {
+        case DUNGEON_AREA_DIVIDE:
+            room = area_divide.getRoom(roomNum);
+            break;
+        case DUNGEON_RRA:
+            room = rra.getRoom(roomNum);
+            break;
+        default:
+            break;
+        }
+
+        if (room.w <= 0 || room.h <= 0)
+            continue;
+
+        Ivec2 data_pos;
+        data_pos.x = room.x + random_num(random_engine) % room.w;
+        data_pos.y = room.y + random_num(random_engine) % room.h;
+        if (canGetOn(data_pos))
+            return data_pos;
     }
-    return data_pos;
+
+    for (int roomIndex = 0; roomIndex < _roomCount; ++roomIndex)
+    {
+        Room room = Room();
+        switch (gNowScene)
+        {
+        case DUNGEON_AREA_DIVIDE:
+            room = area_divide.getRoom(roomIndex);
+            break;
+        case DUNGEON_RRA:
+            room = rra.getRoom(roomIndex);
+            break;
+        default:
+            continue;
+        }
+
+        for (int y = room.y; y < room.y + room.h; ++y)
+        {
+            for (int x = room.x; x < room.x + room.w; ++x)
+            {
+                Ivec2 data_pos(x, y);
+                if (canGetOn(data_pos))
+                    return data_pos;
+            }
+        }
+    }
+
+    SDL_Log("getRandomDataPos: failed to find valid spawn position");
+    return player.getDataPos();
 }
 
 Enemy &Dungeon::whichEnemy(Ivec2 _data_pos)
