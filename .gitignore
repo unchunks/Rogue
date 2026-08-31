@@ -40,7 +40,8 @@ token.txt
 # ----------------------------
 # 🧩 IDE / Editor
 # ----------------------------
-.vscode/
+.vscode/*.local.json
+compile_commands.json
 
 # ----------------------------
 # 📂 Include (必要なら除外)
