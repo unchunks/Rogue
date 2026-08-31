@@ -1,6 +1,7 @@
 #include "Scene/4_Dungeon.h"
 
 extern SDL_Renderer *gRenderer;
+extern TTF_Font *gFontN;
 extern SCENE gNowScene;
 
 extern std::mt19937 random_engine;
@@ -11,6 +12,22 @@ LTexture gTileTexture = LTexture();
 SDL_Rect gTileClips[TOTAL_TILE_SPRITES];
 
 int turn = 0;
+
+namespace
+{
+void renderHudText(SDL_Renderer *renderer, TTF_Font *font, const std::string &text, int x, int y, SDL_Color color)
+{
+    SDL_Surface *surface = TTF_RenderUTF8_Blended(font, text.c_str(), color);
+    if (surface == nullptr)
+        return;
+
+    SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer, surface);
+    SDL_Rect dest = {x, y, surface->w, surface->h};
+    SDL_RenderCopy(renderer, texture, nullptr, &dest);
+    SDL_DestroyTexture(texture);
+    SDL_FreeSurface(surface);
+}
+} // namespace
 
 Dungeon::Dungeon()
     : in_dungeon(true), go_next_floor(true), nowTurn(PLAYER), floor_num(0)
@@ -379,6 +396,18 @@ void Dungeon::Output()
 
     for (auto &e : enemies)
         e.render(camera);
+
+    const SDL_Color hudColor = {255, 255, 255, 255};
+    const SDL_Color subColor = {200, 200, 200, 255};
+    const std::string turnText = (nowTurn == PLAYER) ? "プレイヤーターン" : "敵ターン";
+    const std::string statusText =
+        "B" + std::to_string(floor_num) + "F"
+        + "  HP:" + std::to_string(player.getNowHP()) + "/" + std::to_string(player.getMaxHP())
+        + "  Lv." + std::to_string(player.level)
+        + "  EXP:" + std::to_string(player.exp) + "/" + std::to_string(player.level * PLAYER_EXP)
+        + "  " + turnText;
+    renderHudText(gRenderer, gFontN, statusText, 10, 10, hudColor);
+    renderHudText(gRenderer, gFontN, "[WASD]移動  [Space]ターン終了  [Q]撤退", 10, 42, subColor);
 
     log.render(gRenderer);
 }
