@@ -1,7 +1,7 @@
 #include "GenerateDungeon/Enemy.h"
 
 Enemy::Enemy(ENEMY_TYPE _enemy_type, int _id)
-: Character(), ID(_id), elapsedTurn(0)
+: Character(), ID(_id), elapsedTurn(0), mIsBoss(false)
 {
     enemy_type = _enemy_type;
     switch(enemy_type)
@@ -89,7 +89,7 @@ Enemy::Enemy(ENEMY_TYPE _enemy_type, int _id)
 }
 
 Enemy::Enemy(int _x, int _y, int _maxHP, int _STR, int _VIT, int _id)
-: Character(_x, _y, _maxHP, _STR, _VIT, SEARCH, DOWN, ENEMY, "　オリジナル　"), ID(_id), elapsedTurn(0)
+: Character(_x, _y, _maxHP, _STR, _VIT, SEARCH, DOWN, ENEMY, "　オリジナル　"), ID(_id), elapsedTurn(0), mIsBoss(false)
 {
     enemy_type = DEKA;
     mBox.x = 0;
@@ -258,3 +258,95 @@ bool Enemy::changeState(Character _opponent)
 
     return false;
 }
+
+// 時の救助隊仕様: ボスコンストラクタ
+Enemy::Enemy(ENEMY_TYPE _enemy_type, int _id, int _floor)
+: Character(), ID(_id), elapsedTurn(0), mIsBoss(true)
+{
+    enemy_type = _enemy_type;
+    switch(enemy_type)
+    {
+        case DEKA:
+            maxHP = DEKA_HP;
+            STR   = DEKA_STR;
+            VIT   = DEKA_VIT;
+            EXP   = DEKA_EXP;
+            mName = "ボス・デカ";
+            break;
+        case GURI:
+            maxHP = GURI_HP;
+            STR   = GURI_STR;
+            VIT   = GURI_VIT;
+            EXP   = GURI_EXP;
+            mName = "ボス・グリ";
+            break;
+        case JELYF:
+            maxHP = JELYF_HP;
+            STR   = JELYF_STR;
+            VIT   = JELYF_VIT;
+            EXP   = JELYF_EXP;
+            mName = "ボス・ジェリフ";
+            break;
+        case YUMMY:
+            maxHP = YUMMY_HP;
+            STR   = YUMMY_STR;
+            VIT   = YUMMY_VIT;
+            EXP   = YUMMY_EXP;
+            mName = "ボス・ヤミー";
+            break;
+        case CRYSTAL:
+            maxHP = CRYSTAL_HP;
+            STR   = CRYSTAL_STR;
+            VIT   = CRYSTAL_VIT;
+            EXP   = CRYSTAL_EXP;
+            mName = "ボス・クリスタル";
+            break;
+        case GROSSPIDER:
+            maxHP = GROSSPIDER_HP;
+            STR   = GROSSPIDER_STR;
+            VIT   = GROSSPIDER_VIT;
+            EXP   = GROSSPIDER_EXP;
+            mName = "ボス・グロスパイダー";
+            break;
+        case IRON:
+            maxHP = IRON_HP;
+            STR   = IRON_STR;
+            VIT   = IRON_VIT;
+            EXP   = IRON_EXP;
+            mName = "ボス・アイアン";
+            break;
+        case TATSU:
+            maxHP = TATSU_HP;
+            STR   = TATSU_STR;
+            VIT   = TATSU_VIT;
+            EXP   = TATSU_EXP;
+            mName = "ボス・タツ";
+            break;
+        case BALL:
+            maxHP = BALL_HP;
+            STR   = BALL_STR;
+            VIT   = BALL_VIT;
+            EXP   = BALL_EXP;
+            mName = "ボス・ボール";
+            break;
+        case ENEMY_TYPE_NUMBER: break;
+    }
+
+    // ボス倍率を適用
+    maxHP *= BOSS_HP_MULTIPLIER;
+    STR   *= BOSS_STR_MULTIPLIER;
+    EXP   *= 5;
+
+    // 階層ごとのステータス増加
+    int scale = 1 + (FLOOR_ENEMY_SCALE * _floor) / 100;
+    maxHP *= scale;
+    STR   *= scale;
+
+    mBox.x = 0;
+    mBox.y = 0;
+    mState = SEARCH;
+    mDir = DOWN;
+    mCategory = ENEMY;
+    nowHP = maxHP;
+}
+

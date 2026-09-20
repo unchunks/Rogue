@@ -16,6 +16,8 @@ public:
     Enemy(const Enemy& other) = default;
     Enemy(ENEMY_TYPE _enemy_type, int _id);
     Enemy(int _x, int _y, int _maxHP, int _STR, int _VIT, int _id);
+    /// @brief 時の救助隊仕様: ボスコンストラクタ
+    Enemy(ENEMY_TYPE _enemy_type, int _id, int _floor);
     ~Enemy();
 
     void walk(std::vector<class Tile> _tiles, class Character& _player, const std::vector<class Enemy>& _otherEnemies);
@@ -36,6 +38,7 @@ public:
     int getRouteSize() {return static_cast<int>(route.size());}
     int getElapsedTurn() {return elapsedTurn;}
     ENEMY_TYPE getEnemyType() {return enemy_type;}
+    bool isBoss() const {return mIsBoss;}
 
     int ID;
     int EXP;
@@ -46,4 +49,5 @@ private:
     Ivec2 nextPos;
     int elapsedTurn;
     ENEMY_TYPE enemy_type;
+    bool mIsBoss;
 };
