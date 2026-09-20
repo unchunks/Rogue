@@ -6,7 +6,7 @@ extern std::uniform_int_distribution<int> random_num;
 void RRA::generate()
 {
     // SDL_Log("生成開始\n");
-    initFloor();
+    resetGenerationState();
 
     // SDL_Log("部屋生成\n");
     int total_area = 0;

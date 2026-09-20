@@ -15,19 +15,15 @@ const int SLEEP_SPEED = 3;
 const int SLEEP_W = 256;
 const int SLEEP_H = 256;
 
-void dungeonButton()
-{
-    Mix_PlayChannel(-1, gClickEffect, 0);
-    gNowScene = SCENE::DUNGEON_MENU;
-    // SDL_Log("dungeonButton\n");
-}
-
 Home::Home()
     : mAnimFrame(0)
 {
     LoadData();
 
-    mDungeonButton.onClick = &dungeonButton;
+    mDungeonButton.setCallback([]() {
+        Mix_PlayChannel(-1, gClickEffect, 0);
+        gNowScene = SCENE::DUNGEON_MENU;
+    });
 
     mDungeonButton.create(
         gRenderer,
@@ -70,23 +66,17 @@ void Home::Input(SDL_Event event)
 {
     if (event.type == SDL_KEYDOWN)
     {
-        switch (event.key.keysym.sym)
+        if (event.key.keysym.sym == SDLK_RETURN)
         {
-        case SDLK_RETURN:
             mDungeonButton.press();
-            break;
         }
         return;
     }
-    switch (event.key.keysym.sym)
+
+    if (event.key.keysym.sym == SDLK_RETURN && mDungeonButton.isPressed)
     {
-    case SDLK_RETURN:
-        if (mDungeonButton.isPressed)
-        {
-            mDungeonButton.release();
-            mDungeonButton.onClick();
-        }
-        break;
+        mDungeonButton.release();
+        mDungeonButton.trigger();
     }
 }
 
@@ -105,11 +95,8 @@ void Home::Output()
     }
     int c_sprite_num = (mAnimFrame * SLEEP_SPEED / FPS);
 
-    //レンダリングスペースを設定し、画面にレンダリング
-	SDL_Rect renderQuad = { mBornSleepBox.x, mBornSleepBox.y, SLEEP_W, SLEEP_H };
-
-	//画面にレンダリングする
-	SDL_RenderCopy( gRenderer, mBornSleepTexture.getTexture(), &mBornSleepSpriteClips[c_sprite_num], &renderQuad);
+    SDL_Rect renderQuad = { mBornSleepBox.x, mBornSleepBox.y, SLEEP_W, SLEEP_H };
+    SDL_RenderCopy(gRenderer, mBornSleepTexture.getTexture(), &mBornSleepSpriteClips[c_sprite_num], &renderQuad);
 }
 
 void Home::PlayMusic()

@@ -196,3 +196,10 @@ void Log::reset()
 {
     texts.clear();
 }
+
+void Log::SubscribeTo(EventBus& bus)
+{
+    bus.Subscribe<LogMessageEvent>([this](const LogMessageEvent& evt) {
+        this->addText(evt.message);
+    });
+}

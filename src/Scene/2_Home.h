@@ -1,6 +1,7 @@
 #pragma once
 
 #include <iostream>
+#include <vector>
 #include <SDL.h>
 #include <SDL_ttf.h>
 #include <SDL_mixer.h>
@@ -10,18 +11,18 @@
 #include "../Functions/Util.h"
 #include "../GenerateDungeon/Const.h"
 #include "../GenerateDungeon/LTexture.h"
+#include "../GenerateDungeon/Enum.h"
+#include "Scene.h"
 
-#include "../Game.h"
-
-class Home
+class Home : public Scene
 {
 public:
     Home();
     ~Home();
 
-    void Input(SDL_Event event);
-    void Update();
-    void Output();
+    void Input(SDL_Event event) override;
+    void Update() override;
+    void Output() override;
 
 private:
     void LoadData();

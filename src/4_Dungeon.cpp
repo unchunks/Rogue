@@ -1,4 +1,6 @@
 #include "Scene/4_Dungeon.h"
+#include "Gameplay/Commands/PlayerCommands.h"
+#include "Gameplay/Systems/CombatSystem.h"
 
 extern SDL_Renderer *gRenderer;
 extern TTF_Font *gFontN;
@@ -50,31 +52,40 @@ Dungeon::Dungeon()
 {
     tileSet.resize(TOTAL_TILES, Tile(0, 0, NONE));
     mPlayerSpriteClips.resize(ANIMATION_FRAMES * static_cast<int>(NO_DIRECTION), {0, 0, 0, 0});
-    enemy_sprite_clips.resize(static_cast<int>(ENEMY_TYPE_NUMBER), std::vector<SDL_Rect>(ANIMATION_FRAMES * static_cast<int>(NO_DIRECTION), {0, 0, 0, 0}));
+    enemy_sprite_clips.resize(static_cast<int>(ENEMY_TYPE_NUMBER),
+        std::vector<SDL_Rect>(ANIMATION_FRAMES * static_cast<int>(NO_DIRECTION), {0, 0, 0, 0}));
+
     if (!LoadData())
     {
         SDL_Log("Failed to load media!\n");
     }
     camera = {0, 0, SCREEN_WIDTH, SCREEN_HEIGHT};
+
+    // Observer: ログシステムがイベントバスを購読
+    log.SubscribeTo(mEventBus);
 }
 
 Dungeon::~Dungeon()
 {
-    // Deallocate tiles
     tileSet.clear();
     tileSet.shrink_to_fit();
 
-    // Free loaded images
     player.sprile_clips.clear();
     player.sprile_clips.shrink_to_fit();
     enemy_sprite_clips.clear();
     enemy_sprite_clips.shrink_to_fit();
 
-    // player.mCharTexture.free(); //別の場所で解放済み?
-    // gTileTexture.free();
-
     enemies.clear();
     enemies.shrink_to_fit();
+}
+
+void Dungeon::OnEnter()
+{
+    in_dungeon = true;
+}
+
+void Dungeon::OnExit()
+{
 }
 
 void Dungeon::Input(SDL_Event event)
@@ -84,6 +95,7 @@ void Dungeon::Input(SDL_Event event)
         return;
     }
 
+<<<<<<< HEAD
     // アイテム選択メニュー（P0-4）
     if (mItemMenuOpen)
     {
@@ -106,12 +118,17 @@ void Dungeon::Input(SDL_Event event)
     }
 
     // プレイヤーのアップデート
+=======
+>>>>>>> unchunks/Rogueをポケダンに
     if (!player.onTileCenter())
     {
         player.isMoved = true;
+        return;
     }
-    else if (event.type == SDL_KEYDOWN && nowTurn == PLAYER)
+
+    if (event.type != SDL_KEYDOWN || mTurnSystem.GetPhase() != TurnPhase::PLAYER_INPUT)
     {
+<<<<<<< HEAD
         switch (event.key.keysym.sym)
         {
         case SDLK_w:
@@ -153,6 +170,57 @@ void Dungeon::Input(SDL_Event event)
         default:
             break;
         }
+=======
+        return;
+    }
+
+    std::unique_ptr<ICommand> command;
+
+    switch (event.key.keysym.sym)
+    {
+    case SDLK_w:
+    case SDLK_UP:
+        command = std::make_unique<MoveOrAttackCommand>(UP);
+        break;
+    case SDLK_a:
+    case SDLK_LEFT:
+        command = std::make_unique<MoveOrAttackCommand>(LEFT);
+        break;
+    case SDLK_s:
+    case SDLK_DOWN:
+        command = std::make_unique<MoveOrAttackCommand>(DOWN);
+        break;
+    case SDLK_d:
+    case SDLK_RIGHT:
+        command = std::make_unique<MoveOrAttackCommand>(RIGHT);
+        break;
+    case SDLK_SPACE:
+        command = std::make_unique<WaitCommand>();
+        break;
+    case SDLK_q:
+        player.isMoved = false;
+        in_dungeon = false;
+        go_next_floor = true;
+        return;
+    default:
+        // 未定義キーでもターン消費（足踏み）
+        command = std::make_unique<WaitCommand>();
+        break;
+    }
+
+    if (command)
+    {
+        DungeonContext ctx{
+            player,
+            enemies,
+            tileSet,
+            floor,
+            &mEventBus,
+            turn
+        };
+        command->Execute(ctx);
+        mTurnSystem.OnPlayerActionStarted();
+>>>>>>> unchunks/Rogueをポケダンに
     }
 }
 
@@ -173,11 +241,34 @@ void Dungeon::Update()
 
     player.setCamera(camera);
 
-    bool all_e_on_ceneter = true;
+    auto getRandomGoal = [this]() -> Ivec2 {
+        Ivec2 goal(0, 0);
+        while (!canGetOn(goal))
+        {
+            if (!dungeonGenerator)
+                throw std::runtime_error("Dungeon generator strategy is not selected");
+            goal = dungeonGenerator->randomFloorDataPos();
+        }
+        return goal;
+    };
 
-    // プレイヤーのアップデート
-    if (nowTurn == PLAYER && player.isMoved)
+    auto respawnEnemy = [this](int id) -> Enemy {
+        return EnemyFactory::createRandom(id, enemy_sprite_clips, getRandomDataPos());
+    };
+
+    mTurnSystem.Update(
+        player,
+        enemies,
+        tileSet,
+        floor,
+        getRandomGoal,
+        respawnEnemy,
+        &mEventBus
+    );
+
+    if (mTurnSystem.GetPhase() == TurnPhase::FLOOR_CLEARED)
     {
+<<<<<<< HEAD
         // if (player.onTileCenter())
         // {
         //     SDL_Log("プレイヤーのターン=========================================================================");
@@ -362,6 +453,12 @@ GOTO_FOUND:
 
     // 勝利判定: 全救助目標を救助した（P0-2/P0-3）
     if (checkVictory())
+=======
+        go_next_floor = true;
+        mTurnSystem.StartPlayerTurn();
+    }
+    else if (mTurnSystem.GetPhase() == TurnPhase::GAME_OVER || player.getState() == DEAD)
+>>>>>>> unchunks/Rogueをポケダンに
     {
         log.addText("全対象を救助！任務達成！");
         gLastResult = "救助 " + std::to_string(mRescuedCount) + " / " + std::to_string(mTurnCount) + " ターン";
@@ -377,7 +474,6 @@ GOTO_FOUND:
         log.addText("任務失敗: " + gDefeatReason);
         quit();
         gNowScene = SCENE::GAME_OVER;
-        return;
     }
 }
 
@@ -386,7 +482,7 @@ void Dungeon::Output()
     if (!in_dungeon || go_next_floor)
         return;
 
-    for (auto tile : tileSet)
+    for (const auto& tile : tileSet)
         tile.render(camera);
 
     player.render(camera);
@@ -442,10 +538,8 @@ void Dungeon::Output()
 
 bool Dungeon::LoadData()
 {
-    // Loading success flag
     bool success = true;
 
-    // プレイヤーのスプライトシートのテクスチャを読み込む
     if (!player.mCharTexture.loadFromFile(resource_path("character.png")))
     {
         SDL_Log("Failed to load walking animation texture!\n");
@@ -453,7 +547,6 @@ bool Dungeon::LoadData()
     }
     else
     {
-        // プレイヤースプライトクリップを設定する
         for (int sprite_dir = 0; sprite_dir < static_cast<int>(NO_DIRECTION); sprite_dir++)
         {
             for (int sprite_num = 0; sprite_num < ANIMATION_FRAMES; sprite_num++)
@@ -465,7 +558,6 @@ bool Dungeon::LoadData()
             }
         }
 
-        // 敵スプライトクリップを設定する
         for (int enemy_num = 0; enemy_num < static_cast<int>(ENEMY_TYPE_NUMBER); enemy_num++)
         {
             for (int sprite_dir = 0; sprite_dir < static_cast<int>(NO_DIRECTION); sprite_dir++)
@@ -483,7 +575,6 @@ bool Dungeon::LoadData()
 
     player.sprile_clips = mPlayerSpriteClips;
 
-    // Load tile texture
     if (!gTileTexture.loadFromFile(resource_path("dungeon_tiles.png")))
     {
         SDL_Log("Failed to load tile set texture!\n");
@@ -493,16 +584,12 @@ bool Dungeon::LoadData()
     return success;
 }
 
-void Dungeon::PlayMusic()
-{
-}
-
 void Dungeon::InitDungeon()
 {
-    // SDL_Log("InitDungeon: ダンジョンを初期化\n");
     floor_num++;
     in_dungeon = true;
     go_next_floor = false;
+    mTurnSystem.Reset();
 
     if (floor_num > LAST_FLOOR)
     {
@@ -518,46 +605,19 @@ void Dungeon::InitDungeon()
         log.addText("ついに最下層に到達した！");
     }
 
-    // 選択した方法でダンジョンを生成
-    switch (gNowScene)
-    {
-    case DUNGEON_AREA_DIVIDE:
-        area_divide.generate();
-        for (int y = 0; y < FLOOR_H; y++)
-            for (int x = 0; x < FLOOR_W; x++)
-                floor[y][x] = area_divide.buff[y + 1][x + 1];
-        break;
-    case DUNGEON_RRA:
-        rra.generate();
-        for (int y = 0; y < FLOOR_H; y++)
-            for (int x = 0; x < FLOOR_W; x++)
-                floor[y][x] = rra.buff[y + 1][x + 1];
-        break;
-    default:
-        break;
-    }
+    // GoF Strategy: 生成方式ファクトリ
+    dungeonGenerator = DungeonGenerationStrategyFactory::create(gNowScene);
+    dungeonGenerator->generate();
+    dungeonGenerator->copyTo(floor);
 
-    // タイルマップを読み込み
     if (!setTiles())
         SDL_Log("InitDungeon: Failed to load tile set!");
 
-    Ivec2 data_pos;
-    // SDL_Log("InitDungeon: プレイヤーを初期化");
-    switch (gNowScene)
-    {
-    case DUNGEON_AREA_DIVIDE:
-        data_pos = getRandomDataPos(area_divide.getRoomNum());
-        break;
-    case DUNGEON_RRA:
-        data_pos = getRandomDataPos(rra.getRoomNum());
-        break;
-    default:
-        break;
-    }
-    // SDL_Log("InitDungeon: 初期スポーン地点(%d, %d)", data_pos.x, data_pos.y);
+    Ivec2 data_pos = getRandomDataPos();
     player.setDataPos(data_pos);
     player.isMoved = false;
 
+<<<<<<< HEAD
     // 敵の初期化（P0-5: 階層ごとの構成）
     spawnFloorEnemies();
 
@@ -568,6 +628,16 @@ void Dungeon::InitDungeon()
     // ターン計数のリセット（P0-2）
     mTurnCount = 0;
     mItemMenuOpen = false;
+=======
+    enemies.clear();
+    int id = 0;
+    enemies = std::vector<Enemy>(NUM_ENEMY, Enemy(DEKA, id));
+    for (auto &e : enemies)
+    {
+        e = EnemyFactory::createRandom(id, enemy_sprite_clips, getRandomDataPos());
+        id++;
+    }
+>>>>>>> unchunks/Rogueをポケダンに
 }
 
 void Dungeon::quit()
@@ -577,6 +647,7 @@ void Dungeon::quit()
     floor_num = 0;
     player.reset();
     enemies.clear();
+    mTurnSystem.Reset();
 }
 
 int Dungeon::isOtherPos(Ivec2 _data_pos)
@@ -584,7 +655,7 @@ int Dungeon::isOtherPos(Ivec2 _data_pos)
     int sameNum = -1;
     if (player.getDataPos() == _data_pos)
         sameNum++;
-    for (auto e : enemies)
+    for (auto& e : enemies)
     {
         // 死亡した敵は占有しない（P0-7: 死体の処理）
         if (e.getState() == DEAD)
@@ -608,8 +679,9 @@ bool Dungeon::canGetOn(Ivec2 _data_pos)
     return true;
 }
 
-Ivec2 Dungeon::getRandomDataPos(int _roomCount)
+Ivec2 Dungeon::getRandomDataPos()
 {
+<<<<<<< HEAD
     if (_roomCount <= 0)
     {
         SDL_Log("getRandomDataPos: invalid room count");
@@ -618,6 +690,21 @@ Ivec2 Dungeon::getRandomDataPos(int _roomCount)
 
     constexpr int MAX_ATTEMPTS = 200;
     for (int attempt = 0; attempt < MAX_ATTEMPTS; ++attempt)
+=======
+    if (!dungeonGenerator)
+        throw std::runtime_error("Dungeon generator strategy is not selected");
+
+    const int roomCount = dungeonGenerator->roomCount();
+    if (roomCount <= 0)
+        throw std::runtime_error("Dungeon generator has no rooms");
+
+    int roomNum = rand() % roomCount;
+    Room room = dungeonGenerator->roomAt(roomNum);
+    Ivec2 data_pos;
+    data_pos.x = room.x + rand() % room.w;
+    data_pos.y = room.y + rand() % room.h;
+    while (!canGetOn(data_pos))
+>>>>>>> unchunks/Rogueをポケダンに
     {
         int roomNum = random_num(random_engine) % _roomCount;
         Room room = Room();
@@ -689,12 +776,10 @@ Enemy* Dungeon::whichEnemy(Ivec2 _data_pos)
 
 bool Dungeon::setTiles()
 {
-    // Success flag
     bool tilesLoaded = true;
-
-    // The tile offsets
     int x = 0, y = 0;
 
+<<<<<<< HEAD
     // Open the map
     std::ifstream map(output_path("dungeon.map"));
     std::string strMap;
@@ -721,10 +806,26 @@ bool Dungeon::setTiles()
         {
             // Stop loading map
             SDL_Log("Error loading map: Unexpected end of file!\n");
+=======
+    for (int i = 0; i < TOTAL_TILES; ++i)
+    {
+        const int row = i / FLOOR_W;
+        const int col = i % FLOOR_W;
+        int tileType = static_cast<int>(floor[row][col]);
+
+        if ((tileType >= 0) && (tileType < TOTAL_TILE_SPRITES))
+        {
+            tileSet.at(i) = Tile(x, y, static_cast<CELL_TYPE>(tileType));
+        }
+        else
+        {
+            SDL_Log("Error loading map: Invalid tile type at %d!\n", i);
+>>>>>>> unchunks/Rogueをポケダンに
             tilesLoaded = false;
             break;
         }
 
+<<<<<<< HEAD
         // If the number is a valid tile number
         if ((tileType >= 0) && (tileType < TOTAL_TILE_SPRITES))
         {
@@ -767,14 +868,35 @@ bool Dungeon::setTiles()
                 gTileClips[y * mapTilesetW + x].h = TILE_H;
             }
         }
+=======
+        x += TILE_W;
+        if (x >= LEVEL_WIDTH)
+        {
+            x = 0;
+            y += TILE_H;
+        }
+>>>>>>> unchunks/Rogueをポケダンに
     }
 
-    // Close the file
-    map.close();
+    const int mapTilesetW = 5;
+    const int mapTilesetH = 4;
+    if (tilesLoaded)
+    {
+        for (y = 0; y < mapTilesetH; y++)
+        {
+            for (x = 0; x < mapTilesetW; x++)
+            {
+                gTileClips[y * mapTilesetW + x].x = x * TILE_W;
+                gTileClips[y * mapTilesetW + x].y = y * TILE_H;
+                gTileClips[y * mapTilesetW + x].w = TILE_W;
+                gTileClips[y * mapTilesetW + x].h = TILE_H;
+            }
+        }
+    }
 
-    // If the map was loaded fine
     return tilesLoaded;
 }
+<<<<<<< HEAD
 
 void Dungeon::updateEnemyRoute(Enemy &_enemy, GOAL_TYPE _goalType)
 {
@@ -1035,3 +1157,5 @@ bool Dungeon::checkDefeat()
 
 
 
+=======
+>>>>>>> unchunks/Rogueをポケダンに

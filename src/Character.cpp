@@ -7,7 +7,26 @@ extern std::mt19937 random_engine;
 extern std::uniform_int_distribution<int> random_num;
 
 LTexture Character::mCharTexture = LTexture();
+Character::Character()
+    : mAnimFrame(0), receivingDamage(false), mName("キャラクター")
+{
+    sprile_clips.resize(ANIMATION_FRAMES * static_cast<int>(NO_DIRECTION), {0, 0, 0, 0});
+}
 
+Character::Character(int _x, int _y, int _maxHP, int _STR, int _VIT, STATE _state, DIRECTION _dir, CHAR_TYPE _type, std::string _name)
+    : isMoved(false), nowHP(_maxHP), maxHP(_maxHP), STR(_STR), VIT(_VIT), mState(_state), mDir(_dir), mType(_type)
+    , mBox({(_x != 0 ? _x : TILE_W * 2), (_y != 0 ? _y : TILE_H * 2), SPRITE_CHAR_WIDTH, SPRITE_CHAR_HEIGHT})
+    , mAnimFrame(0), receivingDamage(false), mName(_name)
+{
+}
+
+Character::~Character()
+{
+    sprile_clips.clear();
+    sprile_clips.shrink_to_fit();
+}
+
+<<<<<<< HEAD
 Character::Character()
     : mAnimFrame(0), receivingDamage(false), mName("キャラクター"), mSpecialCooldown(0)
 {
@@ -29,6 +48,11 @@ Character::~Character()
 
 bool Character::move(std::vector<Tile> _tiles, const std::vector<Character>& _otherCharacters)
 {
+=======
+
+bool Character::move(const std::vector<Tile>& _tiles, const std::vector<Character>& _otherCharacters)
+{
+>>>>>>> unchunks/Rogueをポケダンに
     Ivec2 front = getDataPos();
     switch (mDir)
     {
@@ -113,7 +137,7 @@ bool Character::move(std::vector<Tile> _tiles, const std::vector<Character>& _ot
     return false;
 }
 
-bool Character::moveTo(Ivec2 _destination, std::vector<Tile> _tiles, const std::vector<Character>& _otherCharacters)
+bool Character::moveTo(Ivec2 _destination, const std::vector<Tile>& _tiles, const std::vector<Character>& _otherCharacters)
 {
     if(_destination.x < getDataPos().x)
     {
@@ -354,14 +378,14 @@ bool Character::onTileCenter()
     return false;
 }
 
-bool Character::collided(std::vector<Tile> _tiles, Ivec2 _data_pos, std::vector<class Character> _otherCharacters)
+bool Character::collided(const std::vector<Tile>& _tiles, Ivec2 _data_pos, const std::vector<class Character>& _otherCharacters)
 {
     return (mapOver() || touchWall(_tiles, _data_pos) || touchChars(_otherCharacters, _data_pos));
 }
 
-bool Character::touchWall(std::vector<Tile> _tiles, Ivec2 _data_pos)
+bool Character::touchWall(const std::vector<Tile>& _tiles, Ivec2 _data_pos)
 {
-    for (auto _tile : _tiles)
+    for (const auto& _tile : _tiles)
     {
         // 壁でなければスキップ
         if ((_tile.getType() == FLOOR) || (_tile.getType() == AISLE) || (_tile.getType() == STEP))
@@ -421,6 +445,7 @@ bool Character::mapOver()
     }
     else
         return false;
+<<<<<<< HEAD
 }
 
 // 時の救助隊仕様: 会心の一撃判定
@@ -437,3 +462,6 @@ void Character::tickSpecialCooldown()
         mSpecialCooldown--;
 }
 
+=======
+}
+>>>>>>> unchunks/Rogueをポケダンに

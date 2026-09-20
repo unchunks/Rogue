@@ -49,10 +49,7 @@ void AreaDivide::divide(int ID)
 void AreaDivide::generate()
 {
     // SDL_Log("生成開始");
-    initFloor();
-
-    areas = std::vector<Area>(1, Area(0, 0, FLOOR_W, FLOOR_H));
-    areaCount = 0;
+    resetGenerationState();
 
     // SDL_Log("エリア分割");
     divide(areaCount);
@@ -60,6 +57,7 @@ void AreaDivide::generate()
 
     // SDL_Log("部屋生成");
 // 各エリアに対する処理
+    rooms.clear();
     for(const auto& area : areas) {
         Room room = Room(
             area.x + ROOM_MARGIN,

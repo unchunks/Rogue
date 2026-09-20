@@ -14,8 +14,13 @@ inline std::string resource_path(const char* filename) {
         // 通常の実行の場合
         path = "assets/";
     }
+<<<<<<< HEAD
 
     return path + filename;
+=======
+    // NOTE: 以前はここで return しておらず、戻り値が未定義だった（重大バグ）。
+    return path + relative_path;
+>>>>>>> unchunks/Rogueをポケダンに
 }
 
 inline std::string output_path(const std::string& filename) {

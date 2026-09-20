@@ -8,18 +8,15 @@ extern SCENE gNowScene;
 const int BUTTON_W = 500;
 const int BUTTON_H = 80;
 
-void startButton()
-{
-    Mix_PlayChannel(-1, gClickEffect, 0);
-    gNowScene = SCENE::HOME;
-    // SDL_Log("startButton\n");
-}
-
 Start::Start()
 {
     LoadData();
 
-    mStartButton.onClick = &startButton;
+    mStartButton.setCallback([]() {
+        Mix_PlayChannel(-1, gClickEffect, 0);
+        gNowScene = SCENE::HOME;
+    });
+
     mStartButton.create(
         gRenderer,
         (SCREEN_WIDTH - BUTTON_W) / 2,
@@ -43,31 +40,24 @@ void Start::LoadData()
 
 void Start::Input(SDL_Event event)
 {
-    if(event.type == SDL_KEYDOWN)
+    if (event.type == SDL_KEYDOWN)
     {
-        switch(event.key.keysym.sym)
+        if (event.key.keysym.sym == SDLK_s)
         {
-            case SDLK_s:
-                mStartButton.press();
-                break;
+            mStartButton.press();
         }
         return;
     }
-    switch(event.key.keysym.sym)
+
+    if (event.key.keysym.sym == SDLK_s && mStartButton.isPressed)
     {
-        case SDLK_s:
-            if(mStartButton.isPressed)
-            {
-                mStartButton.release();
-                mStartButton.onClick();
-            }
-            break;
+        mStartButton.release();
+        mStartButton.trigger();
     }
 }
 
 void Start::Update()
 {
-
 }
 
 void Start::Output()
@@ -77,6 +67,4 @@ void Start::Output()
 
 void Start::PlayMusic()
 {
-
 }
-

@@ -1,7 +1,13 @@
 #pragma once
 
+<<<<<<< HEAD
 #include <string>
 #include <SDL_image.h>
+=======
+#include <string>
+#include <SDL.h>
+#include <SDL_image.h>
+>>>>>>> unchunks/Rogueをポケダンに
 
 //テクスチャーラッパークラス
 class LTexture

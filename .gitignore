@@ -14,6 +14,7 @@ game
 test
 tests/test_run
 tests/test_player_run
+tests/*.exe
 
 # ----------------------------
 # 🧱 Object / Intermediate Files
@@ -40,11 +41,19 @@ token.txt
 # ----------------------------
 # 🧩 IDE / Editor
 # ----------------------------
+<<<<<<< HEAD
 .vscode/*.local.json
 compile_commands.json
 
 # ----------------------------
 # 📂 Include (必要なら除外)
+=======
+.vscode/
+CMakeUserPresets.json
+
+# ----------------------------
+# 📂 Include (必要なら除外)
+>>>>>>> unchunks/Rogueをポケダンに
 # ----------------------------
 include/
 

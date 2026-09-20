@@ -17,6 +17,14 @@ Generator::~Generator()
     rooms.shrink_to_fit();
 }
 
+void Generator::resetGenerationState()
+{
+    initFloor();
+    areaCount = 0;
+    areas = std::vector<Area>(1, Area(0, 0, FLOOR_W, FLOOR_H));
+    rooms = std::vector<Room>(1, Room(ROOM_MARGIN, ROOM_MARGIN, FLOOR_W - 2 * ROOM_MARGIN, FLOOR_H - 2 * ROOM_MARGIN));
+}
+
 void Generator::initFloor() {
     for(int y=0; y<FLOOR_H; y++) {
         for(int x=0; x<FLOOR_W; x++) {

@@ -9,16 +9,17 @@
 #include "../Functions/Color.h"
 #include "../GenerateDungeon/Const.h"
 #include "../GenerateDungeon/Enum.h"
+#include "Scene.h"
 
-class Start
+class Start : public Scene
 {
 public:
     Start();
     ~Start();
 
-    void Input(SDL_Event event);
-    void Update();
-    void Output();
+    void Input(SDL_Event event) override;
+    void Update() override;
+    void Output() override;
 
 private:
     void LoadData();

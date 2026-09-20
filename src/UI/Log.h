@@ -7,6 +7,8 @@
 
 #include "../GenerateDungeon/Const.h"
 #include "../Functions/Util.h"
+#include "../Core/EventBus.h"
+#include "../Core/GameEvents.h"
 
 class Log
 {
@@ -18,6 +20,8 @@ public:
     void addText(std::string _text);
     void render(SDL_Renderer *renderer);
     void reset();
+
+    void SubscribeTo(EventBus& bus);
 
 private:
     static constexpr int LOG_SIDE_PADDIG = 10;
