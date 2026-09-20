@@ -789,3 +789,247 @@ void Dungeon::updateEnemyRoute(Enemy &_enemy, GOAL_TYPE _goalType)
     }
     _enemy.setGoal(floor, goal);
 }
+
+// ===== 時の救助隊仕様: 新メソッド実装 =====
+
+void Dungeon::updateFogOfWar()
+{
+    Ivec2 playerPos = player.getDataPos();
+    for(auto &tile : tileSet)
+    {
+        Ivec2 tilePos(tile.getBox().x / TILE_W, tile.getBox().y / TILE_H);
+        int dist = abs(tilePos.x - playerPos.x) + abs(tilePos.y - playerPos.y);
+        if(dist <= FOG_OF_WAR_RADIUS)
+        {
+            tile.setExplored();
+            tile.setVisible(true);
+        }
+        else
+        {
+            tile.setVisible(false);
+        }
+    }
+}
+
+void Dungeon::spawnRescueTargets()
+{
+    mRescueTargets.clear();
+    mRescuedCount = 0;
+
+    std::string names[] = {"フシギダネ", "ヒトカゲ", "ゼニガメ", "ピカチュウ", "イーブイ"};
+    for(int i = 0; i < RESCUE_TARGET_NUM; i++)
+    {
+        Ivec2 pos;
+        switch (gNowScene)
+        {
+        case DUNGEON_AREA_DIVIDE:
+            pos = getRandomDataPos(area_divide.getRoomNum());
+            break;
+        case DUNGEON_RRA:
+            pos = getRandomDataPos(rra.getRoomNum());
+            break;
+        default:
+            pos = player.getDataPos();
+            break;
+        }
+        mRescueTargets.push_back(RescueTarget(pos, names[i % 5]));
+    }
+    log.addText("救助対象が" + std::to_string(RESCUE_TARGET_NUM) + "体現れた！");
+}
+
+void Dungeon::spawnItems()
+{
+    mItems.clear();
+    int numItems = 2 + (floor_num % 3);
+    for(int i = 0; i < numItems; i++)
+    {
+        ITEM_TYPE type;
+        int r = random_num(random_engine) % 100;
+        if(r < 50) type = ITEM_HEAL_SMALL;
+        else if(r < 80) type = ITEM_HEAL_MEDIUM;
+        else type = ITEM_HEAL_LARGE;
+
+        Ivec2 pos;
+        switch (gNowScene)
+        {
+        case DUNGEON_AREA_DIVIDE:
+            pos = getRandomDataPos(area_divide.getRoomNum());
+            break;
+        case DUNGEON_RRA:
+            pos = getRandomDataPos(rra.getRoomNum());
+            break;
+        default:
+            pos = player.getDataPos();
+            break;
+        }
+        mItems.push_back(Item(type, pos));
+    }
+}
+
+void Dungeon::spawnFloorEnemies()
+{
+    enemies.clear();
+    int id = 0;
+    int numEnemies = std::min(MAX_ENEMY_PER_FLOOR, NUM_ENEMY);
+
+    for(int i = 0; i < numEnemies; i++)
+    {
+        ENEMY_TYPE type = getFloorEnemyType(floor_num);
+        Enemy e(type, id);
+        e.sprile_clips = enemy_sprite_clips.at(static_cast<int>(type));
+
+        Ivec2 data_pos;
+        switch (gNowScene)
+        {
+        case DUNGEON_AREA_DIVIDE:
+            data_pos = getRandomDataPos(area_divide.getRoomNum());
+            break;
+        case DUNGEON_RRA:
+            data_pos = getRandomDataPos(rra.getRoomNum());
+            break;
+        default:
+            break;
+        }
+        e.setDataPos(data_pos);
+        enemies.push_back(e);
+        id++;
+    }
+
+    // 最終階層にボスを追加
+    if(floor_num == LAST_FLOOR)
+    {
+        spawnBoss();
+    }
+}
+
+ENEMY_TYPE Dungeon::getFloorEnemyType(int _floor)
+{
+    // 階層に応じた敵の種別
+    // 1-3F: 弱い敵, 4-6F: 中程度の敵, 7-9F: 強い敵
+    if(_floor <= 3)
+    {
+        ENEMY_TYPE weak[] = {DEKA, JELYF, BALL, GROSSPIDER};
+        return weak[random_num(random_engine) % 4];
+    }
+    else if(_floor <= 6)
+    {
+        ENEMY_TYPE mid[] = {GURI, YUMMY, IRON, TATSU};
+        return mid[random_num(random_engine) % 4];
+    }
+    else
+    {
+        ENEMY_TYPE strong[] = {CRYSTAL, IRON, TATSU, GURI};
+        return strong[random_num(random_engine) % 4];
+    }
+}
+
+void Dungeon::spawnBoss()
+{
+    ENEMY_TYPE bossType = getFloorEnemyType(LAST_FLOOR);
+    Enemy boss(bossType, 999, LAST_FLOOR);
+    boss.sprile_clips = enemy_sprite_clips.at(static_cast<int>(bossType));
+
+    Ivec2 data_pos;
+    switch (gNowScene)
+    {
+    case DUNGEON_AREA_DIVIDE:
+        data_pos = getRandomDataPos(area_divide.getRoomNum());
+        break;
+    case DUNGEON_RRA:
+        data_pos = getRandomDataPos(rra.getRoomNum());
+        break;
+    default:
+        break;
+    }
+    boss.setDataPos(data_pos);
+    enemies.push_back(boss);
+    log.addText("【ボス】" + boss.getName() + "が現れた！");
+}
+
+bool Dungeon::isAdjacentToRescueTarget()
+{
+    Ivec2 playerPos = player.getDataPos();
+    for(auto &target : mRescueTargets)
+    {
+        if(target.isRescued()) continue;
+        int dist = abs(target.getPos().x - playerPos.x) + abs(target.getPos().y - playerPos.y);
+        if(dist == 1)
+            return true;
+    }
+    return false;
+}
+
+void Dungeon::rescueTarget()
+{
+    Ivec2 playerPos = player.getDataPos();
+    for(auto &target : mRescueTargets)
+    {
+        if(target.isRescued()) continue;
+        int dist = abs(target.getPos().x - playerPos.x) + abs(target.getPos().y - playerPos.y);
+        if(dist == 1)
+        {
+            target.setRescued();
+            mRescuedCount++;
+            log.addText(target.getName() + "を救助した！(" + std::to_string(mRescuedCount) + "/" + std::to_string(RESCUE_TARGET_NUM) + ")");
+            return;
+        }
+    }
+}
+
+void Dungeon::pickUpItem()
+{
+    Ivec2 playerPos = player.getDataPos();
+    for(auto it = mItems.begin(); it != mItems.end(); ++it)
+    {
+        if(it->getPos() == playerPos)
+        {
+            mItemInventory[it->getType()]++;
+            log.addText(it->getName() + "を拾った！");
+            mItems.erase(it);
+            return;
+        }
+    }
+}
+
+void Dungeon::useItem(ITEM_TYPE _type)
+{
+    if(mItemInventory[_type] <= 0)
+    {
+        log.addText("アイテムを持っていない！");
+        return;
+    }
+    mItemInventory[_type]--;
+    int heal = 0;
+    switch(_type)
+    {
+    case ITEM_HEAL_SMALL:  heal = HEAL_SMALL; break;
+    case ITEM_HEAL_MEDIUM: heal = HEAL_MEDIUM; break;
+    case ITEM_HEAL_LARGE:  heal = HEAL_LARGE; break;
+    default: break;
+    }
+    player.healed(heal);
+    log.addText(std::to_string(heal) + "回復した！");
+}
+
+bool Dungeon::checkTurnLimit()
+{
+    if(mTurnCount >= mTurnLimit)
+    {
+        log.addText("ターン制限に達した！");
+        return true;
+    }
+    return false;
+}
+
+bool Dungeon::checkVictory()
+{
+    return (mRescuedCount >= RESCUE_TARGET_NUM);
+}
+
+bool Dungeon::checkDefeat()
+{
+    return (player.getState() == DEAD) || checkTurnLimit();
+}
+
+
+

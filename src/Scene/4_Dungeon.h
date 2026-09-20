@@ -21,6 +21,8 @@
 #include "../GenerateDungeon/Const.h"
 #include "../GenerateDungeon/Tile.h"
 #include "../GenerateDungeon/LTexture.h"
+#include "../GenerateDungeon/Item.h"
+#include "../GenerateDungeon/RescueTarget.h"
 
 #include "../Game.h"
 
@@ -54,6 +56,21 @@ private:
     bool setTiles();
 
     void updateEnemyRoute(Enemy& _enemy, GOAL_TYPE _goleType);
+
+    // 時の救助隊仕様
+    void updateFogOfWar();
+    void spawnRescueTargets();
+    void spawnItems();
+    void spawnFloorEnemies();
+    ENEMY_TYPE getFloorEnemyType(int _floor);
+    void spawnBoss();
+    bool isAdjacentToRescueTarget();
+    void rescueTarget();
+    void pickUpItem();
+    void useItem(ITEM_TYPE _type);
+    bool checkTurnLimit();
+    bool checkVictory();
+    bool checkDefeat();
 
     /// @brief 座標に自身以外のキャラが居るか
     /// @param _data_pos データ系座標
@@ -96,6 +113,15 @@ private:
 
     Log log;
 
+    // 時の救助隊仕様
+    std::vector<RescueTarget> mRescueTargets;
+    int mRescuedCount = 0;
+    std::vector<Item> mItems;
+    int mItemInventory[ITEM_TYPE_NUMBER] = {0};
+    int mTurnCount = 0;
+    int mTurnLimit = TURN_LIMIT_BASE;
+
     int floor_num;
 };
+
 
