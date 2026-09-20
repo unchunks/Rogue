@@ -28,10 +28,23 @@ public:
     ~Character();
 
     DIRECTION adjacent(const class Character& _opponent);
-	DIRECTION adjacent(const std::vector<class Character>& _opponents);
+DIRECTION adjacent(const std::vector<class Character>& _opponents);
     virtual std::string attack(class Character& _opponent);
     std::string receiveDamage(int _damage);
     void healed(int _heal_val);
+
+    /// @brief 時の救助隊仕様: 会心の一撃判定
+    /// @return 会心ならtrue
+    bool isCriticalHit();
+
+    /// @brief 時の救助隊仕様: 必殺技のクールダウンを1ターン減らす
+    void tickSpecialCooldown();
+
+    /// @brief 時の救助隊仕様: 必殺技が使えるか
+    bool canUseSpecial() const { return mSpecialCooldown <= 0; }
+
+    /// @brief 時の救助隊仕様: 必殺技のクールダウンを返す
+    int getSpecialCooldown() const { return mSpecialCooldown; }
 
     /// @brief 座標テレポート
     /// @param _image_pos 画像系座標
@@ -55,12 +68,12 @@ public:
     /// @brief 画像系座標を返す
     Ivec2 getImagePos() const {return Ivec2(mBox.x, mBox.y);}
 
-	/// @brief データ系座標を返す
+/// @brief データ系座標を返す
     Ivec2 getDataPos() const {return Ivec2(static_cast<int>(mBox.x / TILE_W), static_cast<int>(mBox.y / TILE_H));}
-	
-	/// @brief 前方の座標を返す
+
+/// @brief 前方の座標を返す
     /// @return NO_DIRECTIONの場合は現在地を返す
-	Ivec2 getFrontDataPos();
+Ivec2 getFrontDataPos();
     bool onTileCenter();
 
     /// @brief 向いている方向に移動。当たり判定も含む
@@ -117,4 +130,7 @@ protected:
     int mAnimFrame;
     bool receivingDamage;
     std::string mName;
+
+    // 時の救助隊仕様: 必殺技クールダウン
+    int mSpecialCooldown;
 };

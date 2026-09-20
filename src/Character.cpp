@@ -1,11 +1,15 @@
 #include "GenerateDungeon/Character.h"
 
+#include <random>
+
 extern SDL_Renderer *gRenderer;
+extern std::mt19937 random_engine;
+extern std::uniform_int_distribution<int> random_num;
 
 LTexture Character::mCharTexture = LTexture();
 
 Character::Character()
-    : mAnimFrame(0), receivingDamage(false), mName("キャラクター")
+    : mAnimFrame(0), receivingDamage(false), mName("キャラクター"), mSpecialCooldown(0)
 {
     sprile_clips.resize(ANIMATION_FRAMES * static_cast<int>(NO_DIRECTION), {0, 0, 0, 0});
 }
@@ -13,7 +17,7 @@ Character::Character()
 Character::Character(int _x, int _y, int _maxHP, int _STR, int _VIT, STATE _state, DIRECTION _dir, CHAR_CATEGORY _category, std::string _name)
     : isMoved(false), nowHP(_maxHP), maxHP(_maxHP), STR(_STR), VIT(_VIT), mState(_state), mDir(_dir), mCategory(_category)
     , mBox({TILE_W * 2, TILE_H * 2, SPRITE_CHAR_WIDTH, SPRITE_CHAR_HEIGHT}), x(_x), y(_y)
-    , mAnimFrame(0), receivingDamage(false), mName(_name)
+    , mAnimFrame(0), receivingDamage(false), mName(_name), mSpecialCooldown(0)
 {
 }
 
@@ -418,3 +422,18 @@ bool Character::mapOver()
     else
         return false;
 }
+
+// 時の救助隊仕様: 会心の一撃判定
+bool Character::isCriticalHit()
+{
+    int roll = random_num(random_engine) % CRIT_DENOMINATOR;
+    return (roll < CRIT_NUMERATOR);
+}
+
+// 時の救助隊仕様: 必殺技のクールダウンを1ターン減らす
+void Character::tickSpecialCooldown()
+{
+    if (mSpecialCooldown > 0)
+        mSpecialCooldown--;
+}
+
