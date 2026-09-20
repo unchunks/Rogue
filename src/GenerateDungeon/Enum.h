@@ -73,6 +73,22 @@ enum SEARCH_STATUS{
 	SEARCH_CLOSE	= 2,    //調査済
 };
 
+// 時の救助隊仕様: アイテム種別
+enum ITEM_TYPE
+{
+    ITEM_HEAL_SMALL,
+    ITEM_HEAL_MEDIUM,
+    ITEM_HEAL_LARGE,
+    ITEM_TYPE_NUMBER
+};
+
+// 時の救助隊仕様: 敵の種別（通常/ボス）
+enum ENEMY_CLASS
+{
+    NORMAL,
+    BOSS
+};
+
 class MAPCELL {
 public:
 	MAPCELL()

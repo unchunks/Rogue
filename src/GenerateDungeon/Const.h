@@ -54,6 +54,34 @@ constexpr int PLAYER_STR =  20;
 constexpr int PLAYER_VIT =  20;
 constexpr int PLAYER_EXP = 100;
 
+// 時の救助隊仕様
+// ターン制限（基本値）
+constexpr int TURN_LIMIT_BASE = 100;
+// 階層ごとのターン制限減少量
+constexpr int TURN_LIMIT_FLOOR_DECREASE = 5;
+// 視界半径（フォグオブウォー）
+constexpr int FOG_OF_WAR_RADIUS = 5;
+// 会心の一撃（1/16）
+constexpr int CRIT_NUMERATOR = 1;
+constexpr int CRIT_DENOMINATOR = 16;
+// 必殺技クールダウン（ターン数）
+constexpr int SPECIAL_MOVE_COOLDOWN = 5;
+// 回復アイテムの回復量
+constexpr int HEAL_SMALL = 30;
+constexpr int HEAL_MEDIUM = 60;
+constexpr int HEAL_LARGE = 100;
+// アイテムドロップ率（%）
+constexpr int ITEM_DROP_CHANCE = 30;
+// 救助対象の数
+constexpr int RESCUE_TARGET_NUM = 3;
+// ボスのステータス倍率
+constexpr int BOSS_HP_MULTIPLIER = 3;
+constexpr int BOSS_STR_MULTIPLIER = 2;
+// 階層ごとの敵ステータス増加率（%）
+constexpr int FLOOR_ENEMY_SCALE = 10;
+// 敵の最大同時存在数（階層ごとの上限）
+constexpr int MAX_ENEMY_PER_FLOOR = 8;
+
 // デカ
 constexpr int DEKA_HP   = 70;
 constexpr int DEKA_STR  = 10;
