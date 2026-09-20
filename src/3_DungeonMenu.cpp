@@ -8,25 +8,20 @@ extern SCENE gNowScene;
 const int BUTTON_W = 250;
 const int BUTTON_H = 60;
 
-void area_divide()
-{
-    Mix_PlayChannel(-1, gClickEffect, 0);
-    gNowScene = SCENE::DUNGEON_AREA_DIVIDE;
-    // SDL_Log("area_divide\n");
-}
-void RRA()
-{
-    Mix_PlayChannel(-1, gClickEffect, 0);
-    gNowScene = SCENE::DUNGEON_RRA;
-    // SDL_Log("RRA\n");
-}
-
 DungeonMenu::DungeonMenu()
 {
     LoadData();
 
-    mAreaDivide.onClick = &area_divide;
-    mRRA.onClick = &RRA;
+    mAreaDivide.setCallback([]() {
+        Mix_PlayChannel(-1, gClickEffect, 0);
+        gNowScene = SCENE::DUNGEON_AREA_DIVIDE;
+    });
+
+    mRRA.setCallback([]() {
+        Mix_PlayChannel(-1, gClickEffect, 0);
+        gNowScene = SCENE::DUNGEON_RRA;
+    });
+
     mAreaDivide.create(
         gRenderer,
         (SCREEN_WIDTH / 2 - BUTTON_W) / 2,
@@ -37,6 +32,7 @@ DungeonMenu::DungeonMenu()
         gFontN,
         Color::SDL_blue,
         Color::SDL_white);
+
     mRRA.create(
         gRenderer,
         (SCREEN_WIDTH * 1.5 - BUTTON_W) / 2,
@@ -47,8 +43,6 @@ DungeonMenu::DungeonMenu()
         gFontN,
         Color::SDL_blue,
         Color::SDL_white);
-
-    
 }
 
 DungeonMenu::~DungeonMenu()
@@ -61,9 +55,9 @@ void DungeonMenu::LoadData()
 
 void DungeonMenu::Input(SDL_Event event)
 {
-    if(event.type == SDL_KEYDOWN)
+    if (event.type == SDL_KEYDOWN)
     {
-        switch(event.key.keysym.sym)
+        switch (event.key.keysym.sym)
         {
         case SDLK_1:
             mAreaDivide.press();
@@ -74,20 +68,21 @@ void DungeonMenu::Input(SDL_Event event)
         }
         return;
     }
-    switch(event.key.keysym.sym)
+
+    switch (event.key.keysym.sym)
     {
     case SDLK_1:
-        if(mAreaDivide.isPressed)
+        if (mAreaDivide.isPressed)
         {
             mAreaDivide.release();
-            mAreaDivide.onClick();
+            mAreaDivide.trigger();
         }
         break;
     case SDLK_2:
-        if(mRRA.isPressed)
+        if (mRRA.isPressed)
         {
             mRRA.release();
-            mRRA.onClick();
+            mRRA.trigger();
         }
         break;
     }
@@ -95,7 +90,6 @@ void DungeonMenu::Input(SDL_Event event)
 
 void DungeonMenu::Update()
 {
-
 }
 
 void DungeonMenu::Output()

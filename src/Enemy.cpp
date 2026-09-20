@@ -1,23 +1,42 @@
 #include "GenerateDungeon/Enemy.h"
 
 Enemy::Enemy(const Enemy& other)
-:ID(other.ID)
+    : Character(other), ID(other.ID), EXP(other.EXP), elapsedTurn(other.elapsedTurn), enemy_type(other.enemy_type)
 {
     maxHP = other.maxHP;
     STR   = other.STR;
     VIT   = other.VIT;
     mName = other.mName;
-    enemy_type = other.enemy_type;
-    mBox.x = other.mBox.x;
-    mBox.y = other.mBox.y;
+    mBox  = other.mBox;
     mState = other.mState;
-    mDir = other.mDir;
-    mType = other.mType;
-    nowHP = other.nowHP;
+    mDir   = other.mDir;
+    mType  = other.mType;
+    nowHP  = other.nowHP;
+    isMoved = other.isMoved;
+    sprile_clips = other.sprile_clips;
+    route = other.route;
+    goal = other.goal;
+    nextPos = other.nextPos;
+}
+
+Enemy& Enemy::operator=(const Enemy& other)
+{
+    if (this != &other)
+    {
+        Character::operator=(other);
+        ID = other.ID;
+        EXP = other.EXP;
+        elapsedTurn = other.elapsedTurn;
+        enemy_type = other.enemy_type;
+        route = other.route;
+        goal = other.goal;
+        nextPos = other.nextPos;
+    }
+    return *this;
 }
 
 Enemy::Enemy(ENEMY_TYPE _enemy_type, int _id)
-: Character(), ID(_id), elapsedTurn(0)
+    : Character(), ID(_id), elapsedTurn(0)
 {
     enemy_type = _enemy_type;
     switch(enemy_type)
@@ -105,20 +124,9 @@ Enemy::Enemy(ENEMY_TYPE _enemy_type, int _id)
 }
 
 Enemy::Enemy(int _x, int _y, int _maxHP, int _STR, int _VIT, int _id)
-: Character(), ID(_id), elapsedTurn(0)
+    : Character(_x, _y, _maxHP, _STR, _VIT, SEARCH, DOWN, ENEMY, "　オリジナル　")
+    , ID(_id), EXP(DEKA_EXP), elapsedTurn(0), enemy_type(DEKA)
 {
-    enemy_type = DEKA;
-    maxHP = DEKA_HP;
-    STR   = DEKA_STR;
-    VIT   = DEKA_VIT;
-    mName = "　オリジナル　";
-    mBox.x = 0;
-    mBox.y = 0;
-    mState = SEARCH;
-    mDir = DOWN;
-    mType = ENEMY;
-    nowHP = maxHP;
-    EXP = DEKA_EXP;
 }
 
 Enemy::~Enemy()
@@ -131,35 +139,28 @@ void Enemy::walk(const std::vector<class Tile>& _tiles, class Character& _player
 {
     std::vector<Character> otherCharacters;
     otherCharacters.push_back(static_cast<Character>(_player));
-    for(const auto& enemy : _otherEnemies)
+    for (const auto& enemy : _otherEnemies)
     {
-        if(enemy.getDataPos() == getDataPos())
+        if (enemy.getDataPos() == getDataPos())
             continue;
 
         otherCharacters.push_back(static_cast<Character>(enemy));
     }
-    // if(onTileCenter())
-    // {
-    //     SDL_Log("walk: nextPos(%d, %d)", nextPos.x, nextPos.y);
-    //     SDL_Log("walk: enemPos(%d, %d)", getDataPos().x, getDataPos().y);
-    // }
-
-    // SDL_Log("タイル内座標(x: %d, y: %d)\n", (mBox.x % TILE_W), (mBox.y % TILE_H));
 
     bool touched = moveTo(nextPos, _tiles, otherCharacters);
-    if(touched)
+    if (touched)
     {
         elapsedTurn = ENEMY_SEARCH_INTERVAL + 1;
     }
 
-    if(onTileCenter() && mState == SEARCH)
+    if (onTileCenter() && mState == SEARCH)
     {
-        nextPos = route[0];
-        route.pop_front();
+        if (!route.empty())
+        {
+            nextPos = route[0];
+            route.pop_front();
+        }
         elapsedTurn++;
-
-        // SDL_Log("walk: %2d %s elapsedTurn = %3d, route size = %3d\n", ID, mName.c_str(), elapsedTurn, static_cast<int>(route.size()));
-
     }
 }
 
@@ -175,7 +176,7 @@ void Enemy::walkTo(Ivec2 _destination, const std::vector<class Tile>& _tiles, cl
 
 void Enemy::setGoal(CELL_TYPE _dungeon[FLOOR_H][FLOOR_W], Ivec2 _goal)
 {
-    if(_goal.x > FLOOR_W || _goal.y > FLOOR_H || _goal.x < 0 || _goal.y < 0)
+    if (_goal.x >= FLOOR_W || _goal.y >= FLOOR_H || _goal.x < 0 || _goal.y < 0)
     {
         SDL_Log("Goal position error");
         return;
@@ -183,24 +184,16 @@ void Enemy::setGoal(CELL_TYPE _dungeon[FLOOR_H][FLOOR_W], Ivec2 _goal)
     goal = _goal;
     route.clear();
 
-    // SDL_Log("setGoal: ルート探索");
-
     route = AStar::AStar(_dungeon, getDataPos(), goal);
-    // 現在地をポップ
+    if (!route.empty())
+    {
+        route.pop_front(); // 現在地をポップ
+    }
 
-    // SDL_Log("現在地としてポップ(%d, %d)", route.at(0).x, route.at(0).y);
-
-    route.pop_front();
-    if(route.size() == 0)
+    if (route.empty())
     {
         return;
     }
-
-    // SDL_Log("setGoal: 更新後のルート一覧");
-    // for(auto vec2 : route)
-    // {
-    //     SDL_Log("setGoal: (%d, %d)", vec2.x, vec2.y);
-    // }
 
     nextPos = route.at(0);
     route.pop_front();
@@ -209,7 +202,7 @@ void Enemy::setGoal(CELL_TYPE _dungeon[FLOOR_H][FLOOR_W], Ivec2 _goal)
 
 std::string Enemy::attack(Character& _opponent)
 {
-    if(!onTileCenter())
+    if (!onTileCenter())
         return "";
     
     elapsedTurn++;
@@ -218,33 +211,21 @@ std::string Enemy::attack(Character& _opponent)
 
 bool Enemy::find(Character _opponent)
 {
-    if(!onTileCenter())
+    if (!onTileCenter())
         return false;
 
-    return ( getDataPos().manhattan(_opponent.getDataPos()) <= ENEMY_FIND_RANGE );
+    return (getDataPos().manhattan(_opponent.getDataPos()) <= ENEMY_FIND_RANGE);
 }
 
 bool Enemy::mustUpdateRoute()
 {
-    if(!onTileCenter())
+    if (!onTileCenter())
         return false;
 
     bool result = ((static_cast<int>(route.size()) < 1) || (elapsedTurn > ENEMY_SEARCH_INTERVAL));
 
-    // if( static_cast<int>(route.size()) < 1 )
-    // {
-    //     SDL_Log("mustUpdateRoute: ルートサイズが少ない %d", static_cast<int>(route.size()));
-    // }
-    // if( elapsedTurn > ENEMY_SEARCH_INTERVAL )
-    // {
-    //     SDL_Log("mustUpdateRoute: 経過ターン超過 %d", elapsedTurn);
-    // }
-
-    if(result)
+    if (result)
     {
-
-        // SDL_Log("mustUpdateRoute: 更新要求");
-
         routeClear();
     }
     return result;
@@ -252,10 +233,10 @@ bool Enemy::mustUpdateRoute()
 
 bool Enemy::changeState(Character _opponent)
 {
-    if(!onTileCenter())
+    if (!onTileCenter())
         return false;
 
-    if(nowHP <= 0)
+    if (nowHP <= 0)
     {
         setState(DEAD);
         routeClear();
@@ -263,18 +244,12 @@ bool Enemy::changeState(Character _opponent)
     }
     else if (find(_opponent) && mState != FOUND)
     {
-
-        // SDL_Log("プレイヤー発見");
-
         setState(FOUND);
         routeClear();
         return true;
     }
-    else if(!find(_opponent) && mState != SEARCH)
+    else if (!find(_opponent) && mState != SEARCH)
     {
-
-        // SDL_Log("プレイヤー未発見");
-
         setState(SEARCH);
         routeClear();
         return false;

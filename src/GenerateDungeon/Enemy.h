@@ -3,6 +3,7 @@
 #include <iostream>
 #include <deque>
 #include <string>
+#include <vector>
 #include "../../Ivec2.h"
 
 #include "AStar.h"
@@ -14,6 +15,7 @@ class Enemy : public Character
 {
 public:
     Enemy(const Enemy& other);
+    Enemy& operator=(const Enemy& other);
     Enemy(ENEMY_TYPE _enemy_type, int _id);
     Enemy(int _x, int _y, int _maxHP, int _STR, int _VIT, int _id);
     ~Enemy();
@@ -38,7 +40,7 @@ public:
     ENEMY_TYPE getEnemyType() {return enemy_type;}
 
     int ID;
-    int EXP;
+    int EXP = 0;
 
 private:
     std::deque<Ivec2> route;

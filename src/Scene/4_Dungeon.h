@@ -2,6 +2,7 @@
 
 #include <iostream>
 #include <memory>
+#include <vector>
 #include <SDL.h>
 #include <SDL_ttf.h>
 #include <SDL_mixer.h>
@@ -12,16 +13,16 @@
 #include "../Functions/Util.h"
 #include "../GenerateDungeon/Const.h"
 #include "../GenerateDungeon/Enum.h"
-
 #include "../GenerateDungeon/DungeonGenerationStrategy.h"
-
 #include "../GenerateDungeon/Player.h"
 #include "../GenerateDungeon/Enemy.h"
 #include "../GenerateDungeon/EnemyFactory.h"
-#include "../GenerateDungeon/Const.h"
 #include "../GenerateDungeon/Tile.h"
 #include "../GenerateDungeon/LTexture.h"
 #include "Scene.h"
+
+#include "../Core/EventBus.h"
+#include "../Gameplay/Systems/TurnSystem.h"
 
 enum GOAL_TYPE
 {
@@ -33,49 +34,30 @@ class Dungeon : public Scene
 {
 public:
     Dungeon();
-    ~Dungeon();
+    ~Dungeon() override;
+
+    void OnEnter() override;
+    void OnExit() override;
 
     void Input(SDL_Event event) override;
     void Update() override;
     void Output() override;
 
-// ダンジョン生成
     void InitDungeon();
     void quit();
 
-    bool in_dungeon;
+    bool in_dungeon = true;
 
 private:
     bool LoadData();
-    void PlayMusic();
-
-    //.mapファイルからタイルをセット
     bool setTiles();
 
-    void updateEnemyRoute(Enemy& _enemy, GOAL_TYPE _goleType);
-
-    /// @brief 座標に自身以外のキャラが居るか
-    /// @param _data_pos データ系座標
-    /// @return 座標にいるキャラの数
     int isOtherPos(Ivec2 _data_pos);
-
-    /// @brief 引数の位置に移動できるか判定する
-    /// @param _data_pos データ系座標
-    /// @return 移動できるなら true
     bool canGetOn(Ivec2 _data_pos);
-
-    /// @brief 現在の生成方式からランダムな座標を返す
-    /// @return データ系座標
     Ivec2 getRandomDataPos();
-
-    /// @brief 座標にいる敵を返す
-    /// @param _data_pos 
-    /// @return 敵の参照を返す
     Enemy& whichEnemy(Ivec2 _data_pos);
 
-    // ダンジョン生成フラグ
-    bool go_next_floor;
-
+    bool go_next_floor = true;
     CELL_TYPE floor[FLOOR_H][FLOOR_W];
 
     std::unique_ptr<IDungeonGenerationStrategy> dungeonGenerator;
@@ -83,16 +65,17 @@ private:
     Player player = Player(0, 0, PLAYER_HP, PLAYER_STR, PLAYER_VIT);
     std::vector<Enemy> enemies = std::vector<Enemy>(NUM_ENEMY, Enemy(DEKA, 0));
 
-	std::vector<Tile> tileSet;
+    std::vector<Tile> tileSet;
+    SDL_Rect camera{0, 0, SCREEN_WIDTH, SCREEN_HEIGHT};
 
-    SDL_Rect camera;
     std::vector<SDL_Rect> mPlayerSpriteClips;
     std::vector<std::vector<SDL_Rect>> enemy_sprite_clips;
 
-    CHAR_TYPE nowTurn;
+    CHAR_TYPE nowTurn = PLAYER;
 
     Log log;
+    EventBus mEventBus;
+    TurnSystem mTurnSystem;
 
-    int floor_num;
+    int floor_num = 0;
 };
-

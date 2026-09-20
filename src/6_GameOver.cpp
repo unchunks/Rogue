@@ -8,25 +8,20 @@ extern SCENE gNowScene;
 const int BUTTON_W = 250;
 const int BUTTON_H = 60;
 
-void toHomeOver()
-{
-    Mix_PlayChannel(-1, gClickEffect, 0);
-    gNowScene = SCENE::HOME;
-    // SDL_Log("toHomeOver\n");
-}
-void toDungeonmenuOver()
-{
-    Mix_PlayChannel(-1, gClickEffect, 0);
-    gNowScene = SCENE::DUNGEON_MENU;
-    // SDL_Log("toDungeonmenuOver\n");
-}
-
 GameOver::GameOver()
 {
     LoadData();
 
-    to_home.onClick = &toHomeOver;
-    to_dungeonmenu.onClick = &toDungeonmenuOver;
+    to_home.setCallback([]() {
+        Mix_PlayChannel(-1, gClickEffect, 0);
+        gNowScene = SCENE::HOME;
+    });
+
+    to_dungeonmenu.setCallback([]() {
+        Mix_PlayChannel(-1, gClickEffect, 0);
+        gNowScene = SCENE::DUNGEON_MENU;
+    });
+
     to_home.create(
         gRenderer,
         (SCREEN_WIDTH / 2 - BUTTON_W) / 2,
@@ -37,6 +32,7 @@ GameOver::GameOver()
         gFontN,
         Color::SDL_blue,
         Color::SDL_white);
+
     to_dungeonmenu.create(
         gRenderer,
         (SCREEN_WIDTH * 1.5 - BUTTON_W) / 2,
@@ -47,10 +43,25 @@ GameOver::GameOver()
         gFontN,
         Color::SDL_blue,
         Color::SDL_white);
+
+    if (gRenderer && gFontB)
+    {
+        SDL_Surface *surface = TTF_RenderUTF8_Blended(gFontB, "GameOver", {255, 255, 255, 255});
+        if (surface)
+        {
+            mTextTexture = SDL_CreateTextureFromSurface(gRenderer, surface);
+            SDL_FreeSurface(surface);
+        }
+    }
 }
 
 GameOver::~GameOver()
 {
+    if (mTextTexture)
+    {
+        SDL_DestroyTexture(mTextTexture);
+        mTextTexture = nullptr;
+    }
 }
 
 void GameOver::LoadData()
@@ -59,30 +70,30 @@ void GameOver::LoadData()
 
 void GameOver::Input(SDL_Event event)
 {
-    if(event.type == SDL_KEYDOWN)
+    if (event.type == SDL_KEYDOWN)
     {
-        switch(event.key.keysym.sym)
+        switch (event.key.keysym.sym)
         {
-        case SDLK_1: to_home.press();        break;
+        case SDLK_1: to_home.press(); break;
         case SDLK_2: to_dungeonmenu.press(); break;
         }
         return;
     }
 
-    switch(event.key.keysym.sym)
+    switch (event.key.keysym.sym)
     {
     case SDLK_1:
-        if(to_home.isPressed)
+        if (to_home.isPressed)
         {
-            to_home.release(); 
-            to_home.onClick();
+            to_home.release();
+            to_home.trigger();
         }
         break;
     case SDLK_2:
-        if(to_dungeonmenu.isPressed)
+        if (to_dungeonmenu.isPressed)
         {
-            to_dungeonmenu.release(); 
-            to_dungeonmenu.onClick();
+            to_dungeonmenu.release();
+            to_dungeonmenu.trigger();
         }
         break;
     }
@@ -90,19 +101,18 @@ void GameOver::Input(SDL_Event event)
 
 void GameOver::Update()
 {
-
 }
 
 void GameOver::Output()
 {
     SDL_SetRenderDrawColor(gRenderer, 255, 45, 45, 255);
     SDL_RenderFillRect(gRenderer, &over_back);
-    SDL_Surface *surface = TTF_RenderUTF8_Blended(gFontB, "GameOver", {255, 255, 255});
-    SDL_Texture *texture = SDL_CreateTextureFromSurface(gRenderer, surface);
-    SDL_RenderCopy(gRenderer, texture, NULL, &over_text);
-    SDL_FreeSurface(surface);
-    SDL_DestroyTexture(texture);
+
+    if (mTextTexture)
+    {
+        SDL_RenderCopy(gRenderer, mTextTexture, NULL, &over_text);
+    }
+
     to_home.Draw();
     to_dungeonmenu.Draw();
 }
-

@@ -3,8 +3,7 @@
 extern SDL_Renderer *gRenderer;
 
 LTexture Character::mCharTexture = LTexture();
-
-Character::Character()
+Character::Character()
     : mAnimFrame(0), receivingDamage(false), mName("キャラクター")
 {
     sprile_clips.resize(ANIMATION_FRAMES * static_cast<int>(NO_DIRECTION), {0, 0, 0, 0});
@@ -12,7 +11,7 @@ Character::Character()
 
 Character::Character(int _x, int _y, int _maxHP, int _STR, int _VIT, STATE _state, DIRECTION _dir, CHAR_TYPE _type, std::string _name)
     : isMoved(false), nowHP(_maxHP), maxHP(_maxHP), STR(_STR), VIT(_VIT), mState(_state), mDir(_dir), mType(_type)
-    , mBox({TILE_W * 2, TILE_H * 2, SPRITE_CHAR_WIDTH, SPRITE_CHAR_HEIGHT})
+    , mBox({(_x != 0 ? _x : TILE_W * 2), (_y != 0 ? _y : TILE_H * 2), SPRITE_CHAR_WIDTH, SPRITE_CHAR_HEIGHT})
     , mAnimFrame(0), receivingDamage(false), mName(_name)
 {
 }
@@ -22,6 +21,7 @@ Character::~Character()
     sprile_clips.clear();
     sprile_clips.shrink_to_fit();
 }
+
 
 bool Character::move(const std::vector<Tile>& _tiles, const std::vector<Character>& _otherCharacters)
 {

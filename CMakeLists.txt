@@ -101,7 +101,7 @@ if(ROGUE_BUILD_GAME)
         set(ROGUE_SDL2MAIN_TARGET SDL2::SDL2main)
     endif()
 
-    file(GLOB ROGUE_CORE_SOURCES CONFIGURE_DEPENDS
+    file(GLOB_RECURSE ROGUE_CORE_SOURCES CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
     )
     list(REMOVE_ITEM ROGUE_CORE_SOURCES
@@ -176,11 +176,33 @@ if(ROGUE_BUILD_TESTS)
     )
     add_test(NAME test_player COMMAND test_player)
 
+    add_executable(test_architecture
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_architecture.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Player.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Character.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Enemy.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Tile.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/LTexture.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Pathfinding/AStarFinder.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/AStar.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Systems/EnemyAIController.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Systems/TurnSystem.cpp"
+    )
+    rogue_enable_warnings(test_architecture)
+    target_include_directories(test_architecture
+        PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/include"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src"
+            "${CMAKE_CURRENT_SOURCE_DIR}"
+    )
+    add_test(NAME test_architecture COMMAND test_architecture)
+
     add_custom_target(run_tests
         COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure
-        DEPENDS test_ainb test_player
+        DEPENDS test_ainb test_player test_architecture
         USES_TERMINAL
     )
+
 
     # Backward-compatible convenience target matching the old Makefile name.
     add_custom_target(run_test DEPENDS run_tests)

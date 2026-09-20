@@ -15,7 +15,7 @@ class GameOver : public Scene
 {
 public:
     GameOver();
-    ~GameOver();
+    ~GameOver() override;
 
     void Input(SDL_Event event) override;
     void Update() override;
@@ -27,4 +27,5 @@ private:
     SDL_Rect over_back = {10, 10, SCREEN_WIDTH - 20, 200};
     SDL_Rect over_text = {15, 15, SCREEN_WIDTH - 30, 190};
     Button to_home, to_dungeonmenu;
+    SDL_Texture* mTextTexture = nullptr;
 };

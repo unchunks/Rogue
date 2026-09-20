@@ -13,17 +13,7 @@ SDL_Renderer* gRenderer = nullptr;
 LTexture gTileTexture;
 SDL_Rect gTileClips[TOTAL_TILE_SPRITES];
 
-// Stubs for missing SDL functions
-void SDL_SetRenderDrawColor(SDL_Renderer* renderer, Uint8 r, Uint8 g, Uint8 b, Uint8 a) {}
-void SDL_RenderFillRect(SDL_Renderer* renderer, const SDL_Rect* rect) {}
-void SDL_Log(const char* fmt, ...) {}
-int SDL_SetColorKey(SDL_Surface* surface, int flag, int key) { return 0; }
-int SDL_MapRGB(const void* format, Uint8 r, Uint8 g, Uint8 b) { return 0; }
-void SDL_DestroyTexture(SDL_Texture* texture) {}
-int SDL_SetTextureColorMod(SDL_Texture* texture, Uint8 r, Uint8 g, Uint8 b) { return 0; }
-int SDL_SetTextureBlendMode(SDL_Texture* texture, SDL_BlendMode blendMode) { return 0; }
-int SDL_SetTextureAlphaMod(SDL_Texture* texture, Uint8 alpha) { return 0; }
-int SDL_RenderCopyEx(SDL_Renderer* renderer, SDL_Texture* texture, const SDL_Rect* srcrect, const SDL_Rect* dstrect, const double angle, const SDL_Point* center, const SDL_RendererFlip flip) { return 0; }
+
 
 void test_player_reset() {
     std::cout << "Running test_player_reset..." << std::endl;
