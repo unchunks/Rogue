@@ -37,7 +37,7 @@
 |------|------|
 | WASD / 矢印 | 1 タイル移動（ターン進行） |
 | Space | 待機 / ターン終了（敵ターンへ） |
-| Q | 撤退（Home へ、フロアリセット） |
+| Q | **削除済み**（P0、決定 D3: 撤退概念なし） |
 | 1 / 2 / S / Enter | メニュー選択（シーンごとに異なる） |
 
 ### 主要ファイル
@@ -82,18 +82,20 @@
 | 敵 9 種（DEKA〜BALL）、A* AI: ランダム徘徊 + **追跡** | 実装済（仕様乖離） | `Enemy::walk/find/changeState`, `AStar` |
 | 隣接攻撃: 与ダメ = `ATK - DEF/2`（最小 1、変動なし、会心なし） | 実装済 | `Character::attack/receiveDamage` |
 | 敵撃破で EXP 獲得 + 即リスポーン | 実装済 | `4_Dungeon::Update` |
-| **自動回復（3 ターン毎 +1 HP）** | 実装済（仕様乖離） | `4_Dungeon::Input` |
-| 勝利 = 10F 到達（階段）/ 敗北 = プレイヤー死亡のみ | 実装済（仕様乖離） | `InitDungeon`, `Update` |
-| フォグオブウォア（半径 5、探索済みは暗視） | ⚠️ 未配線 | `Tile`, `updateFogOfWar()` — **未呼出** |
-| 救助対象（フロア毎 3 体、名前はフシギダネ等 5 種） | ⚠️ 未配線 | `spawnRescueTargets()` — **未呼出・未描画** |
-| アイテム（回復 小/中/大 = 30/60/100）+ 所持数 | ⚠️ 未配線 | `spawnItems/pickUpItem/useItem()` — **未呼出・未描画** |
-| フロア別敵構成（弱/中/強）+ ボス（HP×3, STR×2, EXP×5） | ⚠️ 未配線 | `spawnFloorEnemies/spawnBoss()` — **未呼出** |
-| ターン制限（基本 100） | ⚠️ 未配線 | `checkTurnLimit()` — **`mTurnCount` は増分なし** |
+| **自動回復（3 ターン毎 +1 HP）** | **削除済み**（P0-6、仕様準拠） | 回復はアイテム使用のみ |
+| 勝利 = N 体救助 / 敗北 = HP0・制限ターン到達 | 実装済（P0-2/P0-3、仕様準拠） | `Dungeon::onActionComplete`, `Update` |
+| フォグオブウォア（半径 5、探索済みは暗視） | **削除済み**（P0-1、仕様準拠） | フロア全体が常時表示 |
+| 救助対象（フロア毎 3 体、名前はフシギダネ等 5 種） | 実装済（P0-3、同一マスで救助） | `spawnRescueTargets()`, `rescueTarget()`（dist==0） |
+| アイテム（回復 小/中/大 = 30/60/100）+ 所持数 | 実装済（P0-4、フロアスポーンのみ） | `spawnItems/pickUpItem/useItem()`, I メニュー |
+| フロア別敵構成（弱/中/強）+ ボス（HP×3, STR×2, EXP×5） | 実装済（P0-5）/ボス削除（D4） | `spawnFloorEnemies()`（ボスは P1 で再実装） |
+| ターン制限（基本 100） | 実装済（P0-2） | `Dungeon::onActionComplete` → `mTurnCount++` |
 | 会心（1/16）+ 必殺技クールダウン（5T） | ⚠️ 未配線 | `isCriticalHit/tickSpecialCooldown/canUseSpecial()` — **未呼出** |
 | パーティー / ミッション設定 / 報酬 / セーブ | ❌ 未実装 | — |
 
-> **最重要発見**: 「時の救助隊仕様」メソッド群は実装済みだが **ゲームループ（Input/Update/Output）から一度も呼ばれていない**。
-> 特に `Tile::render`（`src/Tile.cpp`）は未探索タイルを黒で描画し、`mExplored` は未呼出の `updateFogOfWar()` だけしかセットしないため、**現状のダンジョン画面は全画面真っ黒になる可能性がある**。これが P0 の最優先修正対象。
+> **最重要発見**: 「時の救助隊仕様」メソッド群は実装済みだが **ゲームループ（Input/Update/Output）から一度も呼ばれていなかった**。
+> 特に `Tile::render`（`src/Tile.cpp`）は未探索タイルを黒で描画し、`mExplored` は未呼出の `updateFogOfWar()` だけしかセットしないため、**旧実装ではダンジョン画面が全画面真っ黒になる**。→ **P0 で解消**（フォグ機構ごと削除）。
+>
+> **（2026-09-20 追記）P0 完了**: フォグ削除 / ターン・勝敗 / 救助（同一マス）/ アイテム / 階層敵構成 / 自動回復削除 / 死亡敵クラッシュ修正 / 撤退（Q）・ボス削除 を実施しビルド・起動検証済み。次は P1（ミッション構造とボス再実装）。
 
 ## 4. ギャップまとめ（仕様 vs 現状）
 
@@ -114,29 +116,43 @@
 
 ## 5. タスクリスト
 
+**決定事項（2026-09-20 記録 / P0 実装時）**
+
+| # | 項目 | 決定 | 根拠・影響 |
+|---|------|------|------|
+| D1 | フォグオブウォア（P0-1） | **削除**（完全準拠） | 仕様 §2-13「フォグオブウォアはない」。`Tile` のフラグ・`updateFogOfWar()`・`FOG_OF_WAR_RADIUS` を削除済み |
+| D2 | 救助条件（P0-3） | **同一マス（dist==0）** | 仕様 §2-4「対象ポケモンのいるマスを移動して踏むことで救助」 |
+| D3 | 撤退（Q キー） | **削除** | 原作に撤退概念がない。ミッションの出入口は P1（ミッション構造）で実装 |
+| D4 | ボス（P1-6） | **P0 ではボスなし** | `spawnBoss()` を削除。ボス戦は P1（P1-2/P1-6）で再実装する予定 |
+| D5 | アイテム入手（P0-4） | **フロアスポーンのみ** | 敵撃破ドロップはしない。フロアごとの `spawnItems()` |
+| D6 | ビューポート（P6-5） | **現在のカメラスクロールを維持** | 乖離を本ドキュメントに明記する方針。完全準拠（マップ縮小）は P6-5 で再検討 |
+
 ### P0 — 既存スキャフォールドの配線・バグ修正（最優先）
 
-- [ ] **P0-1 フォグオブウォア: 全画面真っ黒の修正（要決定）**
-  - 背景: `Tile::render`（`src/Tile.cpp`）は `!mExplored` タイルを黒描画。`mExplored` は `Dungeon::updateFogOfWar()`（`src/4_Dungeon.cpp`）でしかセットされないが、**どこからも呼ばれていない**。
+- [x] **P0-1 フォグオブウォア: 全画面真っ黒の修正（要決定）** — 完了（決定 D1: 削除）
+  - 背景: `Tile::render`（`src/Tile.cpp`）は `!mExplored` タイルを黒描画。`mExplored` は `Dungeon::updateFogOfWar()`（`src/4_Dungeon.cpp`）でしかセットされないが、**どこからも呼ばれていなかった**。
   - 作業: `Update()` の末尾（プレイヤーの行動後）に `updateFogOfWar()` を 1 ターン 1 回呼ぶ。
   - 要決定: 原作にはフォグオブウォアが**ない**（フロア全体表示）。完全準拠するならこの機能自体を削除する。
   - 検収: ダンジョン開始時から周囲が見える。移動した先の探索済みタイルは暗く表示され続ける（フォグ維持の場合）。
   - 関係: `src/Tile.cpp`, `src/4_Dungeon.cpp`, `Const.h` の `FOG_OF_WAR_RADIUS`。
+  - 実施内容（2026-09-20）: フォグ機構を完全削除（`Tile::mExplored/mVisible`、`updateFogOfWar()`、`FOG_OF_WAR_RADIUS`）。ビルド・起動検証済み。
 
-- [ ] **P0-2 ターンカウンタと勝敗チェック**
+- [x] **P0-2 ターンカウンタと勝敗チェック** — 完了（2026-09-20）
   - 背景: `mTurnCount` は増分なし。`checkTurnLimit()/checkVictory()/checkDefeat()` は未呼出。
   - 作業: プレイヤーの各アクション（移動 / 攻撃 / アイテム使用 / 待機）ごとに `mTurnCount++`。`Update()` 末尾で `checkDefeat()` が真なら `gNowScene = GAME_OVER`、`checkVictory()` が真なら `CONGRATULATIONS` へ遷移。
   - 検収: HUD の残りターンがアクション毎に減る。制限到達で敗北遷移＋ログに理由表示。
+  - 実施内容: `Dungeon::onActionComplete()`（移動・攻撃・待機・アイテム使用の各アクションで `mTurnCount++` → 救助判定 → アイテム拾得）を追加。`Update()` 末尾に勝利（`checkVictory()`）/敗北（`checkDefeat()`）判定。グローバル `gDefeatReason`/`gLastResult`（`Extern.cpp`）で結果を保持。
 
-- [ ] **P0-3 救助対象: スポーン + 踏む救助 + 描画**
+- [x] **P0-3 救助対象: スポーン + 踏む救助 + 描画** — 完了（決定 D2: 同一マス）
   - 作業:
     1. `InitDungeon()` で `spawnRescueTargets()` を呼ぶ。
     2. プレイヤー移動後に `rescueTarget()` を呼ぶ。
     3. 救助条件を「隣接（dist==1）」→「**同一マス（dist==0）**」に変更（仕様: 対象マスに重なって救助）。
     4. `Output()` で救助対象を描画（アイコン / スプライト + 頭上の「!」）。
   - 検収: 対象が視認できる。踏むと「救助した！」ログ＋カウント増加。N 体で勝利（P1-2 と結合）。
+  - 実施内容: `InitDungeon()` から `spawnRescueTargets()` を呼出。`rescueTarget()` を `onActionComplete()` で呼出（dist==1 → dist==0 に変更）。`Output()` で「!」+名前を描画（`renderTileText`）。
 
-- [ ] **P0-4 アイテム: スポーン + 拾う + 使う + 描画**
+- [x] **P0-4 アイテム: スポーン + 拾う + 使う + 描画** — 完了（決定 D5: フロアスポーンのみ）
   - 作業:
     1. `InitDungeon()` で `spawnItems()` を呼ぶ。
     2. プレイヤー移動後に `pickUpItem()` を呼ぶ。
@@ -144,21 +160,25 @@
     4. キー（例: `I`）+ アイテム選択メニュー（`mItemInventory` から選択）→ `useItem(type)`。
     5. アイテム使用は 1 ターン消費（敵ターンへ移行）。
   - 検収: 見える・踏んで拾える・ログ表示・使用で HP 回復し 1 ターン消費する。
+  - 実施内容: `InitDungeon()` から `spawnItems()` を呼出。`pickUpItem()` を `onActionComplete()` で呼出。`Output()` でアイコン描画。`I` キーでメニュー（1/2/3 = 小/中/大、`useItemFromMenu()`）→ `useItem(type)` + 1 ターン消費・敵ターンへ移行。
 
-- [ ] **P0-5 敵スポーンを仕様のチューニングへ切替**
+- [x] **P0-5 敵スポーンを仕様のチューニングへ切替** — 完了（決定 D4: ボスなし）
   - 背景: `InitDungeon()` は今も `NUM_ENEMY=10` 体のランダム種族をスポーン。仕様の `spawnFloorEnemies()`（最大 8 体、階層帯で種族）は未使用。
   - 作業: `InitDungeon()` の敵初期化を `spawnFloorEnemies()` に置き換え、旧コードを削除。
   - 検収: 1-3F = 弱（DEKA/JELYF/BALL/GROSSPIDER）、4-6F = 中、7-9F = 強の構成で、同時存在 ≤ 8 体。
+  - 実施内容: `InitDungeon()` の敵生成を `spawnFloorEnemies()`（`MAX_ENEMY_PER_FLOOR` 上限・階層帯で種族）に切替。最終階の `spawnBoss()` 呼び出しと実装を削除（P1 で再実装予定）。
 
-- [ ] **P0-6 自動回復の削除**
+- [x] **P0-6 自動回復の削除** — 完了（2026-09-20）
   - 背景: `4_Dungeon::Input` に 3 ターン毎 `player.healed(1)`。仕様: 自動回復なし。
   - 作業: 削除（回復はアイテム / 回復わざのみに一本化）。
   - 検収: 何もしなければ HP は減る一方。
+  - 実施内容: `Input()` 内の `if(!player.isMoved || turn % 3 == 0) player.healed(1)` を削除。回復はアイテム使用のみ。
 
-- [ ] **P0-7 クラッシュリスク: 死亡敵への攻撃**
+- [x] **P0-7 クラッシュリスク: 死亡敵への攻撃** — 完了（2026-09-20）
   - 背景: `isOtherPos()` は DEAD な敵も数えるため、死亡敵のマスに動くと `whichEnemy()` が `std::runtime_error` を throw しクラッシュし得る。
   - 作業: `isOtherPos()` から `DEAD` を除外。`whichEnemy()` を安全化（見つからなければ無効扱い）。
   - 検収: 死亡敵のマスに移動・攻撃してもクラッシュしない。
+  - 実施内容: `isOtherPos()` が DEAD 敵をスキップ。`whichEnemy()` を `Enemy*`（不在/死亡は `nullptr`）に変更し throw を廃止。攻撃側は `nullptr` チェック。
 
 ### P1 — ミッション構造（仕様の心臓部）
 

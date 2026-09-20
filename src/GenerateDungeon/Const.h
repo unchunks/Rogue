@@ -59,8 +59,6 @@ constexpr int PLAYER_EXP = 100;
 constexpr int TURN_LIMIT_BASE = 100;
 // 階層ごとのターン制限減少量
 constexpr int TURN_LIMIT_FLOOR_DECREASE = 5;
-// 視界半径（フォグオブウォー）
-constexpr int FOG_OF_WAR_RADIUS = 5;
 // 会心の一撃（1/16）
 constexpr int CRIT_NUMERATOR = 1;
 constexpr int CRIT_DENOMINATOR = 16;

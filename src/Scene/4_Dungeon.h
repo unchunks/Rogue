@@ -58,16 +58,14 @@ private:
     void updateEnemyRoute(Enemy& _enemy, GOAL_TYPE _goleType);
 
     // 時の救助隊仕様
-    void updateFogOfWar();
     void spawnRescueTargets();
     void spawnItems();
     void spawnFloorEnemies();
     ENEMY_TYPE getFloorEnemyType(int _floor);
-    void spawnBoss();
     bool isAdjacentToRescueTarget();
     void rescueTarget();
     void pickUpItem();
-    void useItem(ITEM_TYPE _type);
+    bool useItem(ITEM_TYPE _type);
     bool checkTurnLimit();
     bool checkVictory();
     bool checkDefeat();
@@ -87,10 +85,16 @@ private:
     /// @return データ系座標
     Ivec2 getRandomDataPos(int _roomCount);
 
-    /// @brief 座標にいる敵を返す
+    /// @brief 座標にいる敵を返す（死亡敵・いない場合は nullptr）
     /// @param _data_pos 
-    /// @return 敵の参照を返す
-    Enemy& whichEnemy(Ivec2 _data_pos);
+    /// @return 敵のポインタを返す
+    Enemy* whichEnemy(Ivec2 _data_pos);
+
+    /// @brief プレイヤーの行動完了時の処理（ターン計数・救助・アイテム拾得）
+    void onActionComplete();
+
+    /// @brief アイテムメニューからアイテムを使用する（1ターン消費）
+    void useItemFromMenu(ITEM_TYPE _type);
 
     // ダンジョン生成フラグ
     bool go_next_floor;
@@ -120,6 +124,7 @@ private:
     int mItemInventory[ITEM_TYPE_NUMBER] = {0};
     int mTurnCount = 0;
     int mTurnLimit = TURN_LIMIT_BASE;
+    bool mItemMenuOpen = false;
 
     int floor_num;
 };

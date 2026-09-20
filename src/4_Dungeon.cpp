@@ -3,6 +3,8 @@
 extern SDL_Renderer *gRenderer;
 extern TTF_Font *gFontN;
 extern SCENE gNowScene;
+extern std::string gDefeatReason;
+extern std::string gLastResult;
 
 extern std::mt19937 random_engine;
 extern std::uniform_int_distribution<int> random_num;
@@ -10,8 +12,6 @@ extern std::uniform_int_distribution<int> random_num;
 // マップ画像のテクスチャ
 LTexture gTileTexture = LTexture();
 SDL_Rect gTileClips[TOTAL_TILE_SPRITES];
-
-int turn = 0;
 
 namespace
 {
@@ -22,6 +22,22 @@ void renderHudText(SDL_Renderer *renderer, TTF_Font *font, const std::string &te
         return;
 
     SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer, surface);
+    SDL_Rect dest = {x, y, surface->w, surface->h};
+    SDL_RenderCopy(renderer, texture, nullptr, &dest);
+    SDL_DestroyTexture(texture);
+    SDL_FreeSurface(surface);
+}
+
+/// @brief 指定したデータ系座標のタイル中心にテキストを描画する
+void renderTileText(SDL_Renderer *renderer, TTF_Font *font, const std::string &text, Ivec2 dataPos, SDL_Rect camera, SDL_Color color)
+{
+    SDL_Surface *surface = TTF_RenderUTF8_Blended(font, text.c_str(), color);
+    if (surface == nullptr)
+        return;
+
+    SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer, surface);
+    int x = dataPos.x * TILE_W - camera.x + (TILE_W - surface->w) / 2;
+    int y = dataPos.y * TILE_H - camera.y + (TILE_H - surface->h) / 2;
     SDL_Rect dest = {x, y, surface->w, surface->h};
     SDL_RenderCopy(renderer, texture, nullptr, &dest);
     SDL_DestroyTexture(texture);
@@ -68,6 +84,27 @@ void Dungeon::Input(SDL_Event event)
         return;
     }
 
+    // アイテム選択メニュー（P0-4）
+    if (mItemMenuOpen)
+    {
+        if (event.type == SDL_KEYDOWN)
+        {
+            switch (event.key.keysym.sym)
+            {
+            case SDLK_1: useItemFromMenu(ITEM_HEAL_SMALL);  break;
+            case SDLK_2: useItemFromMenu(ITEM_HEAL_MEDIUM); break;
+            case SDLK_3: useItemFromMenu(ITEM_HEAL_LARGE);  break;
+            case SDLK_i:
+            case SDLK_ESCAPE:
+                mItemMenuOpen = false;
+                break;
+            default:
+                break;
+            }
+        }
+        return;
+    }
+
     // プレイヤーのアップデート
     if (!player.onTileCenter())
     {
@@ -79,30 +116,27 @@ void Dungeon::Input(SDL_Event event)
         {
         case SDLK_w:
         case SDLK_UP:
-            turn++;
             player.isMoved = true;
             player.setDir(UP);
             break;
         case SDLK_a:
         case SDLK_LEFT:
-            turn++;
             player.isMoved = true;
             player.setDir(LEFT);
             break;
         case SDLK_s:
         case SDLK_DOWN:
-            turn++;
             player.isMoved = true;
             player.setDir(DOWN);
             break;
         case SDLK_d:
         case SDLK_RIGHT:
-            turn++;
             player.isMoved = true;
             player.setDir(RIGHT);
             break;
         case SDLK_SPACE:
-            turn++;
+            // 待機も1ターン消費（P0-2）
+            mTurnCount++;
             nowTurn = ENEMY;
             player.isMoved = false;
             for(auto &e : enemies)
@@ -111,71 +145,13 @@ void Dungeon::Input(SDL_Event event)
             }
             // SDL_Log("敵のターン===============================================================================");
 		break;
-        case SDLK_q:
-            player.isMoved = false;
-            in_dungeon = false;
-            go_next_floor = true;
+        case SDLK_i:
+            // アイテムメニューを開く（P0-4）
+            mItemMenuOpen = true;
             break;
-        // NOTE: 以下デバッグ用
-        // case SDLK_1:    // 見た目をプレイヤーに変更
-        //     player.isMoved = false;
-        //     player.sprile_clips = mPlayerSpriteClips;
-        //     break;
-        // case SDLK_2:    // 見た目をデカに変更
-        //     player.isMoved = false;
-        //     player.sprile_clips = enemy_sprite_clips[0];
-        //     break;
-        // case SDLK_3:    // 見た目をグリに変更
-        //     player.isMoved = false;
-        //     player.sprile_clips = enemy_sprite_clips[1];
-        //     break;
-        // case SDLK_4:    // 見た目をジェリフに変更
-        //     player.isMoved = false;
-        //     player.sprile_clips = enemy_sprite_clips[2];
-        //     break;
-        // case SDLK_5:    // 見た目をヤミーに変更
-        //     player.isMoved = false;
-        //     player.sprile_clips = enemy_sprite_clips[3];
-        //     break;
-        // case SDLK_6:    // 見た目をクリスタルに変更
-        //     player.isMoved = false;
-        //     player.sprile_clips = enemy_sprite_clips[4];
-        //     break;
-        // case SDLK_7:    // 見た目をグロスパイダーに変更
-        //     player.isMoved = false;
-        //     player.sprile_clips = enemy_sprite_clips[5];
-        //     break;
-        // case SDLK_8:    // 見た目をアイアンに変更
-        //     player.isMoved = false;
-        //     player.sprile_clips = enemy_sprite_clips[6];
-        //     break;
-        // case SDLK_t:    // ランダムな位置にワープ
-        //     player.isMoved = false;
-        //     switch (gNowScene)
-        //     {
-        //         case DUNGEON_AREA_DIVIDE:
-        //             player.setDataPos(getRandomDataPos(area_divide.getRoomNum()));
-        //             break;
-        //         case DUNGEON_RRA:
-        //             player.setDataPos(getRandomDataPos(rra.getRoomNum()));
-        //             break;
-        //         default:
-        //             break;
-        //     }
-        //     break;
-        // case SDLK_e:    // 敵の近くにワープ
-        //     player.isMoved = false;
-        //     player.setDataPos(Ivec2(
-        //         enemies.at(0).getDataPos().x,
-        //         enemies.at(0).getDataPos().y + 2));
-        //     break;
+        // NOTE: 撤退キー(Q)は仕様にない（P0 決定事項）。ミッションの出入口は P1 で実装。
         default:
             break;
-        }
-        if(!player.isMoved || turn % 3 == 0)
-        {
-            player.healed(1);
-            // log.addText("HPが1回復した！");
         }
     }
 }
@@ -208,8 +184,12 @@ void Dungeon::Update()
         // }
         if( (player.onTileCenter()) && ( isOtherPos( player.getFrontDataPos() ) >= 0 ) )
         {
-            std::string attackLog = player.attack(whichEnemy(player.getFrontDataPos()));
-            log.addText(attackLog);
+            Enemy* target = whichEnemy(player.getFrontDataPos());
+            if (target != nullptr)
+            {
+                log.addText(player.attack(*target));
+            }
+            onActionComplete();
         }
         else
         {
@@ -219,6 +199,10 @@ void Dungeon::Update()
                 otherCharacters.push_back(static_cast<Character>(enemy));
             }
             player.move(tileSet, otherCharacters);
+            if (player.onTileCenter())
+            {
+                onActionComplete();
+            }
         }
 
         // if (player.onTileCenter())
@@ -376,8 +360,21 @@ GOTO_FOUND:
         }
     }
 
-    if (player.getState() == DEAD)
+    // 勝利判定: 全救助目標を救助した（P0-2/P0-3）
+    if (checkVictory())
     {
+        log.addText("全対象を救助！任務達成！");
+        gLastResult = "救助 " + std::to_string(mRescuedCount) + " / " + std::to_string(mTurnCount) + " ターン";
+        quit();
+        gNowScene = SCENE::CONGRATULATIONS;
+        return;
+    }
+
+    // 敗北判定: 全滅またはターン制限超過（P0-2）
+    if (checkDefeat())
+    {
+        gDefeatReason = (player.getState() == DEAD) ? "全員が戦闘不能になった" : "ターン制限に達した";
+        log.addText("任務失敗: " + gDefeatReason);
         quit();
         gNowScene = SCENE::GAME_OVER;
         return;
@@ -397,17 +394,48 @@ void Dungeon::Output()
     for (auto &e : enemies)
         e.render(camera);
 
+    // アイテムの描画（P0-4）
+    for (auto &item : mItems)
+    {
+        SDL_Color itemColor = {255, 255, 0, 255};
+        renderTileText(gRenderer, gFontN, item.getIcon(), item.getPos(), camera, itemColor);
+    }
+
+    // 救助対象の描画（P0-3）
+    for (auto &target : mRescueTargets)
+    {
+        if (target.isRescued())
+            continue;
+        SDL_Color markColor = {255, 215, 0, 255};
+        SDL_Color nameColor = {255, 255, 255, 255};
+        renderTileText(gRenderer, gFontN, "!", target.getPos(), camera, markColor);
+        renderTileText(gRenderer, gFontN, target.getName(), target.getPos().down(), camera, nameColor);
+    }
+
     const SDL_Color hudColor = {255, 255, 255, 255};
     const SDL_Color subColor = {200, 200, 200, 255};
     const std::string turnText = (nowTurn == PLAYER) ? "プレイヤーターン" : "敵ターン";
     const std::string statusText =
-        "B" + std::to_string(floor_num) + "F"
+        "B" + std::to_string(floor_num) + "F/" + std::to_string(LAST_FLOOR)
         + "  HP:" + std::to_string(player.getNowHP()) + "/" + std::to_string(player.getMaxHP())
-        + "  Lv." + std::to_string(player.level)
-        + "  EXP:" + std::to_string(player.exp) + "/" + std::to_string(player.level * PLAYER_EXP)
+        + "  救助:" + std::to_string(mRescuedCount) + "/" + std::to_string(RESCUE_TARGET_NUM)
+        + "  残りターン:" + std::to_string(mTurnLimit - mTurnCount) + "/" + std::to_string(mTurnLimit)
         + "  " + turnText;
     renderHudText(gRenderer, gFontN, statusText, 10, 10, hudColor);
-    renderHudText(gRenderer, gFontN, "[WASD]移動  [Space]ターン終了  [Q]撤退", 10, 42, subColor);
+    renderHudText(gRenderer, gFontN, "[WASD]移動  [Space]待機  [I]アイテム", 10, 42, subColor);
+
+    // アイテム選択メニュー（P0-4）
+    if (mItemMenuOpen)
+    {
+        const SDL_Color menuColor = {255, 255, 255, 255};
+        const SDL_Color dimColor = {190, 190, 190, 255};
+        renderHudText(gRenderer, gFontN, "—— アイテムメニュー ——", 10, 78, menuColor);
+        renderHudText(gRenderer, gFontN,
+            "1: 小ポーション x" + std::to_string(mItemInventory[ITEM_HEAL_SMALL]) +
+            "    2: 中ポーション x" + std::to_string(mItemInventory[ITEM_HEAL_MEDIUM]) +
+            "    3: 大ポーション x" + std::to_string(mItemInventory[ITEM_HEAL_LARGE]), 10, 108, menuColor);
+        renderHudText(gRenderer, gFontN, "[1/2/3]使用(1ターン消費)    [IまたはEsc]閉じる", 10, 138, dimColor);
+    }
 
     log.render(gRenderer);
 }
@@ -530,31 +558,16 @@ void Dungeon::InitDungeon()
     player.setDataPos(data_pos);
     player.isMoved = false;
 
-    // SDL_Log("InitDungeon: 敵を初期化");
-    enemies.clear();
-    int id = 0;
-    enemies = std::vector<Enemy>(NUM_ENEMY, Enemy(DEKA, id));
-    for (auto &e : enemies)
-    {
-        e = Enemy(static_cast<ENEMY_TYPE>(random_num(random_engine) % static_cast<int>(ENEMY_TYPE_NUMBER)), id);
-        e.sprile_clips = enemy_sprite_clips.at(static_cast<int>(e.getEnemyType()));
+    // 敵の初期化（P0-5: 階層ごとの構成）
+    spawnFloorEnemies();
 
-        // SDL_Log("InitDungeon: 敵の位置を初期化");
-        switch (gNowScene)
-        {
-        case DUNGEON_AREA_DIVIDE:
-            data_pos = getRandomDataPos(area_divide.getRoomNum());
-            break;
-        case DUNGEON_RRA:
-            data_pos = getRandomDataPos(rra.getRoomNum());
-            break;
-        default:
-            break;
-        }
-        e.setDataPos(data_pos);
-        // SDL_Log("InitDungeon: 敵の位置(%d, %d)", e.getDataPos().x, e.getDataPos().y);
-        id++;
-    }
+    // 救助対象・アイテムのスポーン（P0-3/P0-4）
+    spawnRescueTargets();
+    spawnItems();
+
+    // ターン計数のリセット（P0-2）
+    mTurnCount = 0;
+    mItemMenuOpen = false;
 }
 
 void Dungeon::quit()
@@ -573,6 +586,9 @@ int Dungeon::isOtherPos(Ivec2 _data_pos)
         sameNum++;
     for (auto e : enemies)
     {
+        // 死亡した敵は占有しない（P0-7: 死体の処理）
+        if (e.getState() == DEAD)
+            continue;
         if (e.getDataPos() == _data_pos)
             sameNum++;
     }
@@ -657,13 +673,18 @@ Ivec2 Dungeon::getRandomDataPos(int _roomCount)
     return player.getDataPos();
 }
 
-Enemy &Dungeon::whichEnemy(Ivec2 _data_pos)
+Enemy* Dungeon::whichEnemy(Ivec2 _data_pos)
 {
     for (auto &e : enemies)
+    {
+        // 死亡した敵は攻撃できない（P0-7: 安全な参照取得）
+        if (e.getState() == DEAD)
+            continue;
         if ((e.getDataPos().x == _data_pos.x) && (e.getDataPos().y == _data_pos.y))
-            return e;
+            return &e;
+    }
 
-    throw std::runtime_error("Enemy not found");
+    return nullptr;
 }
 
 bool Dungeon::setTiles()
@@ -792,25 +813,6 @@ void Dungeon::updateEnemyRoute(Enemy &_enemy, GOAL_TYPE _goalType)
 
 // ===== 時の救助隊仕様: 新メソッド実装 =====
 
-void Dungeon::updateFogOfWar()
-{
-    Ivec2 playerPos = player.getDataPos();
-    for(auto &tile : tileSet)
-    {
-        Ivec2 tilePos(tile.getBox().x / TILE_W, tile.getBox().y / TILE_H);
-        int dist = abs(tilePos.x - playerPos.x) + abs(tilePos.y - playerPos.y);
-        if(dist <= FOG_OF_WAR_RADIUS)
-        {
-            tile.setExplored();
-            tile.setVisible(true);
-        }
-        else
-        {
-            tile.setVisible(false);
-        }
-    }
-}
-
 void Dungeon::spawnRescueTargets()
 {
     mRescueTargets.clear();
@@ -895,11 +897,7 @@ void Dungeon::spawnFloorEnemies()
         id++;
     }
 
-    // 最終階層にボスを追加
-    if(floor_num == LAST_FLOOR)
-    {
-        spawnBoss();
-    }
+    // NOTE: ボス戦は P1-2 で実装（P0 ではボスなし）
 }
 
 ENEMY_TYPE Dungeon::getFloorEnemyType(int _floor)
@@ -923,28 +921,7 @@ ENEMY_TYPE Dungeon::getFloorEnemyType(int _floor)
     }
 }
 
-void Dungeon::spawnBoss()
-{
-    ENEMY_TYPE bossType = getFloorEnemyType(LAST_FLOOR);
-    Enemy boss(bossType, 999, LAST_FLOOR);
-    boss.sprile_clips = enemy_sprite_clips.at(static_cast<int>(bossType));
-
-    Ivec2 data_pos;
-    switch (gNowScene)
-    {
-    case DUNGEON_AREA_DIVIDE:
-        data_pos = getRandomDataPos(area_divide.getRoomNum());
-        break;
-    case DUNGEON_RRA:
-        data_pos = getRandomDataPos(rra.getRoomNum());
-        break;
-    default:
-        break;
-    }
-    boss.setDataPos(data_pos);
-    enemies.push_back(boss);
-    log.addText("【ボス】" + boss.getName() + "が現れた！");
-}
+// NOTE: ボス戦は P1-2 で実装（P0 ではボスなし）
 
 bool Dungeon::isAdjacentToRescueTarget()
 {
@@ -966,7 +943,8 @@ void Dungeon::rescueTarget()
     {
         if(target.isRescued()) continue;
         int dist = abs(target.getPos().x - playerPos.x) + abs(target.getPos().y - playerPos.y);
-        if(dist == 1)
+        // 仕様: 対象のいるマスを移動して踏むことで救助（P0-3: 同一マス dist==0）
+        if(dist == 0)
         {
             target.setRescued();
             mRescuedCount++;
@@ -991,12 +969,12 @@ void Dungeon::pickUpItem()
     }
 }
 
-void Dungeon::useItem(ITEM_TYPE _type)
+bool Dungeon::useItem(ITEM_TYPE _type)
 {
     if(mItemInventory[_type] <= 0)
     {
         log.addText("アイテムを持っていない！");
-        return;
+        return false;
     }
     mItemInventory[_type]--;
     int heal = 0;
@@ -1009,6 +987,30 @@ void Dungeon::useItem(ITEM_TYPE _type)
     }
     player.healed(heal);
     log.addText(std::to_string(heal) + "回復した！");
+    return true;
+}
+
+void Dungeon::onActionComplete()
+{
+    // プレイヤーの1アクションが完了したときの処理（P0-2/P0-3/P0-4）
+    mTurnCount++;
+    rescueTarget();
+    pickUpItem();
+}
+
+void Dungeon::useItemFromMenu(ITEM_TYPE _type)
+{
+    mItemMenuOpen = false;
+    // アイテム使用に成功した場合のみ1ターン消費して敵のターンへ（P0-4）
+    if (useItem(_type))
+    {
+        mTurnCount++;
+        nowTurn = ENEMY;
+        for(auto &e : enemies)
+        {
+            e.isMoved = true;
+        }
+    }
 }
 
 bool Dungeon::checkTurnLimit()
