@@ -23,10 +23,20 @@ class Tile
 		//Rectの衝突判定
 		SDL_Rect getBox();
 
+		// 時の救助隊仕様: フォグオブウォー
+		void setExplored() { mExplored = true; }
+		void setVisible(bool _visible) { mVisible = _visible; }
+		bool isExplored() const { return mExplored; }
+		bool isVisible() const { return mVisible; }
+
     private:
 		//タイルの属性
 		SDL_Rect mBox;
 
 		//タイルのタイプ
 		CELL_TYPE mType;
+
+		// 時の救助隊仕様: フォグオブウォー
+		bool mExplored;
+		bool mVisible;
 };
