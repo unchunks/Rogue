@@ -2,11 +2,11 @@
 
 #include <string>
 #include <algorithm>
-#include "../../GenerateDungeon/Character.h"
-#include "../../GenerateDungeon/Player.h"
-#include "../../GenerateDungeon/Enemy.h"
-#include "../../Core/EventBus.h"
-#include "../../Core/GameEvents.h"
+#include "GenerateDungeon/Character.h"
+#include "GenerateDungeon/Player.h"
+#include "GenerateDungeon/Enemy.h"
+#include "Core/EventBus.h"
+#include "Core/GameEvents.h"
 
 class CombatSystem
 {
@@ -17,30 +17,50 @@ public:
         return std::max(1, damage);
     }
 
-    static std::string ExecuteAttack(Character& attacker, Character& defender, EventBus* eventBus = nullptr)
+    static std::string ExecuteAttack(Character& _attacker, Character& _defender, EventBus* _eventBus = nullptr)
     {
-        if (!attacker.onTileCenter())
+        if (!_attacker.onTileCenter())
         {
             return "";
         }
 
-        int damage = CalculateDamage(attacker.getSTR(), defender.getVIT());
-        std::string damageLog = defender.receiveDamage(damage + (defender.getVIT() / 2)); // receiveDamage内部で VIT/2 が引かれるため相殺して正しいdamageを適用
-
-        std::string fullLog = attacker.getName() + "の攻撃　" + damageLog;
-
-        if (eventBus)
+        bool isCrit = _attacker.isCriticalHit();
+        int damage = CalculateDamage(_attacker.getSTR(), _defender.getVIT());
+        if (isCrit)
         {
-            eventBus->Publish(CombatEvent{
-                attacker.getName(),
-                defender.getName(),
-                damage,
-                defender.getState() == DEAD
-            });
-            eventBus->Publish(LogMessageEvent{fullLog});
+            damage = static_cast<int>(damage * 1.5);
+            if (damage < 2)
+            {
+                damage = 2;
+            }
         }
 
-        return fullLog;
+        _defender.receiveDamage(damage + (_defender.getVIT() / 2)); // receiveDamage内部で VIT/2 が引かれるため相殺して正しいdamageを適用
+
+        std::string attackLog = _attacker.getName() + "は " + _defender.getName() + "に " + std::to_string(damage) + "のダメージを与えた！";
+
+        if (_eventBus)
+        {
+            if (isCrit)
+            {
+                _eventBus->Publish(LogMessageEvent{"会心の一撃！"});
+            }
+
+            _eventBus->Publish(CombatEvent{
+                _attacker.getName(),
+                _defender.getName(),
+                damage,
+                _defender.getState() == DEAD
+            });
+            _eventBus->Publish(LogMessageEvent{attackLog});
+
+            if (_defender.getState() == DEAD && _defender.getType() == ENEMY)
+            {
+                _eventBus->Publish(LogMessageEvent{_defender.getName() + "を倒した！"});
+            }
+        }
+
+        return attackLog;
     }
 
     static bool ProcessExpGain(Player& player, int expGained, EventBus* eventBus = nullptr)

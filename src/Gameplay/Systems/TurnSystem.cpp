@@ -57,6 +57,7 @@ void TurnSystem::Update(
         if (player.onTileCenter())
         {
             player.isMoved = false;
+            player.tickSpecialCooldown();
 
             // 階段判定
             Ivec2 playerPos = player.getDataPos();
@@ -95,6 +96,14 @@ void TurnSystem::Update(
         // 全ての敵が行動完了（タイル中央に到着）したら
         if (allEnemiesOnCenter)
         {
+            for (auto& enemy : enemies)
+            {
+                if (enemy.getState() != DEAD)
+                {
+                    enemy.tickSpecialCooldown();
+                }
+            }
+
             // 倒された敵のEXP付与とリスポーン
             for (auto& enemy : enemies)
             {

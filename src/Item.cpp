@@ -29,9 +29,9 @@ std::string Item::getName() const
 {
     switch (mType)
     {
-    case ITEM_HEAL_SMALL:  return "ちいさなけいystone";
-    case ITEM_HEAL_MEDIUM: return "けいystone";
-    case ITEM_HEAL_LARGE:  return "おおきなけいystone";
+    case ITEM_HEAL_SMALL:  return "小ポーション";
+    case ITEM_HEAL_MEDIUM: return "中ポーション";
+    case ITEM_HEAL_LARGE:  return "大ポーション";
     default:               return "アイテム";
     }
 }

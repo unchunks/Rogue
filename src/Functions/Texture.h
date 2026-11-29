@@ -1,14 +1,8 @@
 #pragma once
 
-<<<<<<< HEAD
 #include <string>
 #include <SDL.h>
 #include <SDL_image.h>
-=======
-#include <string>
-#include <SDL.h>
-#include <SDL_image.h>
->>>>>>> unchunks/Rogueをポケダンに
 
 SDL_Texture* loadTexture(std::string path, SDL_Renderer* renderer) {
     //The return texture

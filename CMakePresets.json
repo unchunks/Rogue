@@ -1,59 +1,33 @@
 {
-<<<<<<< HEAD
-  "version": 6,
-  "cmakeMinimumRequired": {
-    "major": 3,
-    "minor": 15,
-=======
   "version": 3,
   "cmakeMinimumRequired": {
     "major": 3,
     "minor": 21,
->>>>>>> unchunks/Rogueをポケダンに
     "patch": 0
   },
   "configurePresets": [
     {
       "name": "debug",
-<<<<<<< HEAD
-      "displayName": "Ninja Debug",
-      "description": "開発・デバッグ用ビルド",
-      "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build",
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug",
-        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "CMAKE_POLICY_VERSION_MINIMUM": "3.5"
-=======
       "displayName": "Debug build",
       "description": "Build the game and tests with debug information.",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/debug",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
         "ROGUE_BUILD_GAME": "ON",
         "ROGUE_BUILD_TESTS": "ON"
->>>>>>> unchunks/Rogueをポケダンに
       }
     },
     {
       "name": "release",
-<<<<<<< HEAD
-      "displayName": "Ninja Release",
-      "description": "配布用リリースビルド",
-      "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build-release",
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
-        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "CMAKE_POLICY_VERSION_MINIMUM": "3.5"
-=======
       "displayName": "Release build",
       "description": "Optimized game build.",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/release",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
         "ROGUE_BUILD_GAME": "ON",
         "ROGUE_BUILD_TESTS": "ON"
       }
@@ -68,25 +42,16 @@
         "CMAKE_BUILD_TYPE": "Debug",
         "ROGUE_BUILD_GAME": "OFF",
         "ROGUE_BUILD_TESTS": "ON"
->>>>>>> unchunks/Rogueをポケダンに
       }
     }
   ],
   "buildPresets": [
     {
       "name": "debug",
-<<<<<<< HEAD
-      "displayName": "Build Debug",
-=======
->>>>>>> unchunks/Rogueをポケダンに
       "configurePreset": "debug"
     },
     {
       "name": "release",
-<<<<<<< HEAD
-      "displayName": "Build Release",
-      "configurePreset": "release"
-=======
       "configurePreset": "release"
     },
     {
@@ -108,7 +73,6 @@
       "output": {
         "outputOnFailure": true
       }
->>>>>>> unchunks/Rogueをポケダンに
     }
   ]
 }

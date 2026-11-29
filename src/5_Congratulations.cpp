@@ -4,6 +4,7 @@ extern SDL_Renderer *gRenderer;
 extern TTF_Font *gFontN, *gFontB;
 extern Mix_Chunk* gClickEffect;
 extern SCENE gNowScene;
+extern std::string gLastResult;
 
 const int BUTTON_W = 250;
 const int BUTTON_H = 60;
@@ -107,20 +108,29 @@ void Congratulations::Output()
 {
     SDL_SetRenderDrawColor(gRenderer, 255, 238, 58, 255);
     SDL_RenderFillRect(gRenderer, &cong_back);
-<<<<<<< HEAD
-    SDL_Surface *surface = TTF_RenderUTF8_Blended(gFontB, "Congratulations!", {255, 255, 255, 255});
-    SDL_Texture *texture = SDL_CreateTextureFromSurface(gRenderer, surface);
-    SDL_RenderCopy(gRenderer, texture, NULL, &cong_text);
-    SDL_FreeSurface(surface);
-    SDL_DestroyTexture(texture);
-=======
 
     if (mTextTexture)
     {
         SDL_RenderCopy(gRenderer, mTextTexture, NULL, &cong_text);
     }
 
->>>>>>> unchunks/Rogueをポケダンに
+    if (!gLastResult.empty() && gFontN && gRenderer)
+    {
+        SDL_Color textColor = {255, 255, 255, 255};
+        SDL_Surface *surface = TTF_RenderUTF8_Blended(gFontN, gLastResult.c_str(), textColor);
+        if (surface)
+        {
+            SDL_Texture *tex = SDL_CreateTextureFromSurface(gRenderer, surface);
+            if (tex)
+            {
+                SDL_Rect dest = {(SCREEN_WIDTH - surface->w) / 2, 230, surface->w, surface->h};
+                SDL_RenderCopy(gRenderer, tex, NULL, &dest);
+                SDL_DestroyTexture(tex);
+            }
+            SDL_FreeSurface(surface);
+        }
+    }
+
     to_home.Draw();
     to_dungeonmenu.Draw();
 }

@@ -6,22 +6,6 @@
 class Ivec2
 {
 public:
-<<<<<<< HEAD
-    Ivec2()
-    {
-        x = 0;
-        y = 0;
-    }
-    Ivec2(const Ivec2& _vec) = default;
-    Ivec2(int _x, int _y)
-    {
-        x = _x;
-        y = _y;
-    }
-    ~Ivec2()
-    {
-    }
-=======
     constexpr Ivec2() : x(0), y(0) {}
     constexpr Ivec2(int _x, int _y) : x(_x), y(_y) {}
     constexpr Ivec2(const Ivec2& _vec) = default;
@@ -29,7 +13,6 @@ public:
     constexpr Ivec2(Ivec2&&) noexcept = default;
     constexpr Ivec2& operator=(Ivec2&&) noexcept = default;
     ~Ivec2() = default;
->>>>>>> unchunks/Rogueをポケダンに
 
     constexpr Ivec2 operator+(const Ivec2& _vec) const
     {

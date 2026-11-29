@@ -2,6 +2,7 @@
 #include <cassert>
 #include <vector>
 #include <memory>
+#include <random>
 
 #include "SDL2/SDL.h"
 #include "Core/EventBus.h"
@@ -17,6 +18,9 @@
 SDL_Renderer* gRenderer = nullptr;
 LTexture gTileTexture;
 SDL_Rect gTileClips[TOTAL_TILE_SPRITES];
+std::random_device rd;
+std::mt19937 random_engine(rd());
+std::uniform_int_distribution<int> random_num(0, 32767);
 
 void test_event_bus()
 {
@@ -162,13 +166,10 @@ void test_commands_and_turn()
         player,
         enemies,
         tiles,
-        {},
+        dungeon,
         &bus,
         turnCount
     };
-    for (int y = 0; y < FLOOR_H; y++)
-        for (int x = 0; x < FLOOR_W; x++)
-            ctx.floor[y][x] = dungeon[y][x];
 
     // 下方向に敵がいるので MoveOrAttackCommand(DOWN) でバンプアタックが発生
     int enemyInitialHp = enemies[0].getNowHP();
@@ -186,12 +187,69 @@ void test_commands_and_turn()
     std::cout << "[PASS] Commands and TurnSystem tests passed!" << std::endl;
 }
 
+void test_p3_combat_and_ai()
+{
+    std::cout << "Testing P3 Combat and Enemy AI..." << std::endl;
+
+    // 1. canPursue() specification test: only GURI and TATSU can pursue
+    Enemy guri(GURI, 0);
+    Enemy tatsu(TATSU, 1);
+    Enemy deka(DEKA, 2);
+    Enemy jelyf(JELYF, 3);
+    Enemy yummy(YUMMY, 4);
+    Enemy crystal(CRYSTAL, 5);
+    Enemy spider(GROSSPIDER, 6);
+    Enemy iron(IRON, 7);
+    Enemy ball(BALL, 8);
+
+    assert(guri.canPursue() == true);
+    assert(tatsu.canPursue() == true);
+    assert(deka.canPursue() == false);
+    assert(jelyf.canPursue() == false);
+    assert(yummy.canPursue() == false);
+    assert(crystal.canPursue() == false);
+    assert(spider.canPursue() == false);
+    assert(iron.canPursue() == false);
+    assert(ball.canPursue() == false);
+
+    // 2. Special cooldown tick test
+    Player hero(0, 0, 100, 20, 20);
+    assert(hero.getSpecialCooldown() == 0);
+    assert(hero.canUseSpecial() == true);
+    hero.tickSpecialCooldown(); // at 0, should stay 0
+    assert(hero.getSpecialCooldown() == 0);
+
+    // 3. Attack with variance & critical hit check
+    hero.setDataPos(Ivec2(5, 5));
+    Enemy target(DEKA, 10);
+    target.setDataPos(Ivec2(5, 6));
+    int prevHp = target.getNowHP();
+    std::string log = hero.attack(target);
+    assert(!log.empty());
+    assert(target.getNowHP() < prevHp);
+    int damage = prevHp - target.getNowHP();
+    assert(damage >= 1);
+    // Log should contain the damage number
+    assert(log.find(std::to_string(damage)) != std::string::npos);
+
+    // 4. Enemy attack delegation
+    Enemy attackerEnemy(GURI, 11);
+    attackerEnemy.setDataPos(Ivec2(5, 6));
+    int prevHeroHp = hero.getNowHP();
+    std::string enemyLog = attackerEnemy.attack(hero);
+    assert(!enemyLog.empty());
+    assert(hero.getNowHP() < prevHeroHp);
+
+    std::cout << "[PASS] P3 Combat and Enemy AI tests passed!" << std::endl;
+}
+
 int main()
 {
     test_event_bus();
     test_combat_system();
     test_astar_finder();
     test_commands_and_turn();
+    test_p3_combat_and_ai();
 
     std::cout << "\n=== All Architecture tests passed successfully! ===" << std::endl;
     return 0;

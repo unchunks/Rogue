@@ -3,7 +3,7 @@
 constexpr int FPS = 30;
 constexpr int SPF = 1000 / FPS;
 
-constexpr int LAST_FLOOR = 10;
+constexpr int LAST_FLOOR = 5;
 
 constexpr int FLOOR_W = 40;
 constexpr int FLOOR_H = 40;
@@ -56,12 +56,17 @@ constexpr int PLAYER_EXP = 100;
 
 // 時の救助隊仕様
 // ターン制限（基本値）
-constexpr int TURN_LIMIT_BASE = 100;
+constexpr int TURN_LIMIT_BASE = 200;
 // 階層ごとのターン制限減少量
 constexpr int TURN_LIMIT_FLOOR_DECREASE = 5;
 // 会心の一撃（1/16）
 constexpr int CRIT_NUMERATOR = 1;
 constexpr int CRIT_DENOMINATOR = 16;
+// 会心の一撃ダメージ倍率（1.5倍）
+constexpr double CRIT_DAMAGE_MULTIPLIER = 1.5;
+// ダメージ乱数変動範囲（0.85〜1.15）
+constexpr double DAMAGE_VARIANCE_MIN = 0.85;
+constexpr double DAMAGE_VARIANCE_MAX = 1.15;
 // 必殺技クールダウン（ターン数）
 constexpr int SPECIAL_MOVE_COOLDOWN = 5;
 // 回復アイテムの回復量

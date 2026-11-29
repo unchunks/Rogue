@@ -44,8 +44,11 @@ void EnemyAIController::HandleSearchState(
     // プレイヤーを発見したか確認
     if (enemy.changeState(player))
     {
-        // 発見した場合は目標をプレイヤーにしてFOUNDの処理へ
-        enemy.setGoal(floor, player.getDataPos());
+        // 追跡可能な敵のみプレイヤーを目的地にする
+        if (enemy.canPursue())
+        {
+            enemy.setGoal(floor, player.getDataPos());
+        }
         HandleFoundState(enemy, player, allEnemies, tiles, floor, getRandomGoal, eventBus);
         return;
     }
@@ -87,12 +90,28 @@ void EnemyAIController::HandleFoundState(
         return;
     }
 
-    // タイル中央にいれば、プレイヤーへの追跡ルートを最新化
-    if (enemy.onTileCenter())
+    // 仕様: 通常敵は追跡せずランダム徘徊。追跡可能（GURI, TATSU）のみA*追跡
+    if (enemy.canPursue())
     {
-        enemy.setGoal(floor, player.getDataPos());
-    }
+        // タイル中央にいれば、プレイヤーへの追跡ルートを最新化
+        if (enemy.onTileCenter())
+        {
+            enemy.setGoal(floor, player.getDataPos());
+        }
 
-    // 追跡移動
-    enemy.walk(tiles, player, allEnemies);
+        // 追跡移動
+        enemy.walk(tiles, player, allEnemies);
+    }
+    else
+    {
+        // ルートが切れているか、更新周期が過ぎた場合
+        while (enemy.mustUpdateRoute())
+        {
+            Ivec2 goal = getRandomGoal();
+            enemy.setGoal(floor, goal);
+        }
+
+        // ランダム徘徊を継続（追跡しない）
+        enemy.walk(tiles, player, allEnemies);
+    }
 }

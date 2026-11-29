@@ -3,6 +3,7 @@
 #include <vector>
 #include <string>
 #include <stdarg.h>
+#include <random>
 
 #include "SDL2/SDL.h"
 #include "GenerateDungeon/Player.h"
@@ -12,6 +13,9 @@
 SDL_Renderer* gRenderer = nullptr;
 LTexture gTileTexture;
 SDL_Rect gTileClips[TOTAL_TILE_SPRITES];
+std::random_device rd;
+std::mt19937 random_engine(rd());
+std::uniform_int_distribution<int> random_num(0, 32767);
 
 
 

@@ -60,6 +60,7 @@ void DungeonMenu::Input(SDL_Event event)
         switch (event.key.keysym.sym)
         {
         case SDLK_1:
+        case SDLK_RETURN:
             mAreaDivide.press();
             break;
         case SDLK_2:
@@ -72,6 +73,7 @@ void DungeonMenu::Input(SDL_Event event)
     switch (event.key.keysym.sym)
     {
     case SDLK_1:
+    case SDLK_RETURN:
         if (mAreaDivide.isPressed)
         {
             mAreaDivide.release();

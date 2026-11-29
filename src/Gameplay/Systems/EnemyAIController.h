@@ -2,13 +2,13 @@
 
 #include <vector>
 #include <functional>
-#include "../../Ivec2.h"
-#include "../../GenerateDungeon/Enum.h"
-#include "../../GenerateDungeon/Const.h"
-#include "../../GenerateDungeon/Tile.h"
-#include "../../GenerateDungeon/Player.h"
-#include "../../GenerateDungeon/Enemy.h"
-#include "../../Core/EventBus.h"
+#include "Ivec2.h"
+#include "GenerateDungeon/Enum.h"
+#include "GenerateDungeon/Const.h"
+#include "GenerateDungeon/Tile.h"
+#include "GenerateDungeon/Player.h"
+#include "GenerateDungeon/Enemy.h"
+#include "Core/EventBus.h"
 
 class EnemyAIController
 {

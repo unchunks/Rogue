@@ -1,20 +1,20 @@
 #pragma once
 
 #include <vector>
-#include "../../Ivec2.h"
-#include "../../GenerateDungeon/Enum.h"
-#include "../../GenerateDungeon/Const.h"
-#include "../../GenerateDungeon/Tile.h"
-#include "../../GenerateDungeon/Player.h"
-#include "../../GenerateDungeon/Enemy.h"
-#include "../../Core/EventBus.h"
+#include "Ivec2.h"
+#include "GenerateDungeon/Enum.h"
+#include "GenerateDungeon/Const.h"
+#include "GenerateDungeon/Tile.h"
+#include "GenerateDungeon/Player.h"
+#include "GenerateDungeon/Enemy.h"
+#include "Core/EventBus.h"
 
 struct DungeonContext
 {
     Player& player;
     std::vector<Enemy>& enemies;
     const std::vector<Tile>& tileSet;
-    CELL_TYPE floor[FLOOR_H][FLOOR_W];
+    const CELL_TYPE (*floor)[FLOOR_W];
     EventBus* eventBus = nullptr;
     int& turnCounter;
 

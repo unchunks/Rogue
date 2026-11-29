@@ -15,6 +15,23 @@ const int SLEEP_SPEED = 3;
 const int SLEEP_W = 256;
 const int SLEEP_H = 256;
 
+namespace
+{
+void renderText(SDL_Renderer *renderer, TTF_Font *font, const std::string &text, int x, int y, SDL_Color color)
+{
+    if (!renderer || !font) return;
+    SDL_Surface *surface = TTF_RenderUTF8_Blended(font, text.c_str(), color);
+    if (surface == nullptr)
+        return;
+
+    SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer, surface);
+    SDL_Rect dest = {x, y, surface->w, surface->h};
+    SDL_RenderCopy(renderer, texture, nullptr, &dest);
+    SDL_DestroyTexture(texture);
+    SDL_FreeSurface(surface);
+}
+}
+
 Home::Home()
     : mAnimFrame(0)
 {
@@ -31,7 +48,7 @@ Home::Home()
         (SIDE_BUTTON_H + 10) * 3 + PADDING,
         SIDE_BUTTON_W,
         SIDE_BUTTON_H,
-        "Enter:ダンジョン",
+        "Enter:任務開始",
         gFontN,
         Color::SDL_blue,
         Color::SDL_white);
@@ -87,6 +104,24 @@ void Home::Update()
 void Home::Output()
 {
     mDungeonButton.Draw();
+
+    // ミッション情報パネル（P1-5）
+    if (gRenderer && gFontN)
+    {
+        SDL_Rect missionBox = {50, 40, 560, 110};
+        SDL_SetRenderDrawColor(gRenderer, 30, 35, 50, 220);
+        SDL_RenderFillRect(gRenderer, &missionBox);
+        SDL_SetRenderDrawColor(gRenderer, 80, 120, 180, 255);
+        SDL_RenderDrawRect(gRenderer, &missionBox);
+
+        const SDL_Color titleColor = {255, 215, 0, 255};
+        const SDL_Color textColor = {255, 255, 255, 255};
+        const SDL_Color subColor = {180, 200, 220, 255};
+
+        renderText(gRenderer, gFontN, "【受託任務】救助隊ミッション", 70, 52, titleColor);
+        renderText(gRenderer, gFontN, "3 Pokemon to rescue, 200 turn limit, 5 floors", 70, 80, textColor);
+        renderText(gRenderer, gFontN, "救助目標: 3匹  /  制限: 200ターン  /  全5階", 70, 108, subColor);
+    }
 
     mAnimFrame++;
     if (mAnimFrame >= SLEEP_NUM * FPS / SLEEP_SPEED)

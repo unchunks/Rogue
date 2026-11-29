@@ -7,26 +7,6 @@ extern std::mt19937 random_engine;
 extern std::uniform_int_distribution<int> random_num;
 
 LTexture Character::mCharTexture = LTexture();
-Character::Character()
-    : mAnimFrame(0), receivingDamage(false), mName("キャラクター")
-{
-    sprile_clips.resize(ANIMATION_FRAMES * static_cast<int>(NO_DIRECTION), {0, 0, 0, 0});
-}
-
-Character::Character(int _x, int _y, int _maxHP, int _STR, int _VIT, STATE _state, DIRECTION _dir, CHAR_TYPE _type, std::string _name)
-    : isMoved(false), nowHP(_maxHP), maxHP(_maxHP), STR(_STR), VIT(_VIT), mState(_state), mDir(_dir), mType(_type)
-    , mBox({(_x != 0 ? _x : TILE_W * 2), (_y != 0 ? _y : TILE_H * 2), SPRITE_CHAR_WIDTH, SPRITE_CHAR_HEIGHT})
-    , mAnimFrame(0), receivingDamage(false), mName(_name)
-{
-}
-
-Character::~Character()
-{
-    sprile_clips.clear();
-    sprile_clips.shrink_to_fit();
-}
-
-<<<<<<< HEAD
 Character::Character()
     : mAnimFrame(0), receivingDamage(false), mName("キャラクター"), mSpecialCooldown(0)
 {
@@ -35,7 +15,7 @@ Character::Character()
 
 Character::Character(int _x, int _y, int _maxHP, int _STR, int _VIT, STATE _state, DIRECTION _dir, CHAR_CATEGORY _category, std::string _name)
     : isMoved(false), nowHP(_maxHP), maxHP(_maxHP), STR(_STR), VIT(_VIT), mState(_state), mDir(_dir), mCategory(_category)
-    , mBox({TILE_W * 2, TILE_H * 2, SPRITE_CHAR_WIDTH, SPRITE_CHAR_HEIGHT}), x(_x), y(_y)
+    , mBox({(_x != 0 ? _x : TILE_W * 2), (_y != 0 ? _y : TILE_H * 2), SPRITE_CHAR_WIDTH, SPRITE_CHAR_HEIGHT})
     , mAnimFrame(0), receivingDamage(false), mName(_name), mSpecialCooldown(0)
 {
 }
@@ -46,13 +26,8 @@ Character::~Character()
     sprile_clips.shrink_to_fit();
 }
 
-bool Character::move(std::vector<Tile> _tiles, const std::vector<Character>& _otherCharacters)
-{
-=======
-
 bool Character::move(const std::vector<Tile>& _tiles, const std::vector<Character>& _otherCharacters)
 {
->>>>>>> unchunks/Rogueをポケダンに
     Ivec2 front = getDataPos();
     switch (mDir)
     {
@@ -108,7 +83,7 @@ bool Character::move(const std::vector<Tile>& _tiles, const std::vector<Characte
         // if(onTileCenter())
         //     SDL_Log("move: 上に移動");
 
-        mBox.y -= CHAR_VEL;
+        mBox.x -= CHAR_VEL;
         if(mBox.x % TILE_W != TILE_W / 4)
         {
 
@@ -122,7 +97,7 @@ bool Character::move(const std::vector<Tile>& _tiles, const std::vector<Characte
         // if(onTileCenter())
         //     SDL_Log("move: 下に移動");
 
-        mBox.y += CHAR_VEL;
+        mBox.x += CHAR_VEL;
         if(mBox.x % TILE_W != TILE_W / 4)
         {
 
@@ -223,10 +198,36 @@ DIRECTION Character::adjacent(const std::vector<Character>& _opponents)
 
 std::string Character::attack(Character &_opponent)
 {
-    if(!onTileCenter())
+    if (!onTileCenter())
+    {
         return "";
-    
-    return mName + "の攻撃　" + _opponent.receiveDamage(STR);
+    }
+
+    int damage = STR - (_opponent.getVIT() / 2);
+    if (damage <= 0)
+    {
+        damage = 1;
+    }
+
+    std::uniform_real_distribution<double> variance(DAMAGE_VARIANCE_MIN, DAMAGE_VARIANCE_MAX);
+    double multiplier = variance(random_engine);
+    int finalDamage = std::max(1, static_cast<int>(damage * multiplier));
+
+    bool crit = isCriticalHit();
+    if (crit)
+    {
+        finalDamage = static_cast<int>(finalDamage * CRIT_DAMAGE_MULTIPLIER);
+    }
+
+    _opponent.receiveDamage(finalDamage + (_opponent.getVIT() / 2));
+
+    std::string log = mName + "は " + _opponent.getName() + "に ";
+    if (crit)
+    {
+        log += "会心の一撃！ ";
+    }
+    log += std::to_string(finalDamage) + "のダメージを与えた！";
+    return log;
 }
 
 std::string Character::receiveDamage(int _damage)
@@ -445,7 +446,6 @@ bool Character::mapOver()
     }
     else
         return false;
-<<<<<<< HEAD
 }
 
 // 時の救助隊仕様: 会心の一撃判定
@@ -461,7 +461,3 @@ void Character::tickSpecialCooldown()
     if (mSpecialCooldown > 0)
         mSpecialCooldown--;
 }
-
-=======
-}
->>>>>>> unchunks/Rogueをポケダンに

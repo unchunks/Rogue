@@ -41,19 +41,12 @@ token.txt
 # ----------------------------
 # 🧩 IDE / Editor
 # ----------------------------
-<<<<<<< HEAD
-.vscode/*.local.json
-compile_commands.json
-
-# ----------------------------
-# 📂 Include (必要なら除外)
-=======
 .vscode/
+compile_commands.json
 CMakeUserPresets.json
 
 # ----------------------------
 # 📂 Include (必要なら除外)
->>>>>>> unchunks/Rogueをポケダンに
 # ----------------------------
 include/
 

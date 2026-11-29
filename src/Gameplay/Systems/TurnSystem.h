@@ -2,12 +2,12 @@
 
 #include <vector>
 #include <functional>
-#include "../../GenerateDungeon/Enum.h"
-#include "../../GenerateDungeon/Const.h"
-#include "../../GenerateDungeon/Player.h"
-#include "../../GenerateDungeon/Enemy.h"
-#include "../../GenerateDungeon/Tile.h"
-#include "../../Core/EventBus.h"
+#include "GenerateDungeon/Enum.h"
+#include "GenerateDungeon/Const.h"
+#include "GenerateDungeon/Player.h"
+#include "GenerateDungeon/Enemy.h"
+#include "GenerateDungeon/Tile.h"
+#include "Core/EventBus.h"
 
 enum class TurnPhase
 {

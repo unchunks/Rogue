@@ -2,9 +2,9 @@
 
 #include <deque>
 #include <vector>
-#include "../../Ivec2.h"
-#include "../../GenerateDungeon/Enum.h"
-#include "../../GenerateDungeon/Const.h"
+#include "Ivec2.h"
+#include "GenerateDungeon/Enum.h"
+#include "GenerateDungeon/Const.h"
 
 class AStarFinder
 {
