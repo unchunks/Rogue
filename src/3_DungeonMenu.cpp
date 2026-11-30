@@ -1,4 +1,5 @@
 #include "Scene/3_DungeonMenu.h"
+#include "Meta/MetaSession.h"
 
 extern SDL_Renderer *gRenderer;
 extern TTF_Font *gFontN;
@@ -96,6 +97,27 @@ void DungeonMenu::Update()
 
 void DungeonMenu::Output()
 {
+    if (gRenderer && gFontN)
+    {
+        const auto& offer = MetaSession::Instance().getSelectedOffer();
+        const std::string text =
+            "出撃ミッション: " + offer.title +
+            " (救助" + std::to_string(offer.mission.getRescueTarget()) +
+            "匹 / " + std::to_string(offer.mission.getFloorCount()) + "F)";
+        SDL_Surface* surface = TTF_RenderUTF8_Blended(gFontN, text.c_str(), {255, 215, 0, 255});
+        if (surface)
+        {
+            SDL_Texture* tex = SDL_CreateTextureFromSurface(gRenderer, surface);
+            if (tex)
+            {
+                SDL_Rect dst = {(SCREEN_WIDTH - surface->w) / 2, 160, surface->w, surface->h};
+                SDL_RenderCopy(gRenderer, tex, nullptr, &dst);
+                SDL_DestroyTexture(tex);
+            }
+            SDL_FreeSurface(surface);
+        }
+    }
+
     mAreaDivide.Draw();
     mRRA.Draw();
 }

@@ -1,6 +1,8 @@
 #include "Scene/4_Dungeon.h"
 #include "Gameplay/Commands/PlayerCommands.h"
+#include "Gameplay/Commands/UseSkillCommand.h"
 #include "Gameplay/Systems/CombatSystem.h"
+#include "Meta/MetaSession.h"
 
 extern SDL_Renderer *gRenderer;
 extern TTF_Font *gFontN;
@@ -85,6 +87,48 @@ Dungeon::Dungeon()
 
     // Observer: ログシステムがイベントバスを購読
     log.SubscribeTo(mEventBus);
+
+    // P6-2 / P6-4: 演出・音響システムがイベントバスを購読
+    mEffectSystem.SubscribeTo(mEventBus);
+    mAudioSystem.SubscribeTo(mEventBus);
+    mEffectSystem.SetPlayerPosGetter([this]()
+    {
+        return player.getDataPos();
+    });
+    mEffectSystem.SetTargetResolver([this](const std::string& _name, Ivec2& _outPos, bool& _outIsPlayer) -> bool
+    {
+        if (player.getName() == _name)
+        {
+            _outPos = player.getDataPos();
+            _outIsPlayer = true;
+            return true;
+        }
+        for (const auto& e : enemies)
+        {
+            if (e.getName() == _name && e.getState() != DEAD)
+            {
+                _outPos = e.getDataPos();
+                _outIsPlayer = false;
+                return true;
+            }
+        }
+        for (const auto& e : enemies)
+        {
+            if (e.getName() == _name)
+            {
+                _outPos = e.getDataPos();
+                _outIsPlayer = false;
+                return true;
+            }
+        }
+        return false;
+    });
+}
+
+void Dungeon::SetResourceManager(ResourceManager* _resources)
+{
+    mEffectSystem.SetResources(_resources);
+    mAudioSystem.SetResources(_resources);
 }
 
 Dungeon::~Dungeon()
@@ -104,12 +148,17 @@ Dungeon::~Dungeon()
 void Dungeon::OnEnter()
 {
     in_dungeon = true;
+    mMission = MetaSession::Instance().getSelectedMission();
     mMission.reset();
+    MetaSession::Instance().applyProfileToPlayer(player);
+    MetaSession::Instance().loadStorageToInventory(mItemInventory);
     mTurnWarningShown = false;
+    mEffectSystem.Reset();
 }
 
 void Dungeon::OnExit()
 {
+    mEffectSystem.Reset();
 }
 
 void Dungeon::Input(SDL_Event event)
@@ -151,6 +200,14 @@ void Dungeon::Input(SDL_Event event)
         return;
     }
 
+    if (player.consumeStun())
+    {
+        mEventBus.Publish(LogMessageEvent{"プレイヤーは しびれて 動けない！"});
+        mTurnSystem.OnPlayerActionStarted();
+        onActionComplete();
+        return;
+    }
+
     std::unique_ptr<ICommand> command;
 
     switch (event.key.keysym.sym)
@@ -170,6 +227,18 @@ void Dungeon::Input(SDL_Event event)
     case SDLK_d:
     case SDLK_RIGHT:
         command = std::make_unique<MoveOrAttackCommand>(RIGHT);
+        break;
+    case SDLK_1:
+        command = std::make_unique<UseSkillCommand>(0);
+        break;
+    case SDLK_2:
+        command = std::make_unique<UseSkillCommand>(1);
+        break;
+    case SDLK_3:
+        command = std::make_unique<UseSkillCommand>(2);
+        break;
+    case SDLK_4:
+        command = std::make_unique<UseSkillCommand>(3);
         break;
     case SDLK_SPACE:
         command = std::make_unique<WaitCommand>();
@@ -193,9 +262,11 @@ void Dungeon::Input(SDL_Event event)
             &mEventBus,
             mMission.mTurnCount
         };
-        command->Execute(ctx);
-        mTurnSystem.OnPlayerActionStarted();
-        onActionComplete();
+        if (command->Execute(ctx))
+        {
+            mTurnSystem.OnPlayerActionStarted();
+            onActionComplete();
+        }
     }
 }
 
@@ -207,6 +278,8 @@ void Dungeon::Update()
         gNowScene = SCENE::HOME;
         return;
     }
+
+    mEffectSystem.Update();
 
     if (go_next_floor)
     {
@@ -267,6 +340,7 @@ void Dungeon::Update()
     if (checkVictory())
     {
         log.addText("全ての仲間を救助した！ミッション完了！");
+        MetaSession::Instance().recordVictory(mMission, floor_num, mItemInventory);
         gLastResult = "救助 " + std::to_string(mMission.getRescuedCount()) + " / " + std::to_string(mMission.getTurnCount()) + " ターン";
         quit();
         gNowScene = SCENE::CONGRATULATIONS;
@@ -278,6 +352,7 @@ void Dungeon::Update()
     {
         gDefeatReason = (player.getState() == DEAD) ? "目の前が暗くなった..." : "時間切れだ...救助を断念した...";
         log.addText(gDefeatReason);
+        MetaSession::Instance().recordDefeat(mMission, floor_num, gDefeatReason);
         quit();
         gNowScene = SCENE::GAME_OVER;
         return;
@@ -289,19 +364,24 @@ void Dungeon::Output()
     if (!in_dungeon || go_next_floor)
         return;
 
-    for (const auto& tile : tileSet)
-        tile.render(camera);
+    SDL_Rect renderCamera = camera;
+    const Ivec2 shakeOffset = mEffectSystem.GetShakeOffset();
+    renderCamera.x += shakeOffset.x;
+    renderCamera.y += shakeOffset.y;
 
-    player.render(camera);
+    for (const auto& tile : tileSet)
+        tile.render(renderCamera);
+
+    player.render(renderCamera);
 
     for (auto &e : enemies)
-        e.render(camera);
+        e.render(renderCamera);
 
     // アイテムの描画（P0-4）
     for (auto &item : mItems)
     {
         SDL_Color itemColor = {255, 255, 0, 255};
-        renderTileText(gRenderer, gFontN, item.getIcon(), item.getPos(), camera, itemColor);
+        renderTileText(gRenderer, gFontN, item.getIcon(), item.getPos(), renderCamera, itemColor);
     }
 
     // 救助対象の描画（P0-3）
@@ -311,9 +391,12 @@ void Dungeon::Output()
             continue;
         SDL_Color markColor = {255, 215, 0, 255};
         SDL_Color nameColor = {255, 255, 255, 255};
-        renderTileText(gRenderer, gFontN, "!", target.getPos(), camera, markColor);
-        renderTileText(gRenderer, gFontN, target.getName(), target.getPos().down(), camera, nameColor);
+        renderTileText(gRenderer, gFontN, "!", target.getPos(), renderCamera, markColor);
+        renderTileText(gRenderer, gFontN, target.getName(), target.getPos().down(), renderCamera, nameColor);
     }
+
+    // ワールド空間の視覚エフェクト（ヒットフラッシュ・気絶・浮遊ダメージ）
+    mEffectSystem.RenderWorld(gRenderer, renderCamera);
 
     // HUD背景バー（半透明の黒で視認性を向上）
     SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_BLEND);
@@ -365,7 +448,7 @@ void Dungeon::Output()
     x += renderHudText(gRenderer, gFontN, turnText, x, y, turnIndicatorColor) + spacing;
 
     // 操作ガイド（2行目）
-    renderHudText(gRenderer, gFontN, "[WASD]移動  [Space]待機  [I]アイテム", 12, 40, subColor);
+    renderHudText(gRenderer, gFontN, "[WASD]移動  [1-4]わざ  [Space]待機  [I]アイテム", 12, 40, subColor);
 
     // アイテム選択メニュー（P0-4）
     if (mItemMenuOpen)
@@ -380,7 +463,11 @@ void Dungeon::Output()
         renderHudText(gRenderer, gFontN, "[1/2/3]使用(1ターン消費)    [IまたはEsc]閉じる", 10, 138, dimColor);
     }
 
+    mSkillHud.render(gRenderer, player);
     log.render(gRenderer);
+
+    // 階層遷移フェードなどのスクリーンオーバーレイ
+    mEffectSystem.RenderOverlay(gRenderer);
 }
 
 bool Dungeon::LoadData()
@@ -440,12 +527,15 @@ void Dungeon::InitDungeon()
 
     if (floor_num > mMission.getFloorCount())
     {
+        MetaSession::Instance().recordVictory(mMission, mMission.getFloorCount(), mItemInventory);
         quit();
         gNowScene = SCENE::CONGRATULATIONS;
         return;
     }
 
     log.reset();
+
+    mEventBus.Publish(FloorTransitionEvent{floor_num, floor_num == mMission.getFloorCount()});
 
     if (floor_num > 1)
     {
@@ -468,6 +558,7 @@ void Dungeon::InitDungeon()
     Ivec2 data_pos = getRandomDataPos();
     player.setDataPos(data_pos);
     player.isMoved = false;
+    player.resetFloorAbilityState();
 
     // 敵の初期化（P0-5: 階層ごとの構成）
     spawnFloorEnemies();
@@ -488,6 +579,10 @@ void Dungeon::quit()
     enemies.clear();
     mTurnSystem.Reset();
     mMission.reset();
+    for (int i = 0; i < ITEM_TYPE_NUMBER; ++i)
+    {
+        mItemInventory[i] = 0;
+    }
     mTurnWarningShown = false;
 }
 
@@ -737,6 +832,13 @@ void Dungeon::rescueTarget()
             target.setRescued();
             mMission.addRescue();
             log.addText(target.getName() + "を救助した！ (" + std::to_string(mMission.getRescuedCount()) + "/" + std::to_string(mMission.getRescueTarget()) + ")");
+            mEventBus.Publish(RescueEvent{
+                target.getName(),
+                mMission.getRescuedCount(),
+                mMission.getRescueTarget(),
+                target.getPos().x,
+                target.getPos().y
+            });
             return;
         }
     }
@@ -751,6 +853,12 @@ void Dungeon::pickUpItem()
         {
             mItemInventory[it->getType()]++;
             log.addText(it->getName() + "を拾った！");
+            mEventBus.Publish(ItemPickupEvent{
+                it->getName(),
+                it->getType(),
+                playerPos.x,
+                playerPos.y
+            });
             mItems.erase(it);
             return;
         }
@@ -785,8 +893,22 @@ bool Dungeon::useItem(ITEM_TYPE _type)
         itemName = "アイテム";
         break;
     }
+    const int prevHp = player.getNowHP();
     player.healed(heal);
+    const int actualHeal = player.getNowHP() - prevHp;
     log.addText(itemName + "を使った！HPが" + std::to_string(heal) + "回復した！");
+    if (actualHeal > 0)
+    {
+        Ivec2 playerPos = player.getDataPos();
+        mEventBus.Publish(HealEvent{
+            player.getName(),
+            actualHeal,
+            player.getNowHP(),
+            player.getMaxHP(),
+            playerPos.x,
+            playerPos.y
+        });
+    }
     return true;
 }
 

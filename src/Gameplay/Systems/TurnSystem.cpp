@@ -1,6 +1,7 @@
 #include "TurnSystem.h"
 #include "EnemyAIController.h"
 #include "CombatSystem.h"
+#include "Gameplay/Skills/AbilitySystem.h"
 
 TurnSystem::TurnSystem()
     : mPhase(TurnPhase::PLAYER_INPUT)
@@ -12,6 +13,7 @@ void TurnSystem::Reset()
 {
     mPhase = TurnPhase::PLAYER_INPUT;
     mTurnCount = 0;
+    mSwiftBonusUsed = false;
 }
 
 void TurnSystem::StartPlayerTurn()
@@ -63,9 +65,28 @@ void TurnSystem::Update(
             Ivec2 playerPos = player.getDataPos();
             if (floor[playerPos.y][playerPos.x] == STEP)
             {
+                mSwiftBonusUsed = false;
                 mPhase = TurnPhase::FLOOR_CLEARED;
                 return;
             }
+
+            // P3-4: 特性「すばやい」による追加行動（1ターン1回まで）
+            if (!mSwiftBonusUsed && AbilitySystem::RollSwiftExtraAction(player))
+            {
+                mSwiftBonusUsed = true;
+                mPhase = TurnPhase::PLAYER_INPUT;
+                if (eventBus)
+                {
+                    eventBus->Publish(AbilityTriggeredEvent{
+                        player.getName(),
+                        ABILITY_SWIFT,
+                        AbilitySystem::GetAbilityName(ABILITY_SWIFT)
+                    });
+                    eventBus->Publish(LogMessageEvent{"すばやいで もう一度 行動できる！"});
+                }
+                return;
+            }
+            mSwiftBonusUsed = false;
 
             // 敵ターンの開始
             mPhase = TurnPhase::ENEMY_ACTING;
@@ -109,7 +130,10 @@ void TurnSystem::Update(
             {
                 if (enemy.getState() == DEAD)
                 {
-                    CombatSystem::ProcessExpGain(player, enemy.EXP, eventBus);
+                    if (IN_MISSION_EXP_ENABLED)
+                    {
+                        CombatSystem::ProcessExpGain(player, enemy.EXP, eventBus);
+                    }
                     enemy = respawnEnemy(enemy.ID);
                 }
             }

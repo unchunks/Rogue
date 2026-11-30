@@ -17,6 +17,8 @@ public:
     GameOver();
     ~GameOver() override;
 
+    void OnEnter() override;
+
     void Input(SDL_Event event) override;
     void Update() override;
     void Output() override;
@@ -24,8 +26,9 @@ public:
 private:
     void LoadData();
 
-    SDL_Rect over_back = {10, 10, SCREEN_WIDTH - 20, 200};
-    SDL_Rect over_text = {15, 15, SCREEN_WIDTH - 30, 190};
+    SDL_Rect over_back = {10, 10, SCREEN_WIDTH - 20, 140};
+    SDL_Rect over_text = {15, 15, SCREEN_WIDTH - 30, 130};
     Button to_home, to_dungeonmenu;
     SDL_Texture* mTextTexture = nullptr;
+    TTF_Font* mDetailFont = nullptr;
 };

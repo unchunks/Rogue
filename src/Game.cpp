@@ -5,6 +5,8 @@
 #include "Scene/4_Dungeon.h"
 #include "Scene/5_Congratulations.h"
 #include "Scene/6_GameOver.h"
+#include "Meta/MetaSession.h"
+#include "Core/AudioSystem.h"
 
 extern SDL_Window *gWindow;
 extern SDL_Renderer *gRenderer;
@@ -109,11 +111,15 @@ bool Game::Init()
         mSceneManager
     );
 
+    // メタプロフィール読み込み
+    MetaSession::Instance().load();
+
     // Register Scenes with SceneManager
     auto startScene = std::make_shared<Start>();
     auto homeScene = std::make_shared<Home>();
     auto dungeonMenuScene = std::make_shared<DungeonMenu>();
     auto dungeonScene = std::make_shared<Dungeon>();
+    dungeonScene->SetResourceManager(&mResourceManager);
     auto congratsScene = std::make_shared<Congratulations>();
     auto gameOverScene = std::make_shared<GameOver>();
 
@@ -125,11 +131,12 @@ bool Game::Init()
     mSceneManager.RegisterScene(CONGRATULATIONS, congratsScene);
     mSceneManager.RegisterScene(GAME_OVER, gameOverScene);
 
-    // 初期シーンへ遷移
+    // シーンごとのBGM切替を設定してから初期シーンへ遷移
+    mSceneManager.SetOnSceneChanged([this](SCENE nextScene)
+    {
+        AudioSystem::OnSceneChanged(mResourceManager, nextScene);
+    });
     mSceneManager.ChangeScene(START);
-
-    // BGM再生
-    mResourceManager.PlayMusic("dungeon.ogg", -1);
 
     return true;
 }
@@ -209,6 +216,8 @@ void Game::Shutdown()
         return;
     }
     mIsShutdown = true;
+
+    MetaSession::Instance().save();
 
     mResourceManager.Shutdown();
     gClickEffect = nullptr;

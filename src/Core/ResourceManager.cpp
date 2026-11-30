@@ -29,8 +29,7 @@ bool ResourceManager::Init()
     mClickSound = GetSound("click.mp3");
     if (!mClickSound)
     {
-        SDL_Log("ResourceManager: Failed to load click sound");
-        return false;
+        SDL_Log("ResourceManager: Click sound unavailable; continuing without click SE");
     }
 
     return true;
@@ -48,7 +47,9 @@ void ResourceManager::Shutdown()
         }
     }
     mMusics.clear();
+    mMissingMusics.clear();
     mCurrentMusic = nullptr;
+    mCurrentMusicName.clear();
 
     for (auto& pair : mSounds)
     {
@@ -58,6 +59,7 @@ void ResourceManager::Shutdown()
         }
     }
     mSounds.clear();
+    mMissingSounds.clear();
     mClickSound = nullptr;
 
     for (auto& pair : mFonts)
@@ -98,11 +100,21 @@ Mix_Chunk* ResourceManager::GetSound(const std::string& filename)
         return it->second;
     }
 
+    if (mMissingSounds.find(filename) != mMissingSounds.end())
+    {
+        return nullptr;
+    }
+
     std::string fullPath = resource_path(filename.c_str());
     Mix_Chunk* chunk = Mix_LoadWAV(fullPath.c_str());
     if (chunk)
     {
         mSounds[filename] = chunk;
+    }
+    else
+    {
+        mMissingSounds.insert(filename);
+        SDL_Log("ResourceManager: Missing or unreadable sound '%s': %s", filename.c_str(), Mix_GetError());
     }
     return chunk;
 }
@@ -115,11 +127,21 @@ Mix_Music* ResourceManager::GetMusic(const std::string& filename)
         return it->second;
     }
 
+    if (mMissingMusics.find(filename) != mMissingMusics.end())
+    {
+        return nullptr;
+    }
+
     std::string fullPath = resource_path(filename.c_str());
     Mix_Music* music = Mix_LoadMUS(fullPath.c_str());
     if (music)
     {
         mMusics[filename] = music;
+    }
+    else
+    {
+        mMissingMusics.insert(filename);
+        SDL_Log("ResourceManager: Missing or unreadable music '%s': %s", filename.c_str(), Mix_GetError());
     }
     return music;
 }
@@ -132,12 +154,34 @@ void ResourceManager::PlayClickSound()
     }
 }
 
+void ResourceManager::PlaySound(const std::string& filename, int volume)
+{
+    Mix_Chunk* chunk = GetSound(filename);
+    if (!chunk)
+    {
+        return;
+    }
+
+    int channel = Mix_PlayChannel(-1, chunk, 0);
+    if (channel >= 0)
+    {
+        int clamped = (volume < 0) ? 0 : (volume > MIX_MAX_VOLUME ? MIX_MAX_VOLUME : volume);
+        Mix_Volume(channel, clamped);
+    }
+}
+
 void ResourceManager::PlayMusic(const std::string& filename, int loops)
 {
+    if (mCurrentMusicName == filename && Mix_PlayingMusic())
+    {
+        return;
+    }
+
     Mix_Music* music = GetMusic(filename);
     if (music)
     {
         mCurrentMusic = music;
+        mCurrentMusicName = filename;
         Mix_PlayMusic(music, loops);
     }
 }
@@ -145,4 +189,6 @@ void ResourceManager::PlayMusic(const std::string& filename, int loops)
 void ResourceManager::StopMusic()
 {
     Mix_HaltMusic();
+    mCurrentMusic = nullptr;
+    mCurrentMusicName.clear();
 }

@@ -3,6 +3,11 @@
 Player::Player(int _x, int _y, int _maxHP, int _STR, int _VIT)
 : Character(_x, _y, _maxHP, _STR, _VIT, ALIVE, DOWN, PLAYER, "　プレイヤー　"), level(1), exp(0)
 {
+    setSkillSlot(0, SKILL_TACKLE);
+    setSkillSlot(1, SKILL_THUNDER_SHOCK);
+    setSkillSlot(2, SKILL_THUNDERBOLT);
+    setSkillSlot(3, SKILL_HEAL_PULSE);
+    setAbility(ABILITY_BLAZE);
 }
 
 bool Player::levelUp(int _exp)
@@ -28,4 +33,19 @@ void Player::reset()
     mDir = DOWN;
     level = 1;
     exp = 0;
+    mSpecialCooldown = 0;
+    mSkillCooldowns.fill(0);
+    mSturdyUsed = false;
+    mStunnedTurns = 0;
+}
+
+void Player::applyMetaStats(int _level, int _exp, int _maxHP, int _STR, int _VIT)
+{
+    reset();
+    level = _level;
+    exp = _exp;
+    maxHP = _maxHP;
+    nowHP = _maxHP;
+    STR = _STR;
+    VIT = _VIT;
 }

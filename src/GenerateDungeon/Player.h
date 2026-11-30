@@ -9,6 +9,7 @@ public:
 
     bool levelUp(int _exp);
     void reset();
+    void applyMetaStats(int _level, int _exp, int _maxHP, int _STR, int _VIT);
 
     int level;
     int exp;

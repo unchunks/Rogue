@@ -1,0 +1,60 @@
+#pragma once
+
+#include <cstddef>
+#include <string>
+#include <vector>
+
+#include "GenerateDungeon/Enum.h"
+#include "GenerateDungeon/Mission.h"
+#include "GenerateDungeon/Player.h"
+#include "Meta/MissionBoard.h"
+#include "Meta/Profile.h"
+
+/// @brief シーン間で共有するメタプログレス・選択ミッション・結果管理
+class MetaSession
+{
+public:
+    static MetaSession& Instance();
+
+    bool load();
+    bool save() const;
+    void setSavePath(const std::string& _path);
+    const std::string& getSavePath() const { return mSavePath; }
+
+    Profile& getProfile() { return mProfile; }
+    const Profile& getProfile() const { return mProfile; }
+
+    const std::vector<MissionOffer>& getOffers() const { return mOffers; }
+    size_t getSelectedIndex() const { return mSelectedIndex; }
+    void selectNext();
+    void selectPrev();
+    bool selectIndex(size_t _idx);
+
+    const MissionOffer& getSelectedOffer() const;
+    bool isSelectedMissionUnlocked() const;
+    bool isMissionUnlocked(size_t _idx) const;
+    Mission getSelectedMission() const;
+
+    /// @brief プロフィールのレベル・ステータスをダンジョン開始時のプレイヤーへ適用する
+    void applyProfileToPlayer(Player& _player) const;
+
+    /// @brief 倉庫のアイテムをダンジョン所持品へ読み込む
+    void loadStorageToInventory(int _inventory[ITEM_TYPE_NUMBER]) const;
+
+    /// @brief 勝利を記録し、報酬・倉庫更新・自動セーブを行う
+    void recordVictory(const Mission& _mission, int _floorReached, const int _inventory[ITEM_TYPE_NUMBER]);
+
+    /// @brief 敗北を記録し、所持ポケ半減・自動セーブを行う
+    void recordDefeat(const Mission& _mission, int _floorReached, const std::string& _reason);
+
+    const MissionResult& getLastResult() const { return mLastResult; }
+
+private:
+    MetaSession();
+
+    Profile mProfile;
+    std::vector<MissionOffer> mOffers;
+    size_t mSelectedIndex = 0;
+    MissionResult mLastResult;
+    std::string mSavePath;
+};

@@ -2,11 +2,26 @@
 
 #include <string>
 #include <algorithm>
+#include <random>
 #include "GenerateDungeon/Character.h"
 #include "GenerateDungeon/Player.h"
 #include "GenerateDungeon/Enemy.h"
+#include "Gameplay/Skills/AbilitySystem.h"
 #include "Core/EventBus.h"
 #include "Core/GameEvents.h"
+
+extern std::mt19937 random_engine;
+
+struct DamageResult
+{
+    int finalDamage = 0;
+    bool isCrit = false;
+    bool blazeTriggered = false;
+    bool toughBodyTriggered = false;
+    bool sturdyTriggered = false;
+    bool defenderDied = false;
+    std::string logText;
+};
 
 class CombatSystem
 {
@@ -17,6 +32,78 @@ public:
         return std::max(1, damage);
     }
 
+    static int CalculateScaledDamage(int attackerStr, int defenderVit, double powerMultiplier)
+    {
+        int base = CalculateDamage(attackerStr, defenderVit);
+        return std::max(1, static_cast<int>(base * powerMultiplier));
+    }
+
+    static DamageResult ApplyDamageWithAbilities(
+        Character& _attacker,
+        Character& _defender,
+        double _powerMultiplier = 1.0,
+        bool _allowCrit = true,
+        EventBus* _eventBus = nullptr)
+    {
+        DamageResult result;
+
+        int damage = CalculateScaledDamage(_attacker.getSTR(), _defender.getVIT(), _powerMultiplier);
+        std::uniform_real_distribution<double> variance(DAMAGE_VARIANCE_MIN, DAMAGE_VARIANCE_MAX);
+        damage = std::max(1, static_cast<int>(damage * variance(random_engine)));
+
+        result.isCrit = _allowCrit && _attacker.isCriticalHit();
+        if (result.isCrit)
+        {
+            damage = std::max(2, static_cast<int>(damage * CRIT_DAMAGE_MULTIPLIER));
+        }
+
+        damage = AbilitySystem::ApplyAttackerMultiplier(_attacker, damage, result.blazeTriggered, _eventBus);
+        damage = AbilitySystem::ApplyDefenderReduction(_defender, damage, result.toughBodyTriggered, _eventBus);
+
+        const int prevHp = _defender.getNowHP();
+        if (AbilitySystem::TrySturdySurvive(_defender, damage, _eventBus))
+        {
+            result.sturdyTriggered = true;
+            result.finalDamage = std::max(0, prevHp - 1);
+        }
+        else
+        {
+            _defender.receiveDamage(damage + (_defender.getVIT() / 2)); // receiveDamage内部で VIT/2 が引かれるため相殺して正しいdamageを適用
+            result.finalDamage = damage;
+        }
+
+        result.defenderDied = (_defender.getState() == DEAD);
+        result.logText = _attacker.getName() + "は " + _defender.getName() + "に " + std::to_string(result.finalDamage) + "のダメージを与えた！";
+
+        if (_eventBus)
+        {
+            if (result.isCrit)
+            {
+                _eventBus->Publish(LogMessageEvent{"会心の一撃！"});
+            }
+
+            Ivec2 targetPos = _defender.getDataPos();
+            _eventBus->Publish(CombatEvent{
+                _attacker.getName(),
+                _defender.getName(),
+                result.finalDamage,
+                result.defenderDied,
+                result.isCrit,
+                _defender.getType() == PLAYER,
+                targetPos.x,
+                targetPos.y
+            });
+            _eventBus->Publish(LogMessageEvent{result.logText});
+
+            if (result.defenderDied && _defender.getType() == ENEMY)
+            {
+                _eventBus->Publish(LogMessageEvent{_defender.getName() + "を倒した！"});
+            }
+        }
+
+        return result;
+    }
+
     static std::string ExecuteAttack(Character& _attacker, Character& _defender, EventBus* _eventBus = nullptr)
     {
         if (!_attacker.onTileCenter())
@@ -24,43 +111,8 @@ public:
             return "";
         }
 
-        bool isCrit = _attacker.isCriticalHit();
-        int damage = CalculateDamage(_attacker.getSTR(), _defender.getVIT());
-        if (isCrit)
-        {
-            damage = static_cast<int>(damage * 1.5);
-            if (damage < 2)
-            {
-                damage = 2;
-            }
-        }
-
-        _defender.receiveDamage(damage + (_defender.getVIT() / 2)); // receiveDamage内部で VIT/2 が引かれるため相殺して正しいdamageを適用
-
-        std::string attackLog = _attacker.getName() + "は " + _defender.getName() + "に " + std::to_string(damage) + "のダメージを与えた！";
-
-        if (_eventBus)
-        {
-            if (isCrit)
-            {
-                _eventBus->Publish(LogMessageEvent{"会心の一撃！"});
-            }
-
-            _eventBus->Publish(CombatEvent{
-                _attacker.getName(),
-                _defender.getName(),
-                damage,
-                _defender.getState() == DEAD
-            });
-            _eventBus->Publish(LogMessageEvent{attackLog});
-
-            if (_defender.getState() == DEAD && _defender.getType() == ENEMY)
-            {
-                _eventBus->Publish(LogMessageEvent{_defender.getName() + "を倒した！"});
-            }
-        }
-
-        return attackLog;
+        DamageResult result = ApplyDamageWithAbilities(_attacker, _defender, 1.0, true, _eventBus);
+        return result.logText;
     }
 
     static bool ProcessExpGain(Player& player, int expGained, EventBus* eventBus = nullptr)
@@ -101,11 +153,14 @@ public:
 
         if (actualHealed > 0 && eventBus)
         {
+            Ivec2 pos = character.getDataPos();
             eventBus->Publish(HealEvent{
                 character.getName(),
                 actualHealed,
                 character.getNowHP(),
-                character.getMaxHP()
+                character.getMaxHP(),
+                pos.x,
+                pos.y
             });
         }
     }

@@ -90,6 +90,46 @@ enum ENEMY_CLASS
     BOSS
 };
 
+// =========================================================================
+// P3-3 / P3-4: わざ・特性システム列挙型
+// =========================================================================
+enum ABILITY_TYPE
+{
+    ABILITY_NONE = 0,
+    ABILITY_STURDY,      // がんじょう: 1フロア1回、致死ダメージをHP1で耐える
+    ABILITY_BLAZE,       // もうか: HP1/3未満でダメージ+50%
+    ABILITY_SWIFT,       // すばやい: 確率で追加行動
+    ABILITY_TOUGH_BODY,  // かたいからだ: 受けるダメージ20%軽減
+    ABILITY_TYPE_NUMBER
+};
+
+enum SKILL_ID
+{
+    SKILL_NONE = 0,
+    SKILL_TACKLE,        // たいあたり: 前方1マス、高威力 + ノックバック
+    SKILL_THUNDER_SHOCK, // でんきショック: 直線4マス + しびれ
+    SKILL_THUNDERBOLT,   // 10まんボルト: 周囲8マス全体攻撃
+    SKILL_HEAL_PULSE,    // いやしのひかり: 自身HP回復
+    SKILL_IRON_TAIL,     // アイアンテール: 前方1マス、高威力 + ノックバック
+    SKILL_DRAGON_BREATH, // りゅうのいぶき: 直線3マス + しびれ
+    SKILL_ID_NUMBER
+};
+
+// =========================================================================
+// P5: メタプログレス（救助隊ランク）
+// =========================================================================
+enum RESCUE_RANK
+{
+    RANK_NORMAL = 0,
+    RANK_BRONZE,
+    RANK_SILVER,
+    RANK_GOLD,
+    RANK_PLATINUM,
+    RANK_DIAMOND,
+    RANK_MASTER,
+    RANK_COUNT
+};
+
 class MAPCELL {
 public:
 	MAPCELL()

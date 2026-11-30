@@ -1,5 +1,7 @@
 #include "EnemyAIController.h"
 #include "CombatSystem.h"
+#include "Gameplay/Skills/AbilitySystem.h"
+#include "Gameplay/Skills/SkillSystem.h"
 
 void EnemyAIController::UpdateEnemy(
     Enemy& enemy,
@@ -12,6 +14,17 @@ void EnemyAIController::UpdateEnemy(
 {
     if (!enemy.isMoved || enemy.getState() == DEAD)
     {
+        return;
+    }
+
+    // P3-3: しびれ状態ならこのターン行動不能
+    if (enemy.onTileCenter() && enemy.consumeStun())
+    {
+        if (eventBus)
+        {
+            eventBus->Publish(LogMessageEvent{enemy.getName() + "は しびれて 動けない！"});
+        }
+        enemy.isMoved = false;
         return;
     }
 
@@ -83,10 +96,29 @@ void EnemyAIController::HandleFoundState(
         return;
     }
 
+    // P3-3: わざ射程内なら確率でわざを使用
+    if (SkillSystem::TryExecuteEnemySkill(enemy, player, allEnemies, floor, eventBus))
+    {
+        return;
+    }
+
     // プレイヤーと隣接している場合は攻撃
     if (enemy.adjacent(player) != NO_DIRECTION)
     {
         CombatSystem::ExecuteAttack(enemy, player, eventBus);
+        if (player.getState() != DEAD && AbilitySystem::RollSwiftExtraAction(enemy))
+        {
+            if (eventBus)
+            {
+                eventBus->Publish(AbilityTriggeredEvent{
+                    enemy.getName(),
+                    ABILITY_SWIFT,
+                    AbilitySystem::GetAbilityName(ABILITY_SWIFT)
+                });
+                eventBus->Publish(LogMessageEvent{enemy.getName() + "は すばやいで 連続攻撃した！"});
+            }
+            CombatSystem::ExecuteAttack(enemy, player, eventBus);
+        }
         return;
     }
 

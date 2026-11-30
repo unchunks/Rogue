@@ -46,4 +46,5 @@ public:
 private:
     TurnPhase mPhase = TurnPhase::PLAYER_INPUT;
     int mTurnCount = 0;
+    bool mSwiftBonusUsed = false;
 };

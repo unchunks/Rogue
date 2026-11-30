@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <SDL.h>
 #include "../GenerateDungeon/Enum.h"
@@ -16,6 +17,7 @@ public:
 
     void RegisterScene(SCENE sceneType, std::shared_ptr<Scene> scene);
     void ChangeScene(SCENE nextScene);
+    void SetOnSceneChanged(std::function<void(SCENE)> callback);
 
     Scene* GetCurrentScene() const;
     SCENE GetCurrentSceneType() const { return mCurrentSceneType; }
@@ -28,4 +30,5 @@ private:
     std::array<std::shared_ptr<Scene>, SCENE_COUNT> mScenes{};
     SCENE mCurrentSceneType = START;
     Scene* mCurrentScene = nullptr;
+    std::function<void(SCENE)> mOnSceneChanged;
 };

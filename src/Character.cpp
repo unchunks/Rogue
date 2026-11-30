@@ -11,6 +11,8 @@ Character::Character()
     : mAnimFrame(0), receivingDamage(false), mName("キャラクター"), mSpecialCooldown(0)
 {
     sprile_clips.resize(ANIMATION_FRAMES * static_cast<int>(NO_DIRECTION), {0, 0, 0, 0});
+    mSkillIds.fill(SKILL_NONE);
+    mSkillCooldowns.fill(0);
 }
 
 Character::Character(int _x, int _y, int _maxHP, int _STR, int _VIT, STATE _state, DIRECTION _dir, CHAR_CATEGORY _category, std::string _name)
@@ -18,6 +20,8 @@ Character::Character(int _x, int _y, int _maxHP, int _STR, int _VIT, STATE _stat
     , mBox({(_x != 0 ? _x : TILE_W * 2), (_y != 0 ? _y : TILE_H * 2), SPRITE_CHAR_WIDTH, SPRITE_CHAR_HEIGHT})
     , mAnimFrame(0), receivingDamage(false), mName(_name), mSpecialCooldown(0)
 {
+    mSkillIds.fill(SKILL_NONE);
+    mSkillCooldowns.fill(0);
 }
 
 Character::~Character()
@@ -460,4 +464,76 @@ void Character::tickSpecialCooldown()
 {
     if (mSpecialCooldown > 0)
         mSpecialCooldown--;
+
+    for (int& cd : mSkillCooldowns)
+    {
+        if (cd > 0)
+            cd--;
+    }
+}
+
+void Character::setSkillSlot(int _slot, SKILL_ID _skillId)
+{
+    if (_slot < 0 || _slot >= SKILL_SLOT_COUNT)
+        return;
+
+    mSkillIds[_slot] = _skillId;
+    mSkillCooldowns[_slot] = 0;
+}
+
+SKILL_ID Character::getSkillSlot(int _slot) const
+{
+    if (_slot < 0 || _slot >= SKILL_SLOT_COUNT)
+        return SKILL_NONE;
+
+    return mSkillIds[_slot];
+}
+
+int Character::getSkillCooldown(int _slot) const
+{
+    if (_slot < 0 || _slot >= SKILL_SLOT_COUNT)
+        return 0;
+
+    return mSkillCooldowns[_slot];
+}
+
+void Character::setSkillCooldown(int _slot, int _turns)
+{
+    if (_slot < 0 || _slot >= SKILL_SLOT_COUNT)
+        return;
+
+    mSkillCooldowns[_slot] = (_turns > 0) ? _turns : 0;
+}
+
+bool Character::canUseSkillSlot(int _slot) const
+{
+    if (_slot < 0 || _slot >= SKILL_SLOT_COUNT)
+        return false;
+
+    return (mSkillIds[_slot] != SKILL_NONE) && (mSkillCooldowns[_slot] <= 0);
+}
+
+void Character::applyStun(int _turns)
+{
+    if (_turns > mStunnedTurns)
+        mStunnedTurns = _turns;
+}
+
+bool Character::consumeStun()
+{
+    if (mStunnedTurns > 0)
+    {
+        mStunnedTurns--;
+        return true;
+    }
+    return false;
+}
+
+void Character::setNowHP(int _hp)
+{
+    if (_hp < 0)
+        _hp = 0;
+    if (_hp > maxHP)
+        _hp = maxHP;
+    nowHP = _hp;
 }

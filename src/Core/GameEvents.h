@@ -16,6 +16,11 @@ struct CombatEvent
     std::string defenderName;
     int damage;
     bool defenderDied;
+    // P6-2 / P6-4: 演出・音響用の任意拡張フィールド（4引数初期化と互換）
+    bool isCritical = false;
+    bool targetIsPlayer = false;
+    int targetTileX = -1;
+    int targetTileY = -1;
 };
 
 // 回復イベント
@@ -25,6 +30,9 @@ struct HealEvent
     int amount;
     int currentHp;
     int maxHp;
+    // P6-2 / P6-4: 演出用の任意拡張フィールド（4引数初期化と互換）
+    int targetTileX = -1;
+    int targetTileY = -1;
 };
 
 // レベルアップイベント
@@ -55,4 +63,41 @@ struct FloorTransitionEvent
 struct ChangeSceneRequestEvent
 {
     SCENE targetScene;
+};
+
+// =========================================================================
+// P3-3 / P3-4: わざ・特性システムイベント
+// =========================================================================
+struct SkillUsedEvent
+{
+    std::string userName;
+    std::string skillName;
+    int slotIndex;
+};
+
+struct AbilityTriggeredEvent
+{
+    std::string ownerName;
+    ABILITY_TYPE ability;
+    std::string abilityName;
+};
+
+// =========================================================================
+// P6-2 / P6-4: 視覚演出・音響システムイベント
+// =========================================================================
+struct RescueEvent
+{
+    std::string targetName;
+    int rescuedCount;
+    int totalTarget;
+    int tileX = -1;
+    int tileY = -1;
+};
+
+struct ItemPickupEvent
+{
+    std::string itemName;
+    ITEM_TYPE itemType;
+    int tileX = -1;
+    int tileY = -1;
 };

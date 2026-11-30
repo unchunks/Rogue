@@ -138,3 +138,69 @@ constexpr int BALL_HP   = 20;
 constexpr int BALL_STR  = 15;
 constexpr int BALL_VIT  = 20;
 constexpr int BALL_EXP  =  5;
+
+// =========================================================================
+// P3-3 / P3-4: わざ（スキル）・特性（アビリティ）システム定数
+// =========================================================================
+constexpr int SKILL_SLOT_COUNT = 4;
+constexpr double ABILITY_BLAZE_MULTIPLIER = 1.5;
+constexpr double ABILITY_TOUGH_BODY_MULTIPLIER = 0.8;
+constexpr int ABILITY_SWIFT_CHANCE_PERCENT = 25;
+constexpr int ENEMY_SKILL_USE_CHANCE_PERCENT = 35;
+constexpr int SKILL_HEAL_PERCENT = 40;
+
+// =========================================================================
+// P6-2 / P6-4: 視覚演出・音響システム定数
+// =========================================================================
+constexpr int FX_DAMAGE_NUMBER_DURATION_MS = 850;
+constexpr int FX_CRIT_NUMBER_DURATION_MS = 1050;
+constexpr int FX_FLOAT_RISE_PX = 44;
+constexpr int FX_FONT_SIZE_NORMAL = 22;
+constexpr int FX_FONT_SIZE_CRIT = 32;
+constexpr int FX_FONT_SIZE_FLOOR = 44;
+
+constexpr int FX_HIT_FLASH_DURATION_MS = 220;
+constexpr int FX_FAINT_FADE_DURATION_MS = 450;
+
+constexpr int FX_SHAKE_DURATION_CRIT_MS = 220;
+constexpr int FX_SHAKE_DURATION_BIG_HIT_MS = 260;
+constexpr int FX_SHAKE_INTENSITY_CRIT_PX = 6;
+constexpr int FX_SHAKE_INTENSITY_BIG_HIT_PX = 9;
+constexpr int FX_BIG_DAMAGE_THRESHOLD = 15;
+
+constexpr int FX_FLOOR_FADE_OUT_MS = 160;
+constexpr int FX_FLOOR_HOLD_MS = 380;
+constexpr int FX_FLOOR_FADE_IN_MS = 360;
+
+constexpr int FX_RESCUE_BURST_DURATION_MS = 700;
+constexpr int FX_PICKUP_SPARKLE_DURATION_MS = 500;
+
+constexpr int SKILL_HUD_HEIGHT = 28;
+
+// =========================================================================
+// P5: メタプログレス定数
+// =========================================================================
+constexpr bool IN_MISSION_EXP_ENABLED = false;
+constexpr int LEVEL_UP_HP_BONUS = 10;
+constexpr int LEVEL_UP_STR_BONUS = 2;
+constexpr int LEVEL_UP_VIT_BONUS = 2;
+
+constexpr int RANK_THRESHOLD_NORMAL   = 0;
+constexpr int RANK_THRESHOLD_BRONZE   = 100;
+constexpr int RANK_THRESHOLD_SILVER   = 300;
+constexpr int RANK_THRESHOLD_GOLD     = 700;
+constexpr int RANK_THRESHOLD_PLATINUM = 1300;
+constexpr int RANK_THRESHOLD_DIAMOND  = 2200;
+constexpr int RANK_THRESHOLD_MASTER   = 3500;
+
+constexpr int REWARD_COINS_PER_RESCUE         = 100;
+constexpr int REWARD_COINS_PER_FLOOR          = 30;
+constexpr int REWARD_COINS_PER_REMAINING_TURN = 2;
+constexpr int REWARD_POINTS_PER_RESCUE        = 30;
+constexpr int REWARD_POINTS_PER_FLOOR         = 10;
+constexpr int REWARD_POINTS_TURN_BONUS_DIV    = 10;
+constexpr int REWARD_EXP_PER_RESCUE           = 40;
+constexpr int REWARD_EXP_PER_FLOOR            = 15;
+constexpr int REWARD_EXP_TURN_BONUS_DIV       = 15;
+
+constexpr const char* SAVE_FILE_NAME = "save.dat";

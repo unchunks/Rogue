@@ -25,7 +25,12 @@
 #include "Scene.h"
 
 #include "../Core/EventBus.h"
+#include "../Core/AudioSystem.h"
+#include "../UI/EffectSystem.h"
+#include "../Gameplay/Skills/SkillHud.h"
 #include "../Gameplay/Systems/TurnSystem.h"
+
+class ResourceManager;
 
 enum GOAL_TYPE
 {
@@ -48,6 +53,7 @@ public:
 
     void InitDungeon();
     void quit();
+    void SetResourceManager(ResourceManager* _resources);
 
     bool in_dungeon = true;
 
@@ -94,6 +100,9 @@ private:
     Log log;
     EventBus mEventBus;
     TurnSystem mTurnSystem;
+    EffectSystem mEffectSystem;
+    AudioSystem mAudioSystem;
+    SkillHud mSkillHud;
 
     // P0 rescue team members
     std::vector<RescueTarget> mRescueTargets;

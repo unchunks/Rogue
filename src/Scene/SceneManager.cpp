@@ -26,6 +26,11 @@ void SceneManager::RegisterScene(SCENE sceneType, std::shared_ptr<Scene> scene)
     }
 }
 
+void SceneManager::SetOnSceneChanged(std::function<void(SCENE)> callback)
+{
+    mOnSceneChanged = std::move(callback);
+}
+
 void SceneManager::ChangeScene(SCENE nextScene)
 {
     if (nextScene < 0 || nextScene >= SCENE_COUNT)
@@ -46,6 +51,11 @@ void SceneManager::ChangeScene(SCENE nextScene)
     if (mCurrentScene)
     {
         mCurrentScene->OnEnter();
+    }
+
+    if (mOnSceneChanged)
+    {
+        mOnSceneChanged(nextScene);
     }
 }
 

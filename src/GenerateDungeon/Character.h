@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <vector>
 #include <cstdlib>
 #include <string>
@@ -45,6 +46,28 @@ public:
 
     /// @brief 時の救助隊仕様: 必殺技のクールダウンを返す
     int getSpecialCooldown() const { return mSpecialCooldown; }
+
+    // P3-3: わざスロット（最大 SKILL_SLOT_COUNT 個）
+    void setSkillSlot(int _slot, SKILL_ID _skillId);
+    SKILL_ID getSkillSlot(int _slot) const;
+    int getSkillCooldown(int _slot) const;
+    void setSkillCooldown(int _slot, int _turns);
+    bool canUseSkillSlot(int _slot) const;
+
+    // P3-4: 特性・状態異常
+    void setAbility(ABILITY_TYPE _ability) { mAbility = _ability; }
+    ABILITY_TYPE getAbility() const { return mAbility; }
+    bool isSturdyUsed() const { return mSturdyUsed; }
+    void markSturdyUsed() { mSturdyUsed = true; }
+    void resetFloorAbilityState() { mSturdyUsed = false; }
+
+    bool isStunned() const { return mStunnedTurns > 0; }
+    int getStunnedTurns() const { return mStunnedTurns; }
+    void applyStun(int _turns);
+    bool consumeStun();
+
+    void setNowHP(int _hp);
+    void setReceivingDamage(bool _val = true) { receivingDamage = _val; }
 
     /// @brief 座標テレポート
     /// @param _image_pos 画像系座標
@@ -132,4 +155,11 @@ protected:
 
     // 時の救助隊仕様: 必殺技クールダウン
     int mSpecialCooldown = 0;
+
+    // P3-3 / P3-4: わざスロット・特性・状態異常
+    std::array<SKILL_ID, SKILL_SLOT_COUNT> mSkillIds{};
+    std::array<int, SKILL_SLOT_COUNT> mSkillCooldowns{};
+    ABILITY_TYPE mAbility = ABILITY_NONE;
+    bool mSturdyUsed = false;
+    int mStunnedTurns = 0;
 };

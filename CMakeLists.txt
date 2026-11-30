@@ -198,6 +198,9 @@ if(ROGUE_BUILD_TESTS)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/AStar.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Systems/EnemyAIController.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Systems/TurnSystem.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Skills/Skill.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Skills/AbilitySystem.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Skills/SkillSystem.cpp"
     )
     rogue_enable_warnings(test_architecture)
     target_include_directories(test_architecture
@@ -208,9 +211,30 @@ if(ROGUE_BUILD_TESTS)
     )
     add_test(NAME test_architecture COMMAND test_architecture)
 
+    add_executable(test_meta
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_meta.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Meta/Profile.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Meta/SaveManager.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Meta/MissionBoard.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Meta/MetaSession.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/GenerateDungeon/Mission.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Player.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Character.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Tile.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/LTexture.cpp"
+    )
+    rogue_enable_warnings(test_meta)
+    target_include_directories(test_meta
+        PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/include"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src"
+            "${CMAKE_CURRENT_SOURCE_DIR}"
+    )
+    add_test(NAME test_meta COMMAND test_meta)
+
     add_custom_target(run_tests
         COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure
-        DEPENDS test_player test_architecture
+        DEPENDS test_player test_architecture test_meta
         USES_TERMINAL
     )
 

@@ -10,7 +10,12 @@
 #include "Gameplay/Systems/CombatSystem.h"
 #include "Gameplay/Pathfinding/AStarFinder.h"
 #include "Gameplay/Commands/PlayerCommands.h"
+#include "Gameplay/Commands/UseSkillCommand.h"
+#include "Gameplay/Skills/AbilitySystem.h"
+#include "Gameplay/Skills/Skill.h"
+#include "Gameplay/Skills/SkillSystem.h"
 #include "Gameplay/Systems/TurnSystem.h"
+#include "Gameplay/Systems/EnemyAIController.h"
 #include "GenerateDungeon/Player.h"
 #include "GenerateDungeon/Enemy.h"
 
@@ -243,6 +248,129 @@ void test_p3_combat_and_ai()
     std::cout << "[PASS] P3 Combat and Enemy AI tests passed!" << std::endl;
 }
 
+void test_p3_skills_and_abilities()
+{
+    std::cout << "Testing P3-3 Skills and P3-4 Abilities..." << std::endl;
+
+    // 1. わざ倍率計算（基礎10 * 1.5 = 15）
+    assert(CombatSystem::CalculateScaledDamage(20, 20, 1.5) == 15);
+    assert(CombatSystem::CalculateScaledDamage(20, 20, 1.2) == 12);
+
+    // 2. 特性ダメージ倍率・軽減・がんじょうテスト
+    Player blazeUser(0, 0, 100, 20, 20);
+    blazeUser.setAbility(ABILITY_BLAZE);
+    bool triggered = false;
+    assert(AbilitySystem::ApplyAttackerMultiplier(blazeUser, 20, triggered) == 20);
+    assert(!triggered);
+
+    // HP < 1/3 (30 < 33.3) で もうか発動 (+50% -> 30)
+    blazeUser.setNowHP(30);
+    assert(AbilitySystem::ApplyAttackerMultiplier(blazeUser, 20, triggered) == 30);
+    assert(triggered);
+
+    // かたいからだ (-20% -> 16)
+    Enemy toughEnemy(DEKA, 1);
+    assert(toughEnemy.getAbility() == ABILITY_TOUGH_BODY);
+    assert(AbilitySystem::ApplyDefenderReduction(toughEnemy, 20, triggered) == 16);
+    assert(triggered);
+
+    // がんじょう: 致死ダメージをHP1で1回だけ耐える
+    Enemy sturdyEnemy(IRON, 2);
+    assert(sturdyEnemy.getAbility() == ABILITY_STURDY);
+    assert(AbilitySystem::TrySturdySurvive(sturdyEnemy, 999) == true);
+    assert(sturdyEnemy.getNowHP() == 1);
+    assert(sturdyEnemy.getState() != DEAD);
+    assert(sturdyEnemy.isSturdyUsed() == true);
+    // 同じフロアでは2回目は発動しない
+    assert(AbilitySystem::TrySturdySurvive(sturdyEnemy, 999) == false);
+    // フロア切り替えリセットで再び発動可能
+    sturdyEnemy.resetFloorAbilityState();
+    assert(AbilitySystem::TrySturdySurvive(sturdyEnemy, 999) == true);
+
+    // 3. プレイヤーわざコマンド・クールダウン・ノックバック・しびれ
+    CELL_TYPE dungeon[FLOOR_H][FLOOR_W];
+    for (int y = 0; y < FLOOR_H; ++y)
+    {
+        for (int x = 0; x < FLOOR_W; ++x)
+        {
+            dungeon[y][x] = FLOOR;
+        }
+    }
+    std::vector<Tile> tiles;
+    tiles.reserve(TOTAL_TILES);
+    for (int i = 0; i < TOTAL_TILES; ++i)
+    {
+        tiles.emplace_back((i % FLOOR_W) * TILE_W, (i / FLOOR_W) * TILE_H, FLOOR);
+    }
+
+    Player hero(0, 0, 100, 30, 20);
+    hero.setDataPos(Ivec2(10, 10));
+    hero.setDir(RIGHT);
+
+    std::vector<Enemy> enemies;
+    enemies.push_back(Enemy(YUMMY, 0));
+    enemies[0].setDataPos(Ivec2(11, 10)); // 右隣 (11, 10)
+
+    int turnCount = 0;
+    EventBus bus;
+    int skillEvents = 0;
+    bus.Subscribe<SkillUsedEvent>([&](const SkillUsedEvent&) {
+        skillEvents++;
+    });
+
+    DungeonContext ctx{hero, enemies, tiles, dungeon, &bus, turnCount};
+
+    // Slot 0: たいあたり (CD=2, ノックバック1マス)
+    UseSkillCommand tackleCmd(0);
+    assert(tackleCmd.Execute(ctx) == true);
+    assert(turnCount == 1);
+    assert(skillEvents == 1);
+    assert(hero.getSkillCooldown(0) == 2);
+    assert(!hero.canUseSkillSlot(0));
+    if (enemies[0].getState() != DEAD)
+    {
+        assert(enemies[0].getDataPos() == Ivec2(12, 10));
+    }
+
+    // クールダウン中は不発でターン消費しない
+    assert(tackleCmd.Execute(ctx) == false);
+    assert(turnCount == 1);
+
+    // 2回クールダウン経過で再使用可能
+    hero.tickSpecialCooldown();
+    assert(hero.getSkillCooldown(0) == 1);
+    assert(!hero.canUseSkillSlot(0));
+    hero.tickSpecialCooldown();
+    assert(hero.getSkillCooldown(0) == 0);
+    assert(hero.canUseSkillSlot(0));
+
+    // Slot 1: でんきショック (直線4マス, しびれ付与)
+    Enemy lineTarget(YUMMY, 1); // HP 100 なので耐える
+    lineTarget.setDataPos(Ivec2(10, 13)); // 下へ3マス先
+    enemies.push_back(lineTarget);
+    hero.setDir(DOWN);
+
+    UseSkillCommand thunderCmd(1);
+    assert(thunderCmd.Execute(ctx) == true);
+    assert(enemies[1].getNowHP() < 100);
+    assert(enemies[1].isStunned());
+
+    // しびれ状態の敵は EnemyAIController で行動スキップされる
+    enemies[1].isMoved = true;
+    auto dummyGoal = []() { return Ivec2(10, 13); };
+    EnemyAIController::UpdateEnemy(enemies[1], hero, enemies, tiles, dungeon, dummyGoal, &bus);
+    assert(!enemies[1].isStunned());
+    assert(!enemies[1].isMoved);
+
+    // Slot 3: いやしのひかり (自己HP回復)
+    hero.setNowHP(50);
+    UseSkillCommand healCmd(3);
+    assert(healCmd.Execute(ctx) == true);
+    assert(hero.getNowHP() == 90); // 50 + 40% of 100 = 90
+
+    std::cout << "[PASS] P3-3 Skills and P3-4 Abilities tests passed!" << std::endl;
+}
+
 int main()
 {
     test_event_bus();
@@ -250,6 +378,7 @@ int main()
     test_astar_finder();
     test_commands_and_turn();
     test_p3_combat_and_ai();
+    test_p3_skills_and_abilities();
 
     std::cout << "\n=== All Architecture tests passed successfully! ===" << std::endl;
     return 0;
