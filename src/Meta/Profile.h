@@ -2,7 +2,9 @@
 
 #include <array>
 #include <string>
+#include <vector>
 
+#include "Gameplay/Party/PartyTypes.h"
 #include "GenerateDungeon/Const.h"
 #include "GenerateDungeon/Enum.h"
 #include "GenerateDungeon/Mission.h"
@@ -42,6 +44,9 @@ struct MissionResult
     bool leveledUp = false;
     int oldLevel = 1;
     int newLevel = 1;
+
+    std::vector<PartnerLevelUpInfo> partnerLevelUps;
+    std::vector<std::string> recruitedNames;
 };
 
 /// @brief プレイヤーの永続メタプロフィール
@@ -106,6 +111,19 @@ public:
     void setPlayerLevel(int _level);
     void setPlayerExp(int _exp);
 
+    // P2: 仲間ロスター・アクティブパーティー管理
+    const std::vector<RosterMember>& getRoster() const { return mRoster; }
+    const std::vector<int>& getActivePartnerIndices() const { return mActivePartnerIndices; }
+    std::vector<RosterMember> getActivePartners() const;
+    bool isActivePartner(size_t _rosterIndex) const;
+    bool toggleActivePartner(size_t _rosterIndex);
+    void setActivePartnerIndices(const std::vector<int>& _indices);
+    void clearRoster();
+    bool addRosterMember(const RosterMember& _member);
+    bool recruitPartner(PARTNER_SPECIES _species, const std::string& _customName = "");
+    bool addPartnerExp(size_t _rosterIndex, int _exp);
+    static int getPartnerExpToNextLevel(int _level) { return std::max(1, _level) * PARTNER_EXP_PER_LEVEL; }
+
 private:
     RESCUE_RANK mRank = RANK_NORMAL;
     int mRankPoints = 0;
@@ -115,4 +133,6 @@ private:
     int mPlayerLevel = 1;
     int mPlayerExp = 0;
     std::array<int, ITEM_TYPE_NUMBER> mStorageItems{};
+    std::vector<RosterMember> mRoster;
+    std::vector<int> mActivePartnerIndices;
 };

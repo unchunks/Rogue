@@ -1,4 +1,8 @@
 #include "Scene/2_Home.h"
+#include <algorithm>
+#include "Gameplay/Skills/AbilitySystem.h"
+#include "Gameplay/Skills/Skill.h"
+#include "GenerateDungeon/Partner.h"
 #include "Meta/MetaSession.h"
 
 extern SDL_Renderer *gRenderer;
@@ -77,6 +81,8 @@ Home::~Home()
 void Home::OnEnter()
 {
     mFeedbackMessage.clear();
+    mPartyMenuMessage.clear();
+    mPartyMenuOpen = false;
     mDungeonButton.release();
 }
 
@@ -122,12 +128,115 @@ void Home::tryStartSelectedMission()
     gNowScene = SCENE::DUNGEON_MENU;
 }
 
+void Home::handlePartyMenuInput(const SDL_Event& _event)
+{
+    if (_event.type != SDL_KEYDOWN)
+    {
+        return;
+    }
+
+    auto& meta = MetaSession::Instance();
+    auto& profile = meta.getProfile();
+    const int rosterCount = static_cast<int>(profile.getRoster().size());
+    constexpr int MAX_ROWS = 7;
+
+    if (rosterCount > 0)
+    {
+        mPartyCursor = std::clamp(mPartyCursor, 0, rosterCount - 1);
+    }
+    else
+    {
+        mPartyCursor = 0;
+    }
+
+    switch (_event.key.keysym.sym)
+    {
+    case SDLK_UP:
+    case SDLK_w:
+        if (rosterCount > 0)
+        {
+            mPartyCursor = (mPartyCursor - 1 + rosterCount) % rosterCount;
+            if (mPartyCursor < mPartyScroll)
+            {
+                mPartyScroll = mPartyCursor;
+            }
+            if (mPartyCursor >= mPartyScroll + MAX_ROWS)
+            {
+                mPartyScroll = mPartyCursor - MAX_ROWS + 1;
+            }
+            mPartyMenuMessage.clear();
+            if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+        }
+        break;
+    case SDLK_DOWN:
+    case SDLK_s:
+        if (rosterCount > 0)
+        {
+            mPartyCursor = (mPartyCursor + 1) % rosterCount;
+            if (mPartyCursor < mPartyScroll)
+            {
+                mPartyScroll = mPartyCursor;
+            }
+            if (mPartyCursor >= mPartyScroll + MAX_ROWS)
+            {
+                mPartyScroll = mPartyCursor - MAX_ROWS + 1;
+            }
+            mPartyMenuMessage.clear();
+            if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+        }
+        break;
+    case SDLK_RETURN:
+    case SDLK_SPACE:
+    case SDLK_z:
+        if (rosterCount > 0)
+        {
+            if (profile.toggleActivePartner(static_cast<size_t>(mPartyCursor)))
+            {
+                meta.save();
+                const auto& member = profile.getRoster()[mPartyCursor];
+                mPartyMenuMessage = profile.isActivePartner(static_cast<size_t>(mPartyCursor))
+                    ? (member.name + "を 同行メンバーに 加えた！")
+                    : (member.name + "を 待機にした。");
+            }
+            else
+            {
+                mPartyMenuMessage = "同行パートナーは 最大2体までです！（外してから選択）";
+            }
+            if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+        }
+        break;
+    case SDLK_p:
+    case SDLK_ESCAPE:
+    case SDLK_x:
+        mPartyMenuOpen = false;
+        mPartyMenuMessage.clear();
+        meta.save();
+        if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+        break;
+    default:
+        break;
+    }
+}
+
 void Home::Input(SDL_Event event)
 {
+    if (mPartyMenuOpen)
+    {
+        handlePartyMenuInput(event);
+        return;
+    }
+
     if (event.type == SDL_KEYDOWN)
     {
         switch (event.key.keysym.sym)
         {
+        case SDLK_p:
+            mPartyMenuOpen = true;
+            mPartyMenuMessage.clear();
+            mPartyCursor = 0;
+            mPartyScroll = 0;
+            if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+            break;
         case SDLK_UP:
         case SDLK_w:
             MetaSession::Instance().selectPrev();
@@ -258,14 +367,15 @@ void Home::Output()
         SDL_RenderDrawRect(gRenderer, &guideBox);
 
         renderText(gRenderer, bodyFont, "【操作ガイド】", 34, 164, goldColor);
-        renderText(gRenderer, bodyFont, "↑ / ↓ : 依頼選択", 34, 202, whiteColor);
-        renderText(gRenderer, bodyFont, "1 - 4 : 直接選択", 34, 234, whiteColor);
-        renderText(gRenderer, bodyFont, "Enter : 任務開始", 34, 266, whiteColor);
-        renderText(gRenderer, bodyFont, "Esc   : 終了(自動保存)", 34, 298, subColor);
+        renderText(gRenderer, bodyFont, "↑ / ↓ : 依頼選択", 34, 200, whiteColor);
+        renderText(gRenderer, bodyFont, "1 - 4 : 直接選択", 34, 232, whiteColor);
+        renderText(gRenderer, bodyFont, "P     : なかま編成", 34, 264, cyanColor);
+        renderText(gRenderer, bodyFont, "Enter : 任務開始", 34, 296, whiteColor);
+        renderText(gRenderer, bodyFont, "Esc   : 終了(自動保存)", 34, 328, subColor);
 
         if (!mFeedbackMessage.empty())
         {
-            renderText(gRenderer, bodyFont, mFeedbackMessage, 30, 344, warnColor);
+            renderText(gRenderer, bodyFont, mFeedbackMessage, 30, 362, warnColor);
         }
 
         // 3. ミッション依頼ボード（右側）
@@ -325,6 +435,36 @@ void Home::Output()
                 "   フロア数: 全" + std::to_string(offer.mission.getFloorCount()) + "階";
             renderText(gRenderer, bodyFont, detailText, card.x + 28, card.y + 42, unlocked ? subColor : lockColor);
         }
+
+        // 4. 出撃パーティー要約パネル（ボード下・ボタン左）
+        SDL_Rect partyBox = {284, 584, 428, 64};
+        SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_BLEND);
+        SDL_SetRenderDrawColor(gRenderer, 22, 28, 42, 235);
+        SDL_RenderFillRect(gRenderer, &partyBox);
+        SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_NONE);
+        SDL_SetRenderDrawColor(gRenderer, 90, 135, 200, 255);
+        SDL_RenderDrawRect(gRenderer, &partyBox);
+
+        const auto activePartners = profile.getActivePartners();
+        const std::string partyHeader =
+            "【同行パートナー " + std::to_string(activePartners.size()) + "/" + std::to_string(MAX_PARTY_PARTNERS) + "】" +
+            "  ロスター:" + std::to_string(profile.getRoster().size()) + "体  ([P]編成)";
+        renderText(gRenderer, bodyFont, partyHeader, partyBox.x + 12, partyBox.y + 6, cyanColor);
+
+        std::string partnerNames = "同行なし（リーダー単独）";
+        if (!activePartners.empty())
+        {
+            partnerNames.clear();
+            for (size_t i = 0; i < activePartners.size(); ++i)
+            {
+                if (i > 0)
+                {
+                    partnerNames += "  /  ";
+                }
+                partnerNames += activePartners[i].name + "(Lv." + std::to_string(activePartners[i].level) + ")";
+            }
+        }
+        renderText(gRenderer, bodyFont, partnerNames, partyBox.x + 12, partyBox.y + 34, whiteColor);
     }
 
     mDungeonButton.Draw();
@@ -341,6 +481,104 @@ void Home::Output()
         SDL_Rect renderQuad = { mBornSleepBox.x, mBornSleepBox.y, SLEEP_W, SLEEP_H };
         SDL_RenderCopy(gRenderer, mBornSleepTexture.getTexture(), &mBornSleepSpriteClips[c_sprite_num], &renderQuad);
     }
+
+    if (mPartyMenuOpen)
+    {
+        renderPartyMenu(bodyFont, headFont);
+    }
+}
+
+void Home::renderPartyMenu(TTF_Font* _bodyFont, TTF_Font* _headFont) const
+{
+    if (!gRenderer || !_bodyFont)
+    {
+        return;
+    }
+
+    const Profile& profile = MetaSession::Instance().getProfile();
+    const auto& roster = profile.getRoster();
+    const auto activePartners = profile.getActivePartners();
+
+    SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(gRenderer, 0, 0, 0, 160);
+    SDL_Rect dimRect = {0, 0, SCREEN_WIDTH, SCREEN_HEIGHT};
+    SDL_RenderFillRect(gRenderer, &dimRect);
+
+    SDL_Rect modal = {90, 74, SCREEN_WIDTH - 180, SCREEN_HEIGHT - 148};
+    SDL_SetRenderDrawColor(gRenderer, 18, 24, 38, 245);
+    SDL_RenderFillRect(gRenderer, &modal);
+    SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_NONE);
+    SDL_SetRenderDrawColor(gRenderer, 120, 185, 255, 255);
+    SDL_RenderDrawRect(gRenderer, &modal);
+
+    const SDL_Color gold = {255, 215, 0, 255};
+    const SDL_Color cyan = {130, 225, 255, 255};
+    const SDL_Color white = {255, 255, 255, 255};
+    const SDL_Color sub = {185, 200, 220, 255};
+    const SDL_Color green = {120, 240, 140, 255};
+
+    renderText(gRenderer, _headFont ? _headFont : _bodyFont,
+        "【仲間ロスター / パーティー編成】 (同行最大2体)", modal.x + 22, modal.y + 14, gold);
+
+    std::string activeText = "現在の同行メンバー: ";
+    if (activePartners.empty())
+    {
+        activeText += "なし";
+    }
+    else
+    {
+        for (size_t i = 0; i < activePartners.size(); ++i)
+        {
+            if (i > 0) activeText += " / ";
+            activeText += activePartners[i].name + " Lv." + std::to_string(activePartners[i].level);
+        }
+    }
+    renderText(gRenderer, _bodyFont, activeText, modal.x + 24, modal.y + 52, cyan);
+
+    constexpr int MAX_ROWS = 7;
+    const int total = static_cast<int>(roster.size());
+    const int startIdx = std::clamp(mPartyScroll, 0, std::max(0, total - MAX_ROWS));
+    const int endIdx = std::min(total, startIdx + MAX_ROWS);
+
+    for (int i = startIdx; i < endIdx; ++i)
+    {
+        const int rowOffset = i - startIdx;
+        const RosterMember& member = roster[i];
+        const bool selected = (i == mPartyCursor);
+        const bool isActive = profile.isActivePartner(static_cast<size_t>(i));
+
+        SDL_Rect row = {modal.x + 22, modal.y + 88 + rowOffset * 52, modal.w - 44, 46};
+        SDL_SetRenderDrawColor(gRenderer, selected ? 45 : 28, selected ? 68 : 35, selected ? 108 : 50, 255);
+        SDL_RenderFillRect(gRenderer, &row);
+        SDL_SetRenderDrawColor(gRenderer, selected ? 255 : 75, selected ? 215 : 100, selected ? 0 : 140, 255);
+        SDL_RenderDrawRect(gRenderer, &row);
+
+        const std::string badge = isActive ? "[同行]" : "[待機]";
+        const SDL_Color badgeColor = isActive ? green : sub;
+        renderText(gRenderer, _bodyFont, badge, row.x + 10, row.y + 12, badgeColor);
+
+        const int hp = Partner::ComputeMaxHP(member.species, member.level);
+        const int str = Partner::ComputeSTR(member.species, member.level);
+        const int vit = Partner::ComputeVIT(member.species, member.level);
+        const std::string infoLine =
+            member.name + "  Lv." + std::to_string(member.level) +
+            "  HP:" + std::to_string(hp) + " STR:" + std::to_string(str) + " VIT:" + std::to_string(vit);
+        renderText(gRenderer, _bodyFont, infoLine, row.x + 88, row.y + 4, white);
+
+        const std::string skillLine =
+            "特性:" + AbilitySystem::GetAbilityName(member.ability) +
+            "   わざ:" + SkillDatabase::Get(member.skill1).name +
+            " / " + SkillDatabase::Get(member.skill2).name;
+        renderText(gRenderer, _bodyFont, skillLine, row.x + 88, row.y + 24, sub);
+    }
+
+    if (!mPartyMenuMessage.empty())
+    {
+        renderText(gRenderer, _bodyFont, mPartyMenuMessage, modal.x + 24, modal.y + modal.h - 56, gold);
+    }
+    renderText(gRenderer, _bodyFont,
+        "[↑/↓]選択   [Enter/Space]同行・待機切替   [P/Esc]保存して閉じる",
+        modal.x + 24, modal.y + modal.h - 30, cyan);
 }
 
 void Home::PlayMusic()

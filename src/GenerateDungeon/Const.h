@@ -267,3 +267,16 @@ constexpr int IRON_THORN_RANGE = 10;
 constexpr int FLOOR_COIN_MIN = 15;
 constexpr int FLOOR_COIN_MAX = 60;
 constexpr int ENEMY_DROP_CHANCE_PERCENT = 20;
+
+// =========================================================================
+// P2: パーティー・仲間システム定数
+// =========================================================================
+constexpr int MAX_PARTY_PARTNERS = 2;
+constexpr int MAX_ROSTER_SIZE = 12;
+constexpr int PARTNER_FOLLOW_MAX_DIST = 2;
+constexpr int PARTNER_SKILL_USE_CHANCE_PERCENT = 40;
+constexpr int RECRUIT_CHANCE_PERCENT = 50;
+constexpr int PARTNER_LEVEL_UP_HP_BONUS = 8;
+constexpr int PARTNER_LEVEL_UP_STR_BONUS = 2;
+constexpr int PARTNER_LEVEL_UP_VIT_BONUS = 2;
+constexpr int PARTNER_EXP_PER_LEVEL = 100;

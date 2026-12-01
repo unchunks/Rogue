@@ -100,6 +100,32 @@ void MetaSession::applyProfileToPlayer(Player& _player) const
     );
 }
 
+std::vector<Partner> MetaSession::createActivePartners(const std::vector<SDL_Rect>& _spriteClips) const
+{
+    std::vector<Partner> partners;
+    const auto& roster = mProfile.getRoster();
+    const auto& activeIndices = mProfile.getActivePartnerIndices();
+
+    for (int idx : activeIndices)
+    {
+        if (idx < 0 || idx >= static_cast<int>(roster.size()))
+        {
+            continue;
+        }
+        Partner p(roster[idx], idx);
+        if (!_spriteClips.empty())
+        {
+            p.sprile_clips = _spriteClips;
+        }
+        partners.push_back(std::move(p));
+        if (static_cast<int>(partners.size()) >= MAX_PARTY_PARTNERS)
+        {
+            break;
+        }
+    }
+    return partners;
+}
+
 void MetaSession::loadStorageToInventory(int _inventory[ITEM_TYPE_NUMBER]) const
 {
     mStoredOverflow.fill(0);
@@ -148,7 +174,7 @@ void MetaSession::loadStorageToInventory(ItemInventory& _inventory) const
     _inventory.loadFromArray(arr);
 }
 
-void MetaSession::recordVictory(const Mission& _mission, int _floorReached, const int _inventory[ITEM_TYPE_NUMBER], int _collectedCoins)
+void MetaSession::recordVictory(const Mission& _mission, int _floorReached, const int _inventory[ITEM_TYPE_NUMBER], int _collectedCoins, const std::vector<PARTNER_SPECIES>& _pendingRecruits)
 {
     MissionResult result;
     result.missionName = _mission.getName();
@@ -161,6 +187,14 @@ void MetaSession::recordVictory(const Mission& _mission, int _floorReached, cons
 
     const int bonusMult = mOffers.empty() ? 100 : mOffers[mSelectedIndex].bonusMultiplierPercent;
     mProfile.applyMissionVictory(result, bonusMult);
+
+    for (PARTNER_SPECIES species : _pendingRecruits)
+    {
+        if (mProfile.recruitPartner(species))
+        {
+            result.recruitedNames.push_back(Partner::GetSpeciesInfo(species).name);
+        }
+    }
 
     const int floorCoins = std::max(0, _collectedCoins);
     if (floorCoins > 0)
@@ -187,11 +221,11 @@ void MetaSession::recordVictory(const Mission& _mission, int _floorReached, cons
     save();
 }
 
-void MetaSession::recordVictory(const Mission& _mission, int _floorReached, const ItemInventory& _inventory, int _collectedCoins)
+void MetaSession::recordVictory(const Mission& _mission, int _floorReached, const ItemInventory& _inventory, int _collectedCoins, const std::vector<PARTNER_SPECIES>& _pendingRecruits)
 {
     int arr[ITEM_TYPE_NUMBER] = {0};
     _inventory.copyToArray(arr);
-    recordVictory(_mission, _floorReached, arr, _collectedCoins);
+    recordVictory(_mission, _floorReached, arr, _collectedCoins, _pendingRecruits);
 }
 
 void MetaSession::recordEscape(const ItemInventory& _inventory, int _collectedCoins)

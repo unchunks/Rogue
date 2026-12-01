@@ -3,6 +3,41 @@
 #include "Gameplay/Skills/AbilitySystem.h"
 #include "Gameplay/Skills/SkillSystem.h"
 
+Character* EnemyAIController::SelectNearestTarget(
+    const Enemy& enemy,
+    Player& player,
+    std::vector<Partner>* partners)
+{
+    Character* best = nullptr;
+    int bestDist = 0;
+    const Ivec2 enemyPos = enemy.getDataPos();
+
+    if (player.getState() != DEAD)
+    {
+        best = &player;
+        bestDist = enemyPos.manhattan(player.getDataPos());
+    }
+
+    if (partners != nullptr)
+    {
+        for (auto& partner : *partners)
+        {
+            if (partner.getState() == DEAD)
+            {
+                continue;
+            }
+            const int dist = enemyPos.manhattan(partner.getDataPos());
+            if (best == nullptr || dist < bestDist)
+            {
+                best = &partner;
+                bestDist = dist;
+            }
+        }
+    }
+
+    return best;
+}
+
 void EnemyAIController::UpdateEnemy(
     Enemy& enemy,
     Player& player,
@@ -10,7 +45,8 @@ void EnemyAIController::UpdateEnemy(
     const std::vector<Tile>& tiles,
     CELL_TYPE floor[FLOOR_H][FLOOR_W],
     RandomGoalFunc getRandomGoal,
-    EventBus* eventBus)
+    EventBus* eventBus,
+    std::vector<Partner>* partners)
 {
     if (!enemy.isMoved || enemy.getState() == DEAD)
     {
@@ -48,11 +84,11 @@ void EnemyAIController::UpdateEnemy(
     switch (enemy.getState())
     {
     case SEARCH:
-        HandleSearchState(enemy, player, allEnemies, tiles, floor, getRandomGoal, eventBus);
+        HandleSearchState(enemy, player, partners, allEnemies, tiles, floor, getRandomGoal, eventBus);
         break;
 
     case FOUND:
-        HandleFoundState(enemy, player, allEnemies, tiles, floor, getRandomGoal, eventBus);
+        HandleFoundState(enemy, player, partners, allEnemies, tiles, floor, getRandomGoal, eventBus);
         break;
 
     case ESCAPE:
@@ -65,21 +101,24 @@ void EnemyAIController::UpdateEnemy(
 void EnemyAIController::HandleSearchState(
     Enemy& enemy,
     Player& player,
+    std::vector<Partner>* partners,
     const std::vector<Enemy>& allEnemies,
     const std::vector<Tile>& tiles,
     CELL_TYPE floor[FLOOR_H][FLOOR_W],
     RandomGoalFunc getRandomGoal,
     EventBus* eventBus)
 {
-    // プレイヤーを発見したか確認
-    if (enemy.changeState(player))
+    Character* target = SelectNearestTarget(enemy, player, partners);
+
+    // 最も近い味方（リーダーまたはパートナー）を発見したか確認
+    if (target != nullptr && enemy.changeState(*target))
     {
-        // 追跡可能な敵のみプレイヤーを目的地にする
+        // 追跡可能な敵のみターゲットを目的地にする
         if (enemy.canPursue())
         {
-            enemy.setGoal(floor, player.getDataPos());
+            enemy.setGoal(floor, target->getDataPos());
         }
-        HandleFoundState(enemy, player, allEnemies, tiles, floor, getRandomGoal, eventBus);
+        HandleFoundState(enemy, player, partners, allEnemies, tiles, floor, getRandomGoal, eventBus);
         return;
     }
 
@@ -91,39 +130,46 @@ void EnemyAIController::HandleSearchState(
     }
 
     // 巡回移動
-    enemy.walk(tiles, player, allEnemies);
+    enemy.walk(tiles, player, allEnemies, partners);
 }
 
 void EnemyAIController::HandleFoundState(
     Enemy& enemy,
     Player& player,
+    std::vector<Partner>* partners,
     const std::vector<Enemy>& allEnemies,
     const std::vector<Tile>& tiles,
     CELL_TYPE floor[FLOOR_H][FLOOR_W],
     RandomGoalFunc getRandomGoal,
     EventBus* eventBus)
 {
+    Character* target = SelectNearestTarget(enemy, player, partners);
+    if (target == nullptr)
+    {
+        return;
+    }
+
     // 移動前の発見確認（見失ったか）
-    if (enemy.changeState(player))
+    if (enemy.changeState(*target))
     {
         // 見失った場合はSEARCHへ戻る
         Ivec2 goal = getRandomGoal();
         enemy.setGoal(floor, goal);
-        HandleSearchState(enemy, player, allEnemies, tiles, floor, getRandomGoal, eventBus);
+        HandleSearchState(enemy, player, partners, allEnemies, tiles, floor, getRandomGoal, eventBus);
         return;
     }
 
     // P3-3: わざ射程内なら確率でわざを使用
-    if (SkillSystem::TryExecuteEnemySkill(enemy, player, allEnemies, floor, eventBus))
+    if (SkillSystem::TryExecuteEnemySkill(enemy, *target, allEnemies, floor, eventBus))
     {
         return;
     }
 
-    // プレイヤーと隣接している場合は攻撃
-    if (enemy.adjacent(player) != NO_DIRECTION)
+    // 最も近い味方と隣接している場合は攻撃
+    if (enemy.adjacent(*target) != NO_DIRECTION)
     {
-        CombatSystem::ExecuteAttack(enemy, player, eventBus);
-        if (player.getState() != DEAD && AbilitySystem::RollSwiftExtraAction(enemy))
+        CombatSystem::ExecuteAttack(enemy, *target, eventBus);
+        if (target->getState() != DEAD && AbilitySystem::RollSwiftExtraAction(enemy))
         {
             if (eventBus)
             {
@@ -134,7 +180,7 @@ void EnemyAIController::HandleFoundState(
                 });
                 eventBus->Publish(LogMessageEvent{enemy.getName() + "は すばやいで 連続攻撃した！"});
             }
-            CombatSystem::ExecuteAttack(enemy, player, eventBus);
+            CombatSystem::ExecuteAttack(enemy, *target, eventBus);
         }
         return;
     }
@@ -142,14 +188,14 @@ void EnemyAIController::HandleFoundState(
     // 仕様: 通常敵は追跡せずランダム徘徊。追跡可能（GURI, TATSU）のみA*追跡
     if (enemy.canPursue())
     {
-        // タイル中央にいれば、プレイヤーへの追跡ルートを最新化
+        // タイル中央にいれば、最も近い味方への追跡ルートを最新化
         if (enemy.onTileCenter())
         {
-            enemy.setGoal(floor, player.getDataPos());
+            enemy.setGoal(floor, target->getDataPos());
         }
 
         // 追跡移動
-        enemy.walk(tiles, player, allEnemies);
+        enemy.walk(tiles, player, allEnemies, partners);
     }
     else
     {
@@ -161,6 +207,6 @@ void EnemyAIController::HandleFoundState(
         }
 
         // ランダム徘徊を継続（追跡しない）
-        enemy.walk(tiles, player, allEnemies);
+        enemy.walk(tiles, player, allEnemies, partners);
     }
 }

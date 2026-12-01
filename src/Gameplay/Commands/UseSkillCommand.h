@@ -19,7 +19,8 @@ public:
                 _context.player,
                 _context.enemies,
                 _context.floor,
-                _context.eventBus))
+                _context.eventBus,
+                _context.partners))
         {
             _context.turnCounter++;
             return true;

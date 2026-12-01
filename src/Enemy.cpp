@@ -1,4 +1,5 @@
 #include "GenerateDungeon/Enemy.h"
+#include "GenerateDungeon/Partner.h"
 
 Enemy::Enemy(const Enemy& other)
     : Character(other), ID(other.ID), EXP(other.EXP), elapsedTurn(other.elapsedTurn), enemy_type(other.enemy_type)
@@ -150,6 +151,7 @@ Enemy::Enemy(int _x, int _y, int _maxHP, int _STR, int _VIT, int _id)
 Enemy::Enemy(ENEMY_TYPE _enemy_type, int _id, int _floor)
     : Enemy(_enemy_type, _id)
 {
+    (void)_floor;
     mIsBoss = true;
     maxHP *= BOSS_HP_MULTIPLIER;
     nowHP = maxHP;
@@ -163,13 +165,26 @@ Enemy::~Enemy()
     route.shrink_to_fit();
 }
 
-void Enemy::walk(const std::vector<class Tile>& _tiles, class Character& _player, const std::vector<class Enemy>& _otherEnemies)
+void Enemy::walk(const std::vector<class Tile>& _tiles, class Character& _player, const std::vector<class Enemy>& _otherEnemies, const std::vector<class Partner>* _partners)
 {
     std::vector<Character> otherCharacters;
-    otherCharacters.push_back(static_cast<Character>(_player));
+    if (_player.getState() != DEAD)
+    {
+        otherCharacters.push_back(static_cast<Character>(_player));
+    }
+    if (_partners != nullptr)
+    {
+        for (const auto& partner : *_partners)
+        {
+            if (partner.getState() != DEAD)
+            {
+                otherCharacters.push_back(static_cast<Character>(partner));
+            }
+        }
+    }
     for (const auto& enemy : _otherEnemies)
     {
-        if (enemy.getDataPos() == getDataPos())
+        if (enemy.getState() == DEAD || enemy.getDataPos() == getDataPos())
             continue;
 
         otherCharacters.push_back(static_cast<Character>(enemy));

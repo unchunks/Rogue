@@ -110,6 +110,15 @@ Dungeon::Dungeon()
             _outIsPlayer = true;
             return true;
         }
+        for (const auto& partner : mPartners)
+        {
+            if (partner.getName() == _name && partner.getState() != DEAD)
+            {
+                _outPos = partner.getDataPos();
+                _outIsPlayer = true;
+                return true;
+            }
+        }
         for (const auto& e : enemies)
         {
             if (e.getName() == _name && e.getState() != DEAD)
@@ -158,6 +167,8 @@ void Dungeon::OnEnter()
     mMission = MetaSession::Instance().getSelectedMission();
     mMission.reset();
     MetaSession::Instance().applyProfileToPlayer(player);
+    mPartners = MetaSession::Instance().createActivePartners(mPlayerSpriteClips);
+    mPendingRecruits.clear();
     MetaSession::Instance().loadStorageToInventory(mItemInventory);
     mCollectedCoins = 0;
     mItemMenu.close();
@@ -279,7 +290,8 @@ void Dungeon::Input(SDL_Event event)
             tileSet,
             floor,
             &mEventBus,
-            mMission.mTurnCount
+            mMission.mTurnCount,
+            &mPartners
         };
         if (command->Execute(ctx))
         {
@@ -341,7 +353,8 @@ void Dungeon::Update()
         floor,
         getRandomGoal,
         respawnEnemy,
-        &mEventBus
+        &mEventBus,
+        &mPartners
     );
 
     const TurnPhase newPhase = mTurnSystem.GetPhase();
@@ -380,7 +393,7 @@ void Dungeon::Update()
     if (checkVictory())
     {
         log.addText("全ての仲間を救助した！ミッション完了！");
-        MetaSession::Instance().recordVictory(mMission, floor_num, mItemInventory, mCollectedCoins);
+        MetaSession::Instance().recordVictory(mMission, floor_num, mItemInventory, mCollectedCoins, mPendingRecruits);
         gLastResult = "救助 " + std::to_string(mMission.getRescuedCount()) + " / " + std::to_string(mMission.getTurnCount()) + " ターン";
         quit();
         gNowScene = SCENE::CONGRATULATIONS;
@@ -426,6 +439,11 @@ void Dungeon::Output()
     mTrapSystem.Render(gRenderer, renderCamera);
 
     player.render(renderCamera);
+
+    for (auto& partner : mPartners)
+    {
+        partner.render(renderCamera);
+    }
 
     for (auto &e : enemies)
         e.render(renderCamera);
@@ -532,11 +550,12 @@ void Dungeon::Output()
     // 操作ガイド（3行目）
     renderHudText(gRenderer, gFontN, "[WASD]移動  [1-4]わざ  [F]さがす  [Space]待機  [I]アイテム", 12, 56, subColor);
 
-    // アイテム選択メニュー（P4-3）
-    mItemMenu.render(gRenderer, mItemInventory);
-
+    mPartyHud.render(gRenderer, player, mPartners);
     mSkillHud.render(gRenderer, player);
     log.render(gRenderer);
+
+    // アイテム選択メニュー（P4-3: モーダルなのでHUD群より前面に描画）
+    mItemMenu.render(gRenderer, mItemInventory);
 
     // 階層遷移フェードなどのスクリーンオーバーレイ
     mEffectSystem.RenderOverlay(gRenderer);
@@ -599,7 +618,8 @@ void Dungeon::InitDungeon()
 
     if (floor_num > mMission.getFloorCount())
     {
-        MetaSession::Instance().recordVictory(mMission, mMission.getFloorCount(), mItemInventory, mCollectedCoins);
+        MetaSession::Instance().recordVictory(mMission, mMission.getFloorCount(), mItemInventory, mCollectedCoins, mPendingRecruits);
+        gLastResult = "救助 " + std::to_string(mMission.getRescuedCount()) + " / " + std::to_string(mMission.getTurnCount()) + " ターン";
         quit();
         gNowScene = SCENE::CONGRATULATIONS;
         return;
@@ -633,6 +653,9 @@ void Dungeon::InitDungeon()
     player.resetFloorAbilityState();
     player.clearStatusConditions();
 
+    // P2: 生存パートナーをリーダーの近くに配置
+    placePartnersNearLeader(data_pos);
+
     // 敵の初期化（P0-5: 階層ごとの構成）
     spawnFloorEnemies();
 
@@ -652,6 +675,8 @@ void Dungeon::quit()
     go_next_floor = true;
     floor_num = 0;
     player.reset();
+    mPartners.clear();
+    mPendingRecruits.clear();
     enemies.clear();
     mTurnSystem.Reset();
     mMission.reset();
@@ -670,6 +695,13 @@ int Dungeon::isOtherPos(Ivec2 _data_pos)
     int sameNum = -1;
     if (player.getDataPos() == _data_pos)
         sameNum++;
+    for (const auto& partner : mPartners)
+    {
+        if (partner.getState() == DEAD)
+            continue;
+        if (partner.getDataPos() == _data_pos)
+            sameNum++;
+    }
     for (auto& e : enemies)
     {
         // 死亡した敵は占有しない（P0-7: 死体の処理）
@@ -908,6 +940,12 @@ void Dungeon::rescueTarget()
                 target.getPos().x,
                 target.getPos().y
             });
+            RecruitmentSystem::TryQueueRecruitOnRescue(
+                target.getName(),
+                MetaSession::Instance().getProfile().getRoster().size(),
+                mPendingRecruits,
+                &mEventBus
+            );
             return;
         }
     }
@@ -1021,7 +1059,53 @@ bool Dungeon::checkVictory()
 
 bool Dungeon::checkDefeat()
 {
-    return (player.getState() == DEAD) || checkTurnLimit();
+    return PartnerAIController::IsPartyDefeated(player) || checkTurnLimit();
+}
+
+void Dungeon::placePartnersNearLeader(const Ivec2& _leaderPos)
+{
+    // 配置前に一時的にマップ外へ退避して相互判定をクリーンにする
+    for (auto& partner : mPartners)
+    {
+        if (partner.getState() != DEAD)
+        {
+            partner.setDataPos(Ivec2(-10, -10));
+        }
+    }
+
+    for (auto& partner : mPartners)
+    {
+        if (partner.getState() == DEAD)
+        {
+            continue;
+        }
+        partner.resetForNewFloor();
+
+        bool placed = false;
+        for (int radius = 1; radius <= 4 && !placed; ++radius)
+        {
+            for (int dy = -radius; dy <= radius && !placed; ++dy)
+            {
+                for (int dx = -radius; dx <= radius && !placed; ++dx)
+                {
+                    if (std::abs(dx) + std::abs(dy) != radius)
+                    {
+                        continue;
+                    }
+                    const Ivec2 candidate(_leaderPos.x + dx, _leaderPos.y + dy);
+                    if (canGetOn(candidate) && floor[candidate.y][candidate.x] != STEP)
+                    {
+                        partner.setDataPos(candidate);
+                        placed = true;
+                    }
+                }
+            }
+        }
+        if (!placed)
+        {
+            partner.setDataPos(getRandomDataPos());
+        }
+    }
 }
 
 // ===== P8: ダンジョンギミック処理 =====

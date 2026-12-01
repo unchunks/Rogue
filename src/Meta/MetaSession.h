@@ -8,6 +8,7 @@
 #include "Gameplay/Items/ItemInventory.h"
 #include "GenerateDungeon/Enum.h"
 #include "GenerateDungeon/Mission.h"
+#include "GenerateDungeon/Partner.h"
 #include "GenerateDungeon/Player.h"
 #include "Meta/MissionBoard.h"
 #include "Meta/Profile.h"
@@ -40,13 +41,16 @@ public:
     /// @brief プロフィールのレベル・ステータスをダンジョン開始時のプレイヤーへ適用する
     void applyProfileToPlayer(Player& _player) const;
 
+    /// @brief 出撃中のパートナーインスタンスを生成する
+    std::vector<Partner> createActivePartners(const std::vector<SDL_Rect>& _spriteClips) const;
+
     /// @brief 倉庫のアイテムをダンジョン所持品へ読み込む
     void loadStorageToInventory(int _inventory[ITEM_TYPE_NUMBER]) const;
     void loadStorageToInventory(ItemInventory& _inventory) const;
 
-    /// @brief 勝利を記録し、報酬・倉庫更新・自動セーブを行う
-    void recordVictory(const Mission& _mission, int _floorReached, const int _inventory[ITEM_TYPE_NUMBER], int _collectedCoins = 0);
-    void recordVictory(const Mission& _mission, int _floorReached, const ItemInventory& _inventory, int _collectedCoins = 0);
+    /// @brief 勝利を記録し、報酬・倉庫更新・仲間加入・自動セーブを行う
+    void recordVictory(const Mission& _mission, int _floorReached, const int _inventory[ITEM_TYPE_NUMBER], int _collectedCoins = 0, const std::vector<PARTNER_SPECIES>& _pendingRecruits = {});
+    void recordVictory(const Mission& _mission, int _floorReached, const ItemInventory& _inventory, int _collectedCoins = 0, const std::vector<PARTNER_SPECIES>& _pendingRecruits = {});
 
     /// @brief あなぬけのだま等で途中脱出した際、所持品と拾得ポケを倉庫へ保存する
     void recordEscape(const ItemInventory& _inventory, int _collectedCoins = 0);

@@ -4,6 +4,9 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <vector>
+
+#include "GenerateDungeon/Partner.h"
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -80,7 +83,7 @@ bool SaveManager::save(const Profile& _profile, const std::string& _filePath)
         return false;
     }
 
-    file << "version=1\n";
+    file << "version=2\n";
     file << "rank=" << static_cast<int>(_profile.getRank()) << "\n";
     file << "rank_points=" << _profile.getRankPoints() << "\n";
     file << "coins=" << _profile.getCoins() << "\n";
@@ -93,6 +96,27 @@ bool SaveManager::save(const Profile& _profile, const std::string& _filePath)
     {
         const auto type = static_cast<ITEM_TYPE>(i);
         file << "item_" << i << "=" << _profile.getStorageCount(type) << "\n";
+    }
+
+    const auto& roster = _profile.getRoster();
+    file << "roster_count=" << roster.size() << "\n";
+    for (size_t i = 0; i < roster.size(); ++i)
+    {
+        const RosterMember& member = roster[i];
+        file << "roster_" << i << "_species=" << static_cast<int>(member.species) << "\n";
+        file << "roster_" << i << "_level=" << member.level << "\n";
+        file << "roster_" << i << "_exp=" << member.exp << "\n";
+        file << "roster_" << i << "_ability=" << static_cast<int>(member.ability) << "\n";
+        file << "roster_" << i << "_skill1=" << static_cast<int>(member.skill1) << "\n";
+        file << "roster_" << i << "_skill2=" << static_cast<int>(member.skill2) << "\n";
+        file << "roster_" << i << "_name=" << member.name << "\n";
+    }
+
+    const auto& activeIndices = _profile.getActivePartnerIndices();
+    file << "party_count=" << activeIndices.size() << "\n";
+    for (size_t j = 0; j < activeIndices.size(); ++j)
+    {
+        file << "party_" << j << "=" << activeIndices[j] << "\n";
     }
 
     file.flush();
@@ -113,6 +137,10 @@ bool SaveManager::load(Profile& _profile, const std::string& _filePath)
 
     int validKeys = 0;
     bool sawVersion = false;
+    bool sawRoster = false;
+    bool sawParty = false;
+    std::vector<RosterMember> loadedRoster;
+    std::vector<int> loadedParty;
     std::string line;
 
     while (std::getline(file, line))
@@ -133,6 +161,23 @@ bool SaveManager::load(Profile& _profile, const std::string& _filePath)
         const std::string key = trim(trimmed.substr(0, eqPos));
         const std::string valStr = trim(trimmed.substr(eqPos + 1));
 
+        // 文字列値キー（roster_<i>_name）
+        if (key.rfind("roster_", 0) == 0 && key.size() > 12 &&
+            key.compare(key.size() - 5, 5, "_name") == 0)
+        {
+            const std::string idxStr = key.substr(7, key.size() - 12);
+            int idx = -1;
+            if (!sawRoster || !parseStrictInt(idxStr, idx) ||
+                idx < 0 || idx >= static_cast<int>(loadedRoster.size()) || valStr.empty())
+            {
+                _profile.reset();
+                return false;
+            }
+            loadedRoster[idx].name = valStr;
+            validKeys++;
+            continue;
+        }
+
         int val = 0;
         if (!parseStrictInt(valStr, val))
         {
@@ -142,7 +187,7 @@ bool SaveManager::load(Profile& _profile, const std::string& _filePath)
 
         if (key == "version")
         {
-            if (val != 1)
+            if (val != 1 && val != 2)
             {
                 _profile.reset();
                 return false;
@@ -231,12 +276,152 @@ bool SaveManager::load(Profile& _profile, const std::string& _filePath)
             temp.setStorageCount(static_cast<ITEM_TYPE>(itemIdx), val);
             validKeys++;
         }
+        else if (key == "roster_count")
+        {
+            if (val < 0 || val > MAX_ROSTER_SIZE)
+            {
+                _profile.reset();
+                return false;
+            }
+            sawRoster = true;
+            loadedRoster.assign(static_cast<size_t>(val), RosterMember{});
+            validKeys++;
+        }
+        else if (key.rfind("roster_", 0) == 0)
+        {
+            const size_t secondUnderscore = key.find('_', 7);
+            if (!sawRoster || secondUnderscore == std::string::npos)
+            {
+                _profile.reset();
+                return false;
+            }
+            int idx = -1;
+            const std::string idxStr = key.substr(7, secondUnderscore - 7);
+            const std::string field = key.substr(secondUnderscore + 1);
+            if (!parseStrictInt(idxStr, idx) || idx < 0 || idx >= static_cast<int>(loadedRoster.size()))
+            {
+                _profile.reset();
+                return false;
+            }
+
+            RosterMember& member = loadedRoster[idx];
+            if (field == "species")
+            {
+                if (val < 0 || val >= static_cast<int>(PARTNER_SPECIES_COUNT))
+                {
+                    _profile.reset();
+                    return false;
+                }
+                const auto species = static_cast<PARTNER_SPECIES>(val);
+                const PartnerSpeciesInfo info = Partner::GetSpeciesInfo(species);
+                member.species = species;
+                if (member.name == "ピカチュウ" && species != SPECIES_PIKACHU)
+                {
+                    member.name = info.name;
+                }
+            }
+            else if (field == "level")
+            {
+                if (val < 1)
+                {
+                    _profile.reset();
+                    return false;
+                }
+                member.level = val;
+            }
+            else if (field == "exp")
+            {
+                if (val < 0)
+                {
+                    _profile.reset();
+                    return false;
+                }
+                member.exp = val;
+            }
+            else if (field == "ability")
+            {
+                if (val < 0 || val >= static_cast<int>(ABILITY_TYPE_NUMBER))
+                {
+                    _profile.reset();
+                    return false;
+                }
+                member.ability = static_cast<ABILITY_TYPE>(val);
+            }
+            else if (field == "skill1")
+            {
+                if (val < 0 || val >= static_cast<int>(SKILL_ID_NUMBER))
+                {
+                    _profile.reset();
+                    return false;
+                }
+                member.skill1 = static_cast<SKILL_ID>(val);
+            }
+            else if (field == "skill2")
+            {
+                if (val < 0 || val >= static_cast<int>(SKILL_ID_NUMBER))
+                {
+                    _profile.reset();
+                    return false;
+                }
+                member.skill2 = static_cast<SKILL_ID>(val);
+            }
+            else
+            {
+                _profile.reset();
+                return false;
+            }
+            validKeys++;
+        }
+        else if (key == "party_count")
+        {
+            if (val < 0 || val > MAX_PARTY_PARTNERS)
+            {
+                _profile.reset();
+                return false;
+            }
+            sawParty = true;
+            loadedParty.assign(static_cast<size_t>(val), -1);
+            validKeys++;
+        }
+        else if (key.rfind("party_", 0) == 0)
+        {
+            int slot = -1;
+            if (!sawParty || !parseStrictInt(key.substr(6), slot) ||
+                slot < 0 || slot >= static_cast<int>(loadedParty.size()))
+            {
+                _profile.reset();
+                return false;
+            }
+            loadedParty[slot] = val;
+            validKeys++;
+        }
     }
 
     if (validKeys == 0 || !sawVersion)
     {
         _profile.reset();
         return false;
+    }
+
+    if (sawRoster)
+    {
+        temp.clearRoster();
+        for (const auto& member : loadedRoster)
+        {
+            temp.addRosterMember(member);
+        }
+        if (sawParty)
+        {
+            for (int idx : loadedParty)
+            {
+                if (idx < 0 || idx >= static_cast<int>(loadedRoster.size()))
+                {
+                    _profile.reset();
+                    return false;
+                }
+            }
+            temp.setActivePartnerIndices(loadedParty);
+        }
     }
 
     // ポイントに対してランクが低ければ整合させる

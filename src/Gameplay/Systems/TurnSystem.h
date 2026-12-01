@@ -5,6 +5,7 @@
 #include "GenerateDungeon/Enum.h"
 #include "GenerateDungeon/Const.h"
 #include "GenerateDungeon/Player.h"
+#include "GenerateDungeon/Partner.h"
 #include "GenerateDungeon/Enemy.h"
 #include "GenerateDungeon/Tile.h"
 #include "Core/EventBus.h"
@@ -37,7 +38,8 @@ public:
         CELL_TYPE floor[FLOOR_H][FLOOR_W],
         RandomGoalFunc getRandomGoal,
         RespawnFunc respawnEnemy,
-        EventBus* eventBus = nullptr
+        EventBus* eventBus = nullptr,
+        std::vector<Partner>* partners = nullptr
     );
 
     int GetTurnCount() const { return mTurnCount; }

@@ -22,7 +22,7 @@ public:
     Enemy(ENEMY_TYPE _enemy_type, int _id, int _floor);
     ~Enemy();
 
-    void walk(const std::vector<class Tile>& _tiles, class Character& _player, const std::vector<class Enemy>& _otherEnemies);
+    void walk(const std::vector<class Tile>& _tiles, class Character& _player, const std::vector<class Enemy>& _otherEnemies, const std::vector<class Partner>* _partners = nullptr);
     void walkTo(Ivec2 _destination, const std::vector<class Tile>& _tiles, class Character& _player, const std::vector<class Enemy>& _otherEnemies);
     
     /// @brief 目的地を設定し、ルートを検索

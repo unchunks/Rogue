@@ -240,6 +240,32 @@ void Congratulations::Output()
                     "★ レベルアップ！ Lv." + std::to_string(res.oldLevel) + " → Lv." + std::to_string(res.newLevel) +
                     " (HP/STR/VIT が上がった！) ★",
                     y, cyan);
+                y += step;
+            }
+
+            if (!res.partnerLevelUps.empty())
+            {
+                std::string pLvText = "★ 仲間レベルアップ: ";
+                for (size_t i = 0; i < res.partnerLevelUps.size(); ++i)
+                {
+                    if (i > 0) pLvText += " / ";
+                    pLvText += res.partnerLevelUps[i].name + " Lv." +
+                               std::to_string(res.partnerLevelUps[i].oldLevel) + "→" +
+                               std::to_string(res.partnerLevelUps[i].newLevel);
+                }
+                renderCenteredText(gRenderer, font, pLvText, y, green);
+                y += step;
+            }
+
+            if (!res.recruitedNames.empty())
+            {
+                std::string recText = "★ 新たな仲間が救助隊に加わった: ";
+                for (size_t i = 0; i < res.recruitedNames.size(); ++i)
+                {
+                    if (i > 0) recText += "・";
+                    recText += res.recruitedNames[i];
+                }
+                renderCenteredText(gRenderer, font, recText + " ★", y, gold);
             }
         }
         else if (!gLastResult.empty())

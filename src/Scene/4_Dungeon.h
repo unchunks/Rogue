@@ -15,6 +15,7 @@
 #include "../GenerateDungeon/Enum.h"
 #include "../GenerateDungeon/DungeonGenerationStrategy.h"
 #include "../GenerateDungeon/Player.h"
+#include "../GenerateDungeon/Partner.h"
 #include "../GenerateDungeon/Enemy.h"
 #include "../GenerateDungeon/EnemyFactory.h"
 #include "../GenerateDungeon/Tile.h"
@@ -27,6 +28,8 @@
 #include "../Core/EventBus.h"
 #include "../Core/AudioSystem.h"
 #include "../UI/EffectSystem.h"
+#include "../Gameplay/Party/PartnerAIController.h"
+#include "../Gameplay/Party/RecruitmentSystem.h"
 #include "../Gameplay/Skills/SkillHud.h"
 #include "../Gameplay/Systems/TurnSystem.h"
 #include "../Gameplay/Dungeon/TrapSystem.h"
@@ -36,6 +39,7 @@
 #include "../Gameplay/Items/ItemInventory.h"
 #include "../Gameplay/Items/ItemSystem.h"
 #include "../UI/ItemMenu.h"
+#include "../UI/PartyHud.h"
 
 class ResourceManager;
 
@@ -100,12 +104,16 @@ private:
     void revealAdjacentGimmicks(int _chancePercent);
     void spawnGimmickEnemyAt(Ivec2 _pos);
 
+    // P2: パーティー配置
+    void placePartnersNearLeader(const Ivec2& _leaderPos);
+
     bool go_next_floor = true;
     CELL_TYPE floor[FLOOR_H][FLOOR_W];
 
     std::unique_ptr<IDungeonGenerationStrategy> dungeonGenerator;
 
     Player player = Player(0, 0, PLAYER_HP, PLAYER_STR, PLAYER_VIT);
+    std::vector<Partner> mPartners;
     std::vector<Enemy> enemies = std::vector<Enemy>(NUM_ENEMY, Enemy(DEKA, 0));
 
     std::vector<Tile> tileSet;
@@ -122,9 +130,11 @@ private:
     EffectSystem mEffectSystem;
     AudioSystem mAudioSystem;
     SkillHud mSkillHud;
+    PartyHud mPartyHud;
 
     // P0 rescue team members
     std::vector<RescueTarget> mRescueTargets;
+    std::vector<PARTNER_SPECIES> mPendingRecruits;
     std::vector<Item> mItems;
     ItemInventory mItemInventory;
     ItemMenu mItemMenu;

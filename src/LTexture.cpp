@@ -136,6 +136,7 @@ void LTexture::setH( int height )
 
 void LTexture::render( int x, int y, SDL_Rect* clip, bool filter, double angle, SDL_Point* center, SDL_RendererFlip flip )
 {
+	(void)filter;
 	//レンダリングスペースを設定し、画面にレンダリング
 	SDL_Rect renderQuad = { x, y, mWidth, mHeight };
 

@@ -31,6 +31,8 @@ private:
     void LoadData();
     void PlayMusic();
     void tryStartSelectedMission();
+    void handlePartyMenuInput(const SDL_Event& _event);
+    void renderPartyMenu(TTF_Font* _bodyFont, TTF_Font* _headFont) const;
 
     Button mDungeonButton;
 
@@ -41,4 +43,8 @@ private:
 
     TTF_Font* mSmallFont = nullptr;
     std::string mFeedbackMessage;
+    bool mPartyMenuOpen = false;
+    int mPartyCursor = 0;
+    int mPartyScroll = 0;
+    std::string mPartyMenuMessage;
 };

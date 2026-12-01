@@ -1,6 +1,7 @@
 #include "TurnSystem.h"
 #include "EnemyAIController.h"
 #include "CombatSystem.h"
+#include "Gameplay/Party/PartnerAIController.h"
 #include "Gameplay/Skills/AbilitySystem.h"
 
 TurnSystem::TurnSystem()
@@ -34,9 +35,10 @@ void TurnSystem::Update(
     CELL_TYPE floor[FLOOR_H][FLOOR_W],
     RandomGoalFunc getRandomGoal,
     RespawnFunc respawnEnemy,
-    EventBus* eventBus)
+    EventBus* eventBus,
+    std::vector<Partner>* partners)
 {
-    if (player.getState() == DEAD)
+    if (PartnerAIController::IsPartyDefeated(player))
     {
         mPhase = TurnPhase::GAME_OVER;
         return;
@@ -50,7 +52,20 @@ void TurnSystem::Update(
             std::vector<Character> otherChars;
             for (const auto& enemy : enemies)
             {
-                otherChars.push_back(static_cast<Character>(enemy));
+                if (enemy.getState() != DEAD)
+                {
+                    otherChars.push_back(static_cast<Character>(enemy));
+                }
+            }
+            if (partners != nullptr)
+            {
+                for (const auto& partner : *partners)
+                {
+                    if (partner.getState() != DEAD)
+                    {
+                        otherChars.push_back(static_cast<Character>(partner));
+                    }
+                }
             }
             player.move(tileSet, otherChars);
         }
@@ -106,6 +121,15 @@ void TurnSystem::Update(
                 }
             }
 
+            // P2-2: 味方フェイズ（リーダー行動後に各パートナーが行動）
+            if (partners != nullptr)
+            {
+                for (auto& partner : *partners)
+                {
+                    PartnerAIController::UpdatePartner(partner, player, *partners, enemies, floor, eventBus);
+                }
+            }
+
             // 敵ターンの開始
             mPhase = TurnPhase::ENEMY_ACTING;
             for (auto& e : enemies)
@@ -120,7 +144,7 @@ void TurnSystem::Update(
 
         for (auto& enemy : enemies)
         {
-            EnemyAIController::UpdateEnemy(enemy, player, enemies, tileSet, floor, getRandomGoal, eventBus);
+            EnemyAIController::UpdateEnemy(enemy, player, enemies, tileSet, floor, getRandomGoal, eventBus, partners);
 
             if (enemy.onTileCenter())
             {
@@ -140,6 +164,24 @@ void TurnSystem::Update(
                 if (enemy.getState() != DEAD)
                 {
                     enemy.tickSpecialCooldown();
+                }
+            }
+
+            // 倒れたパートナーへのログ通知（ミッションはリーダー生存なら継続）
+            if (partners != nullptr)
+            {
+                for (auto& partner : *partners)
+                {
+                    if (partner.getState() == DEAD && !partner.hasLoggedFaint())
+                    {
+                        partner.markFaintLogged();
+                        if (eventBus)
+                        {
+                            const Ivec2 pPos = partner.getDataPos();
+                            eventBus->Publish(LogMessageEvent{partner.getName() + "は たおれた…"});
+                            eventBus->Publish(PartnerFaintedEvent{partner.getName(), pPos.x, pPos.y});
+                        }
+                    }
                 }
             }
 
@@ -167,8 +209,8 @@ void TurnSystem::Update(
                 }
             }
 
-            // プレイヤーターンへ移行
-            if (player.getState() == DEAD)
+            // プレイヤーターンへ移行（PMDルール: リーダーが倒れた場合のみ敗北）
+            if (PartnerAIController::IsPartyDefeated(player))
             {
                 mPhase = TurnPhase::GAME_OVER;
             }

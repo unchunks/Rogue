@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "GenerateDungeon/Partner.h"
+
 Profile::Profile()
 {
     reset();
@@ -17,6 +19,15 @@ void Profile::reset()
     mPlayerLevel = 1;
     mPlayerExp = 0;
     mStorageItems.fill(0);
+
+    // 初期プロフィールから1体のパートナー（ピカチュウ）を同行させ、すぐパーティープレイできるようにする
+    mRoster.clear();
+    mActivePartnerIndices.clear();
+    recruitPartner(SPECIES_PIKACHU);
+    if (!mRoster.empty())
+    {
+        mActivePartnerIndices.push_back(0);
+    }
 }
 
 RewardCalculation Profile::calculateVictoryReward(
@@ -140,6 +151,25 @@ void Profile::applyMissionVictory(MissionResult& _result, int _bonusMultiplierPe
 
     _result.leveledUp = addExp(reward.exp);
     _result.newLevel = mPlayerLevel;
+
+    // 同行パートナーにもEXPを付与し、レベルアップを記録
+    _result.partnerLevelUps.clear();
+    for (int idx : mActivePartnerIndices)
+    {
+        if (idx < 0 || idx >= static_cast<int>(mRoster.size()))
+        {
+            continue;
+        }
+        const int prevLv = mRoster[idx].level;
+        if (addPartnerExp(static_cast<size_t>(idx), reward.exp))
+        {
+            _result.partnerLevelUps.push_back(PartnerLevelUpInfo{
+                mRoster[idx].name,
+                prevLv,
+                mRoster[idx].level
+            });
+        }
+    }
 }
 
 void Profile::applyMissionDefeat(MissionResult& _result)
@@ -261,4 +291,128 @@ void Profile::setPlayerLevel(int _level)
 void Profile::setPlayerExp(int _exp)
 {
     mPlayerExp = std::max(0, _exp);
+}
+
+std::vector<RosterMember> Profile::getActivePartners() const
+{
+    std::vector<RosterMember> active;
+    for (int idx : mActivePartnerIndices)
+    {
+        if (idx >= 0 && idx < static_cast<int>(mRoster.size()))
+        {
+            active.push_back(mRoster[idx]);
+        }
+    }
+    return active;
+}
+
+bool Profile::isActivePartner(size_t _rosterIndex) const
+{
+    const int target = static_cast<int>(_rosterIndex);
+    return std::find(mActivePartnerIndices.begin(), mActivePartnerIndices.end(), target) != mActivePartnerIndices.end();
+}
+
+bool Profile::toggleActivePartner(size_t _rosterIndex)
+{
+    if (_rosterIndex >= mRoster.size())
+    {
+        return false;
+    }
+
+    const int target = static_cast<int>(_rosterIndex);
+    auto it = std::find(mActivePartnerIndices.begin(), mActivePartnerIndices.end(), target);
+    if (it != mActivePartnerIndices.end())
+    {
+        mActivePartnerIndices.erase(it);
+        return true;
+    }
+
+    if (static_cast<int>(mActivePartnerIndices.size()) >= MAX_PARTY_PARTNERS)
+    {
+        return false;
+    }
+
+    mActivePartnerIndices.push_back(target);
+    return true;
+}
+
+void Profile::setActivePartnerIndices(const std::vector<int>& _indices)
+{
+    mActivePartnerIndices.clear();
+    for (int idx : _indices)
+    {
+        if (idx < 0 || idx >= static_cast<int>(mRoster.size()))
+        {
+            continue;
+        }
+        if (std::find(mActivePartnerIndices.begin(), mActivePartnerIndices.end(), idx) != mActivePartnerIndices.end())
+        {
+            continue;
+        }
+        mActivePartnerIndices.push_back(idx);
+        if (static_cast<int>(mActivePartnerIndices.size()) >= MAX_PARTY_PARTNERS)
+        {
+            break;
+        }
+    }
+}
+
+void Profile::clearRoster()
+{
+    mRoster.clear();
+    mActivePartnerIndices.clear();
+}
+
+bool Profile::addRosterMember(const RosterMember& _member)
+{
+    if (static_cast<int>(mRoster.size()) >= MAX_ROSTER_SIZE)
+    {
+        return false;
+    }
+
+    RosterMember sanitized = _member;
+    const int speciesInt = std::clamp(static_cast<int>(sanitized.species), 0, static_cast<int>(PARTNER_SPECIES_COUNT) - 1);
+    sanitized.species = static_cast<PARTNER_SPECIES>(speciesInt);
+    if (sanitized.name.empty())
+    {
+        sanitized.name = Partner::GetSpeciesInfo(sanitized.species).name;
+    }
+    sanitized.level = std::max(1, sanitized.level);
+    sanitized.exp = std::max(0, sanitized.exp);
+
+    mRoster.push_back(sanitized);
+    return true;
+}
+
+bool Profile::recruitPartner(PARTNER_SPECIES _species, const std::string& _customName)
+{
+    const PartnerSpeciesInfo info = Partner::GetSpeciesInfo(_species);
+    RosterMember member;
+    member.species = info.species;
+    member.name = _customName.empty() ? info.name : _customName;
+    member.level = 1;
+    member.exp = 0;
+    member.ability = info.ability;
+    member.skill1 = info.skill1;
+    member.skill2 = info.skill2;
+    return addRosterMember(member);
+}
+
+bool Profile::addPartnerExp(size_t _rosterIndex, int _exp)
+{
+    if (_rosterIndex >= mRoster.size() || _exp <= 0)
+    {
+        return false;
+    }
+
+    RosterMember& member = mRoster[_rosterIndex];
+    member.exp += _exp;
+    bool leveledUp = false;
+    while (member.exp >= getPartnerExpToNextLevel(member.level))
+    {
+        member.exp -= getPartnerExpToNextLevel(member.level);
+        member.level++;
+        leveledUp = true;
+    }
+    return leveledUp;
 }

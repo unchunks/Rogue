@@ -131,3 +131,19 @@ struct BellyRestoreEvent
 {
     int amount = 0;
 };
+
+// =========================================================================
+// P2: パーティー・勧誘イベント
+// =========================================================================
+struct PartnerFaintedEvent
+{
+    std::string partnerName;
+    int tileX = -1;
+    int tileY = -1;
+};
+
+struct PartnerRecruitedEvent
+{
+    PARTNER_SPECIES species = SPECIES_PIKACHU;
+    std::string partnerName;
+};

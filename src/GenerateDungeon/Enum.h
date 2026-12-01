@@ -170,6 +170,19 @@ enum class STATUS_AILMENT
     PETRIFIED
 };
 
+// =========================================================================
+// P2: パーティー・仲間ポケモン種別
+// =========================================================================
+enum PARTNER_SPECIES
+{
+    SPECIES_BULBASAUR = 0, // フシギダネ
+    SPECIES_CHARMANDER,    // ヒトカゲ
+    SPECIES_SQUIRTLE,      // ゼニガメ
+    SPECIES_PIKACHU,       // ピカチュウ
+    SPECIES_EEVEE,         // イーブイ
+    PARTNER_SPECIES_COUNT
+};
+
 class MAPCELL {
 public:
 	MAPCELL()

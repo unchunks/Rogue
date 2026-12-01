@@ -6,6 +6,7 @@
 #include "GenerateDungeon/Const.h"
 #include "GenerateDungeon/Tile.h"
 #include "GenerateDungeon/Player.h"
+#include "GenerateDungeon/Partner.h"
 #include "GenerateDungeon/Enemy.h"
 #include "Core/EventBus.h"
 
@@ -17,6 +18,7 @@ struct DungeonContext
     const CELL_TYPE (*floor)[FLOOR_W];
     EventBus* eventBus = nullptr;
     int& turnCounter;
+    std::vector<Partner>* partners = nullptr;
 
     Enemy* FindEnemyAt(Ivec2 dataPos)
     {
@@ -25,6 +27,22 @@ struct DungeonContext
             if (enemy.getDataPos() == dataPos && enemy.getState() != DEAD)
             {
                 return &enemy;
+            }
+        }
+        return nullptr;
+    }
+
+    Partner* FindPartnerAt(Ivec2 dataPos)
+    {
+        if (partners == nullptr)
+        {
+            return nullptr;
+        }
+        for (auto& partner : *partners)
+        {
+            if (partner.getDataPos() == dataPos && partner.getState() != DEAD)
+            {
+                return &partner;
             }
         }
         return nullptr;
