@@ -70,7 +70,17 @@ void TurnSystem::Update(
                 return;
             }
 
-            // P3-4: 特性「すばやい」による追加行動（1ターン1回まで）
+            // P4: すばやさのタネ、または P3-4: 特性「すばやい」による追加行動（1ターン1回まで）
+            if (!mSwiftBonusUsed && player.isSpeedBoosted())
+            {
+                mSwiftBonusUsed = true;
+                mPhase = TurnPhase::PLAYER_INPUT;
+                if (eventBus)
+                {
+                    eventBus->Publish(LogMessageEvent{"ばいそくで もう1かい こうどうできる！"});
+                }
+                return;
+            }
             if (!mSwiftBonusUsed && AbilitySystem::RollSwiftExtraAction(player))
             {
                 mSwiftBonusUsed = true;
@@ -87,6 +97,14 @@ void TurnSystem::Update(
                 return;
             }
             mSwiftBonusUsed = false;
+            if (player.isSpeedBoosted())
+            {
+                player.tickSpeedBoost();
+                if (!player.isSpeedBoosted() && eventBus)
+                {
+                    eventBus->Publish(LogMessageEvent{"すばやさの こうかが きれた！"});
+                }
+            }
 
             // 敵ターンの開始
             mPhase = TurnPhase::ENEMY_ACTING;
@@ -125,11 +143,22 @@ void TurnSystem::Update(
                 }
             }
 
-            // 倒された敵のEXP付与とリスポーン
+            // 倒された敵のEXP付与・撃破イベント通知・リスポーン
             for (auto& enemy : enemies)
             {
                 if (enemy.getState() == DEAD)
                 {
+                    if (eventBus)
+                    {
+                        const Ivec2 pos = enemy.getDataPos();
+                        eventBus->Publish(EnemyDefeatedEvent{
+                            enemy.ID,
+                            enemy.getName(),
+                            enemy.EXP,
+                            pos.x,
+                            pos.y
+                        });
+                    }
                     if (IN_MISSION_EXP_ENABLED)
                     {
                         CombatSystem::ProcessExpGain(player, enemy.EXP, eventBus);

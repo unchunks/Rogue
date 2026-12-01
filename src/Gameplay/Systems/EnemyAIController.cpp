@@ -17,12 +17,29 @@ void EnemyAIController::UpdateEnemy(
         return;
     }
 
-    // P3-3: しびれ状態ならこのターン行動不能
-    if (enemy.onTileCenter() && enemy.consumeStun())
+    // P3-3 / P4 / P8: 状態異常（ねむり・しびれ・かなしばり）ならこのターン行動不能
+    if (enemy.onTileCenter() && enemy.consumeSleep())
     {
         if (eventBus)
         {
-            eventBus->Publish(LogMessageEvent{enemy.getName() + "は しびれて 動けない！"});
+            eventBus->Publish(LogMessageEvent{enemy.getName() + "は ぐっすり ねむっている！"});
+        }
+        enemy.isMoved = false;
+        return;
+    }
+
+    if (enemy.onTileCenter() && enemy.isStunned())
+    {
+        const STATUS_AILMENT ailment = enemy.getAilment();
+        enemy.consumeStun();
+        if (eventBus)
+        {
+            std::string msg = enemy.getName() + "は しびれて 動けない！";
+            if (ailment == STATUS_AILMENT::PETRIFIED)
+            {
+                msg = enemy.getName() + "は かなしばりで うごけない！";
+            }
+            eventBus->Publish(LogMessageEvent{msg});
         }
         enemy.isMoved = false;
         return;

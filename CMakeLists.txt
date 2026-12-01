@@ -217,6 +217,8 @@ if(ROGUE_BUILD_TESTS)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/Meta/SaveManager.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/Meta/MissionBoard.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/Meta/MetaSession.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Items/ItemInventory.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Item.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/GenerateDungeon/Mission.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/Player.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/Character.cpp"
@@ -232,9 +234,66 @@ if(ROGUE_BUILD_TESTS)
     )
     add_test(NAME test_meta COMMAND test_meta)
 
+    add_executable(test_gimmicks
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_gimmicks.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Dungeon/Trap.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Dungeon/TrapSystem.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Dungeon/HungerSystem.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Dungeon/MonsterHouse.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Dungeon/HiddenItemSystem.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Skills/AbilitySystem.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Player.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Character.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Enemy.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/AStar.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Pathfinding/AStarFinder.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Tile.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/LTexture.cpp"
+    )
+    rogue_enable_warnings(test_gimmicks)
+    target_include_directories(test_gimmicks
+        PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/include"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src"
+            "${CMAKE_CURRENT_SOURCE_DIR}"
+    )
+    add_test(NAME test_gimmicks COMMAND test_gimmicks)
+
+    add_executable(test_items
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_items.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Items/ItemInventory.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Items/ItemSystem.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Skills/AbilitySystem.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Skills/Skill.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Skills/SkillSystem.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Systems/TurnSystem.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Systems/EnemyAIController.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Pathfinding/AStarFinder.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/AStar.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Item.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/GenerateDungeon/Mission.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Meta/Profile.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Meta/SaveManager.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Meta/MissionBoard.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Meta/MetaSession.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Player.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Character.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Enemy.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Tile.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/LTexture.cpp"
+    )
+    rogue_enable_warnings(test_items)
+    target_include_directories(test_items
+        PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/include"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src"
+            "${CMAKE_CURRENT_SOURCE_DIR}"
+    )
+    add_test(NAME test_items COMMAND test_items)
+
     add_custom_target(run_tests
         COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure
-        DEPENDS test_player test_architecture test_meta
+        DEPENDS test_player test_architecture test_meta test_gimmicks test_items
         USES_TERMINAL
     )
 

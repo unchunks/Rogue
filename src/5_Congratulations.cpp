@@ -203,9 +203,14 @@ void Congratulations::Output()
                 y, white);
             y += step + 8;
 
-            renderCenteredText(gRenderer, font,
-                "獲得ポケ: +" + std::to_string(res.coinsEarned) + " ポケ   (合計: " + std::to_string(profile.getCoins()) + " ポケ)",
-                y, gold);
+            std::string coinsText =
+                "獲得ポケ: +" + std::to_string(res.coinsEarned) + " ポケ";
+            if (res.dungeonCoinsFound > 0)
+            {
+                coinsText += " (うち拾得: " + std::to_string(res.dungeonCoinsFound) + ")";
+            }
+            coinsText += "   (合計: " + std::to_string(profile.getCoins()) + " ポケ)";
+            renderCenteredText(gRenderer, font, coinsText, y, gold);
             y += step;
 
             renderCenteredText(gRenderer, font,

@@ -38,8 +38,8 @@ public:
             context.player.move(context.tileSet, otherChars);
         }
 
-        // 自然回復判定: 動かなかったか、3ターンごと
-        if (!context.player.isMoved || context.turnCounter % 3 == 0)
+        // 自然回復判定: おなかが空っぽの時は回復しない
+        if (!context.player.isStarving() && (!context.player.isMoved || context.turnCounter % 3 == 0))
         {
             CombatSystem::ProcessHeal(context.player, 1, context.eventBus);
         }
@@ -60,9 +60,24 @@ public:
         context.turnCounter++;
         context.player.isMoved = false;
 
-        // 足踏み時は必ず1回復
-        CombatSystem::ProcessHeal(context.player, 1, context.eventBus);
+        // 足踏み時はおなかが空っぽでなければ1回復
+        if (!context.player.isStarving())
+        {
+            CombatSystem::ProcessHeal(context.player, 1, context.eventBus);
+        }
 
+        return true;
+    }
+};
+
+// 周囲のワナ・隠しアイテムをさぐるコマンド（P8）
+class SearchCommand : public ICommand
+{
+public:
+    bool Execute(DungeonContext& context) override
+    {
+        context.turnCounter++;
+        context.player.isMoved = false;
         return true;
     }
 };

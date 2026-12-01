@@ -226,10 +226,26 @@ void Home::Output()
             "   失敗: " + std::to_string(profile.getMissionsFailed()) + "回";
         renderText(gRenderer, bodyFont, recordLine, 660, 66, subColor);
 
-        const std::string storageLine =
-            "倉庫アイテム:  小ポーション x" + std::to_string(profile.getStorageCount(ITEM_HEAL_SMALL)) +
+        int totalStored = 0;
+        int otherStored = 0;
+        for (int i = 0; i < static_cast<int>(ITEM_TYPE_NUMBER); ++i)
+        {
+            const ITEM_TYPE t = static_cast<ITEM_TYPE>(i);
+            const int cnt = profile.getStorageCount(t);
+            totalStored += cnt;
+            if (t != ITEM_HEAL_SMALL && t != ITEM_HEAL_MEDIUM && t != ITEM_HEAL_LARGE)
+            {
+                otherStored += cnt;
+            }
+        }
+        std::string storageLine =
+            "倉庫アイテム(計" + std::to_string(totalStored) + "個):  小ポーション x" + std::to_string(profile.getStorageCount(ITEM_HEAL_SMALL)) +
             "   中ポーション x" + std::to_string(profile.getStorageCount(ITEM_HEAL_MEDIUM)) +
             "   大ポーション x" + std::to_string(profile.getStorageCount(ITEM_HEAL_LARGE));
+        if (otherStored > 0)
+        {
+            storageLine += "   ほか道具 x" + std::to_string(otherStored);
+        }
         renderText(gRenderer, bodyFont, storageLine, 36, 100, greenColor);
 
         // 2. 左側操作ガイドパネル（寝ているキャラの上）

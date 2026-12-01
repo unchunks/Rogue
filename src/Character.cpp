@@ -516,7 +516,22 @@ bool Character::canUseSkillSlot(int _slot) const
 void Character::applyStun(int _turns)
 {
     if (_turns > mStunnedTurns)
+    {
         mStunnedTurns = _turns;
+        mAilment = STATUS_AILMENT::STUNNED;
+    }
+}
+
+void Character::applyPetrify(int _turns)
+{
+    if (_turns > mStunnedTurns)
+    {
+        mStunnedTurns = _turns;
+    }
+    if (_turns > 0)
+    {
+        mAilment = STATUS_AILMENT::PETRIFIED;
+    }
 }
 
 bool Character::consumeStun()
@@ -524,9 +539,94 @@ bool Character::consumeStun()
     if (mStunnedTurns > 0)
     {
         mStunnedTurns--;
+        if (mStunnedTurns == 0)
+        {
+            mAilment = STATUS_AILMENT::NONE;
+        }
         return true;
     }
     return false;
+}
+
+void Character::applySpeedBoost(int _turns)
+{
+    if (_turns > mSpeedBoostTurns)
+    {
+        mSpeedBoostTurns = _turns;
+    }
+}
+
+void Character::tickSpeedBoost()
+{
+    if (mSpeedBoostTurns > 0)
+    {
+        mSpeedBoostTurns--;
+    }
+}
+
+void Character::applySleep(int _turns)
+{
+    if (_turns > mSleepTurns)
+    {
+        mSleepTurns = _turns;
+    }
+}
+
+bool Character::consumeSleep()
+{
+    if (mSleepTurns > 0)
+    {
+        mSleepTurns--;
+        return true;
+    }
+    return false;
+}
+
+void Character::applyPoison(int _turns)
+{
+    if (_turns > mPoisonTurns)
+    {
+        mPoisonTurns = _turns;
+    }
+}
+
+bool Character::tickPoison()
+{
+    if (mPoisonTurns > 0)
+    {
+        mPoisonTurns--;
+        return true;
+    }
+    return false;
+}
+
+void Character::clearStatusConditions()
+{
+    mStunnedTurns = 0;
+    mSleepTurns = 0;
+    mPoisonTurns = 0;
+    mAilment = STATUS_AILMENT::NONE;
+    mSpeedBoostTurns = 0;
+}
+
+int Character::applyDirectDamage(int _amount, bool _flash)
+{
+    if (_amount <= 0 || mState == DEAD)
+    {
+        return 0;
+    }
+    if (_flash)
+    {
+        receivingDamage = true;
+    }
+    const int prevHp = nowHP;
+    nowHP -= _amount;
+    if (nowHP <= 0)
+    {
+        nowHP = 0;
+        mState = DEAD;
+    }
+    return prevHp - nowHP;
 }
 
 void Character::setNowHP(int _hp)

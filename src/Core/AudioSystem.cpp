@@ -68,6 +68,16 @@ void AudioSystem::SubscribeTo(EventBus& _bus)
     {
         PlaySE(SoundEffect::LEVEL_UP);
     });
+
+    _bus.Subscribe<TrapTriggeredEvent>([this](const TrapTriggeredEvent&)
+    {
+        PlaySE(SoundEffect::ATTACK);
+    });
+
+    _bus.Subscribe<MonsterHouseEvent>([this](const MonsterHouseEvent&)
+    {
+        PlaySE(SoundEffect::CRITICAL_HIT);
+    });
 }
 
 void AudioSystem::PlaySE(SoundEffect _se)

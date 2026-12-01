@@ -50,6 +50,8 @@ struct EnemyDefeatedEvent
     int enemyId;
     std::string enemyName;
     int expGained;
+    int tileX = -1;
+    int tileY = -1;
 };
 
 // 階層進行イベント
@@ -100,4 +102,32 @@ struct ItemPickupEvent
     ITEM_TYPE itemType;
     int tileX = -1;
     int tileY = -1;
+};
+
+// =========================================================================
+// P8: ダンジョンギミックイベント
+// =========================================================================
+struct TrapTriggeredEvent
+{
+    TRAP_TYPE trapType;
+    std::string trapName;
+    int tileX = -1;
+    int tileY = -1;
+};
+
+struct MonsterHouseEvent
+{
+    int roomX = 0;
+    int roomY = 0;
+    int roomW = 0;
+    int roomH = 0;
+    int spawnedCount = 0;
+    int playerTileX = -1;
+    int playerTileY = -1;
+};
+
+/// @brief 満腹度回復イベント（アイテムシステム等から publish して回復可能）
+struct BellyRestoreEvent
+{
+    int amount = 0;
 };

@@ -252,22 +252,26 @@
 
 ### P4 — アイテムと経済
 
-- [ ] **P4-1 回復量と仕様値へ**
+- [x] **P4-1 回復量と仕様値へ**
   - 作業: 小 / 中 / 大 = maxHP の 1/3 / 2/3 / 全回復 ※（現在は固定 30/60/100）。`Item::getHealAmount()` と `Const.h` を更新。
   - 検収: 回復量が maxHP に比例する。
+  - 実施内容: `Item::getHealAmount(_maxHP)` / `Item::getHealAmountForType()` を maxHP 比例（1/3 / 2/3 / 全回復）に更新し、PMD風アイテム（オレンのみ・オボンのみ・リンゴ・おおきなリンゴ・ふっかつのタネ・ばくれつのタネ・すばやさのタネ・ふしぎだま4種・てつのトゲ・ポケ）を追加。
 
-- [ ] **P4-2 所持数のミッション持ち越し**
+- [x] **P4-2 所持数のミッション持ち越し**
   - 作業: `mItemInventory` を Dungeon 単体からミッション間永続の管理へ（P5-4 のセーブと連携）。
   - 検収: ミッション 1 で拾ったアイテムをミッション 2 で使える。
+  - 実施内容: `ItemInventory`（容量上限 `BAG_CAPACITY = 20`、スタック対応）と `MetaSession` 連携（余剰分は倉庫保持・フロア拾得ポケは帰還時に Profile 加算）を実装。
 
-- [ ] **P4-3 アイテムメニュー UI**
+- [x] **P4-3 アイテムメニュー UI**
   - 作業: 一覧 / 使用 / 捨てる（捨てるは 1 ターン消費 ※）。テキスト記号 → アイコン画像。
   - 検収: キー操作で使い分けでき、使用・捨てでターンが 1 消費される。
+  - 実施内容: `ItemMenu`（`src/UI/ItemMenu.h/.cpp`）でスクロール一覧・色付きアイコン・1行説明・使用（Enter/Z）・捨てる（D）・閉じる（X/Esc/I）を実装。
 
-- [ ] **P4-4 ドロップ調整（要決定）**
+- [x] **P4-4 ドロップ調整（要決定）**
   - 背景: `ITEM_DROP_CHANCE=30` は定義のみ未使用。
   - 要決定: フロアスポーンのみ / 撃破時ドロップも追加、のどちらか。
   - 検収: 方針がコードとドキュメントに一致する。
+  - 実施内容: 階層別ドロップテーブル（`ItemSystem::GenerateFloorItems` / `RollFloorItemType`）および敵撃破時ドロップ（`ENEMY_DROP_CHANCE_PERCENT = 20`、`EnemyDefeatedEvent` 経由で `TryDropEnemyItem`）を実装。
 
 ### P5 — メタプログレス
 
@@ -337,6 +341,28 @@
 - [ ] **P7-4 再現性**
   - 作業: `random_engine` にシード設定（CLI 引数 / 環境変数）し、テスト・リプレイ可能にする。
   - 検収: 同じシードで同じ進行になる（テストで検証）。
+
+### P8 — ダンジョンギミック
+
+- [x] **P8-1 ワナ（Trap / TrapSystem）**
+  - 作業: `src/Gameplay/Dungeon/Trap.{h,cpp}`・`TrapSystem.{h,cpp}` を新設。踏むか発見まで非表示、発見済みはタイル描画。5種（どくのワナ / ねむりのワナ / ワープのワナ / ばくはのワナ / モンスターのワナ）。階段・救助対象・アイテム・開始位置には生成しない。敵はワナを踏まない。
+  - 検収: 階層スケーリング生成・5種の効果・HUD 状態異常表示（「どく」「ねむり」）とターン経過が動作する。
+
+- [x] **P8-2 モンスターハウス（MonsterHouse）**
+  - 作業: `src/Gameplay/Dungeon/MonsterHouse.{h,cpp}` を新設。階層に応じた確率で1部屋をモンスターハウス化し、初進入時に `EnemyFactory` で敵を一斉スポーン。「モンスターハウスだ！」ログ + `MonsterHouseEvent`（`EffectSystem` で大文字バナー＆画面揺れ）。
+  - 検収: 部屋への初進入時にのみ敵が湧き、演出とログが出る。
+
+- [x] **P8-3 おなか（満腹度 / HungerSystem）**
+  - 作業: `src/Gameplay/Dungeon/HungerSystem.{h,cpp}` と `Player::mBelly`（最大 100）。一定ターン毎に 1 減少、20 / 10 / 0 で警告ログ、0 では自然回復せず毎ターン HP 1 減少。HUD に 1 行コンパクト表示。`restoreBelly(int)`（`Player` / `Dungeon`）および `BellyRestoreEvent` を公開。ミッション間は持ち越さない。
+  - 検収: 減少・警告・空腹ダメージ・回復・HUD 表示が動作する。
+
+- [x] **P8-4 隠しアイテム＆さがす（HiddenItemSystem）**
+  - 作業: `src/Gameplay/Dungeon/HiddenItemSystem.{h,cpp}` を新設。キラキラ表示なしの隠しアイテムを配置し、`F` キー（さがす）または `Space`（待機）で周囲 8 マス+足元の隠しワナ・隠しアイテムを確率で発見。発見したアイテムは既存の `mItems` へ追加。
+  - 検収: `F` / `Space` で隣接の隠し要素が発見され、既存フローで拾える。
+
+- [x] **P8-5 ヘッドレス単体テスト（test_gimmicks）**
+  - 作業: `tests/test_gimmicks.cpp` に満腹度減少/空腹ダメージ/回復・ワナ生成/発動・隠しアイテム発見・モンスターハウスの単体テストを追加。
+  - 検収: `ctest --test-dir build-gimmicks --output-on-failure` が全件パスする。
 
 ---
 

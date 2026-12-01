@@ -91,6 +91,13 @@ Dungeon::Dungeon()
     // P6-2 / P6-4: 演出・音響システムがイベントバスを購読
     mEffectSystem.SubscribeTo(mEventBus);
     mAudioSystem.SubscribeTo(mEventBus);
+    // P8: 満腹度回復イベントを購読
+    mHungerSystem.SubscribeTo(mEventBus, player);
+    // P4: 敵撃破時のアイテムドロップを購読
+    mEventBus.Subscribe<EnemyDefeatedEvent>([this](const EnemyDefeatedEvent& evt)
+    {
+        ItemSystem::TryDropEnemyItem(floor_num, Ivec2(evt.tileX, evt.tileY), mItems, evt.enemyName, &mEventBus);
+    });
     mEffectSystem.SetPlayerPosGetter([this]()
     {
         return player.getDataPos();
@@ -152,8 +159,11 @@ void Dungeon::OnEnter()
     mMission.reset();
     MetaSession::Instance().applyProfileToPlayer(player);
     MetaSession::Instance().loadStorageToInventory(mItemInventory);
+    mCollectedCoins = 0;
+    mItemMenu.close();
     mTurnWarningShown = false;
     mEffectSystem.Reset();
+    mHungerSystem.Reset();
 }
 
 void Dungeon::OnExit()
@@ -168,23 +178,17 @@ void Dungeon::Input(SDL_Event event)
         return;
     }
 
-    // アイテム選択メニュー（P0-4）
-    if (mItemMenuOpen)
+    // アイテム選択メニュー（P4-3）
+    if (mItemMenu.isOpen())
     {
-        if (event.type == SDL_KEYDOWN)
+        const ItemMenu::MenuResult menuRes = mItemMenu.handleInput(event, mItemInventory);
+        if (menuRes.action == ItemMenu::Action::USE_ITEM)
         {
-            switch (event.key.keysym.sym)
-            {
-            case SDLK_1: useItemFromMenu(ITEM_HEAL_SMALL);  break;
-            case SDLK_2: useItemFromMenu(ITEM_HEAL_MEDIUM); break;
-            case SDLK_3: useItemFromMenu(ITEM_HEAL_LARGE);  break;
-            case SDLK_i:
-            case SDLK_ESCAPE:
-                mItemMenuOpen = false;
-                break;
-            default:
-                break;
-            }
+            useItemFromMenu(menuRes.itemType);
+        }
+        else if (menuRes.action == ItemMenu::Action::DROP_ITEM)
+        {
+            dropItemFromMenu(menuRes.itemType);
         }
         return;
     }
@@ -197,6 +201,18 @@ void Dungeon::Input(SDL_Event event)
 
     if (event.type != SDL_KEYDOWN || mTurnSystem.GetPhase() != TurnPhase::PLAYER_INPUT)
     {
+        return;
+    }
+
+    if (player.consumeSleep())
+    {
+        mEventBus.Publish(LogMessageEvent{"プレイヤーは ねむっていて 動けない！"});
+        if (!player.isSleeping())
+        {
+            mEventBus.Publish(LogMessageEvent{"プレイヤーは 目をさました！"});
+        }
+        mTurnSystem.OnPlayerActionStarted();
+        onActionComplete();
         return;
     }
 
@@ -240,11 +256,14 @@ void Dungeon::Input(SDL_Event event)
     case SDLK_4:
         command = std::make_unique<UseSkillCommand>(3);
         break;
+    case SDLK_f:
+        command = std::make_unique<SearchCommand>();
+        break;
     case SDLK_SPACE:
         command = std::make_unique<WaitCommand>();
         break;
     case SDLK_i:
-        mItemMenuOpen = true;
+        mItemMenu.open();
         return;
     default:
         // 未定義キーでもターン消費（足踏み）
@@ -264,6 +283,15 @@ void Dungeon::Input(SDL_Event event)
         };
         if (command->Execute(ctx))
         {
+            if (event.key.keysym.sym == SDLK_f)
+            {
+                mEventBus.Publish(LogMessageEvent{"あたりを さぐった…"});
+                revealAdjacentGimmicks(SEARCH_REVEAL_CHANCE_PERCENT);
+            }
+            else if (event.key.keysym.sym == SDLK_SPACE)
+            {
+                revealAdjacentGimmicks(WAIT_REVEAL_CHANCE_PERCENT);
+            }
             mTurnSystem.OnPlayerActionStarted();
             onActionComplete();
         }
@@ -304,6 +332,8 @@ void Dungeon::Update()
         return EnemyFactory::createRandom(id, enemy_sprite_clips, getRandomDataPos());
     };
 
+    const TurnPhase prevPhase = mTurnSystem.GetPhase();
+
     mTurnSystem.Update(
         player,
         enemies,
@@ -313,6 +343,16 @@ void Dungeon::Update()
         respawnEnemy,
         &mEventBus
     );
+
+    const TurnPhase newPhase = mTurnSystem.GetPhase();
+    if (prevPhase == TurnPhase::PLAYER_ACTING && newPhase != TurnPhase::PLAYER_ACTING && newPhase != TurnPhase::FLOOR_CLEARED)
+    {
+        onPlayerActionResolved();
+    }
+    if (prevPhase == TurnPhase::ENEMY_ACTING && newPhase == TurnPhase::PLAYER_INPUT)
+    {
+        onTurnCompleted();
+    }
 
     if (mTurnSystem.GetPhase() == TurnPhase::FLOOR_CLEARED)
     {
@@ -340,11 +380,21 @@ void Dungeon::Update()
     if (checkVictory())
     {
         log.addText("全ての仲間を救助した！ミッション完了！");
-        MetaSession::Instance().recordVictory(mMission, floor_num, mItemInventory);
+        MetaSession::Instance().recordVictory(mMission, floor_num, mItemInventory, mCollectedCoins);
         gLastResult = "救助 " + std::to_string(mMission.getRescuedCount()) + " / " + std::to_string(mMission.getTurnCount()) + " ターン";
         quit();
         gNowScene = SCENE::CONGRATULATIONS;
         return;
+    }
+
+    // P4: ふっかつのタネによる自動復活判定
+    if ((player.getState() == DEAD || player.getNowHP() <= 0) &&
+        ItemSystem::TryConsumeReviverSeed(player, mItemInventory, &mEventBus))
+    {
+        if (mTurnSystem.GetPhase() == TurnPhase::GAME_OVER)
+        {
+            mTurnSystem.StartPlayerTurn();
+        }
     }
 
     // 敗北判定: 全滅またはターン制限超過
@@ -372,16 +422,18 @@ void Dungeon::Output()
     for (const auto& tile : tileSet)
         tile.render(renderCamera);
 
+    // 発見済みワナの描画（P8）
+    mTrapSystem.Render(gRenderer, renderCamera);
+
     player.render(renderCamera);
 
     for (auto &e : enemies)
         e.render(renderCamera);
 
-    // アイテムの描画（P0-4）
+    // アイテムの描画（P0-4 / P4）
     for (auto &item : mItems)
     {
-        SDL_Color itemColor = {255, 255, 0, 255};
-        renderTileText(gRenderer, gFontN, item.getIcon(), item.getPos(), renderCamera, itemColor);
+        renderTileText(gRenderer, gFontN, item.getIcon(), item.getPos(), renderCamera, item.getColor());
     }
 
     // 救助対象の描画（P0-3）
@@ -401,7 +453,7 @@ void Dungeon::Output()
     // HUD背景バー（半透明の黒で視認性を向上）
     SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(gRenderer, 0, 0, 0, 160);
-    SDL_Rect hudBg = {0, 0, SCREEN_WIDTH, 70};
+    SDL_Rect hudBg = {0, 0, SCREEN_WIDTH, 78};
     SDL_RenderFillRect(gRenderer, &hudBg);
     SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_NONE);
 
@@ -416,16 +468,11 @@ void Dungeon::Output()
         : SDL_Color{255, 160, 160, 255};
     const SDL_Color subColor = {200, 200, 200, 255};
 
-    int totalItems = 0;
-    for (int i = 0; i < ITEM_TYPE_NUMBER; ++i)
-    {
-        totalItems += mItemInventory[i];
-    }
     const int remainingTurns = std::max(0, mMission.getRemainingTurns());
     const std::string turnText = (nowTurn == PLAYER) ? "自ターン" : "敵ターン";
 
     int x = 12;
-    const int y = 8;
+    const int y = 6;
     const int spacing = 20;
 
     // 1. フロア (n/total format, e.g. "フロア: 2/5", 白色)
@@ -441,27 +488,52 @@ void Dungeon::Output()
     // 4. 救助 (x/N format, e.g. "救助: 1/3", 緑色)
     x += renderHudText(gRenderer, gFontN, "救助: " + std::to_string(mMission.getRescuedCount()) + "/" + std::to_string(mMission.getRescueTarget()), x, y, rescueColor) + spacing;
 
-    // 5. 所持品 (e.g. "所持品: 3", 白色)
-    x += renderHudText(gRenderer, gFontN, "所持品: " + std::to_string(totalItems), x, y, itemColor) + spacing;
+    // 5. 所持品 (e.g. "もちもの: 3/20", 白色)
+    x += renderHudText(gRenderer, gFontN, "もちもの: " + std::to_string(mItemInventory.getUsedCapacity()) + "/" + std::to_string(mItemInventory.getCapacity()), x, y, itemColor) + spacing;
 
     // 6. ターン表示 (e.g. "自ターン" / "敵ターン")
     x += renderHudText(gRenderer, gFontN, turnText, x, y, turnIndicatorColor) + spacing;
 
-    // 操作ガイド（2行目）
-    renderHudText(gRenderer, gFontN, "[WASD]移動  [1-4]わざ  [Space]待機  [I]アイテム", 12, 40, subColor);
-
-    // アイテム選択メニュー（P0-4）
-    if (mItemMenuOpen)
+    // おなか・状態異常（2行目コンパクト表示: P8）
+    const int statusY = 32;
+    int statusX = 12;
+    const int belly = player.getBelly();
+    SDL_Color bellyColor = {255, 255, 255, 255};
+    if (belly <= HUNGER_WARNING_CRITICAL)
     {
-        const SDL_Color menuColor = {255, 255, 255, 255};
-        const SDL_Color dimColor = {190, 190, 190, 255};
-        renderHudText(gRenderer, gFontN, "—— アイテムメニュー ——", 10, 78, menuColor);
-        renderHudText(gRenderer, gFontN,
-            "1: 小ポーション x" + std::to_string(mItemInventory[ITEM_HEAL_SMALL]) +
-            "    2: 中ポーション x" + std::to_string(mItemInventory[ITEM_HEAL_MEDIUM]) +
-            "    3: 大ポーション x" + std::to_string(mItemInventory[ITEM_HEAL_LARGE]), 10, 108, menuColor);
-        renderHudText(gRenderer, gFontN, "[1/2/3]使用(1ターン消費)    [IまたはEsc]閉じる", 10, 138, dimColor);
+        bellyColor = {255, 70, 70, 255};
     }
+    else if (belly <= HUNGER_WARNING_LOW)
+    {
+        bellyColor = {255, 200, 70, 255};
+    }
+    statusX += renderHudText(gRenderer, gFontN, "おなか: " + std::to_string(belly) + "/" + std::to_string(player.getMaxBelly()), statusX, statusY, bellyColor) + 18;
+    if (player.isPoisoned())
+    {
+        statusX += renderHudText(gRenderer, gFontN, "[どく(" + std::to_string(player.getPoisonTurns()) + ")]", statusX, statusY, {215, 110, 255, 255}) + 10;
+    }
+    if (player.isSleeping())
+    {
+        statusX += renderHudText(gRenderer, gFontN, "[ねむり(" + std::to_string(player.getSleepTurns()) + ")]", statusX, statusY, {110, 200, 255, 255}) + 10;
+    }
+    if (player.isStunned())
+    {
+        statusX += renderHudText(gRenderer, gFontN, "[しびれ(" + std::to_string(player.getStunnedTurns()) + ")]", statusX, statusY, {255, 230, 80, 255}) + 10;
+    }
+    if (player.isSpeedBoosted())
+    {
+        statusX += renderHudText(gRenderer, gFontN, "[ばいそく(" + std::to_string(player.getSpeedBoostTurns()) + ")]", statusX, statusY, {130, 255, 180, 255}) + 10;
+    }
+    if (mCollectedCoins > 0)
+    {
+        statusX += renderHudText(gRenderer, gFontN, "ポケ: " + std::to_string(mCollectedCoins), statusX, statusY, {255, 215, 0, 255}) + 10;
+    }
+
+    // 操作ガイド（3行目）
+    renderHudText(gRenderer, gFontN, "[WASD]移動  [1-4]わざ  [F]さがす  [Space]待機  [I]アイテム", 12, 56, subColor);
+
+    // アイテム選択メニュー（P4-3）
+    mItemMenu.render(gRenderer, mItemInventory);
 
     mSkillHud.render(gRenderer, player);
     log.render(gRenderer);
@@ -527,7 +599,7 @@ void Dungeon::InitDungeon()
 
     if (floor_num > mMission.getFloorCount())
     {
-        MetaSession::Instance().recordVictory(mMission, mMission.getFloorCount(), mItemInventory);
+        MetaSession::Instance().recordVictory(mMission, mMission.getFloorCount(), mItemInventory, mCollectedCoins);
         quit();
         gNowScene = SCENE::CONGRATULATIONS;
         return;
@@ -559,6 +631,7 @@ void Dungeon::InitDungeon()
     player.setDataPos(data_pos);
     player.isMoved = false;
     player.resetFloorAbilityState();
+    player.clearStatusConditions();
 
     // 敵の初期化（P0-5: 階層ごとの構成）
     spawnFloorEnemies();
@@ -567,7 +640,10 @@ void Dungeon::InitDungeon()
     spawnRescueTargets();
     spawnItems();
 
-    mItemMenuOpen = false;
+    // P8: ワナ・モンスターハウス・隠しアイテムの初期化
+    initFloorGimmicks(data_pos);
+
+    mItemMenu.close();
 }
 
 void Dungeon::quit()
@@ -579,10 +655,13 @@ void Dungeon::quit()
     enemies.clear();
     mTurnSystem.Reset();
     mMission.reset();
-    for (int i = 0; i < ITEM_TYPE_NUMBER; ++i)
-    {
-        mItemInventory[i] = 0;
-    }
+    mTrapSystem.Clear();
+    mHiddenItemSystem.Clear();
+    mMonsterHouse.Reset();
+    mHungerSystem.Reset();
+    mItemInventory.clear();
+    mItemMenu.close();
+    mCollectedCoins = 0;
     mTurnWarningShown = false;
 }
 
@@ -747,19 +826,9 @@ void Dungeon::spawnRescueTargets()
 
 void Dungeon::spawnItems()
 {
-    mItems.clear();
-    int numItems = 2 + (floor_num % 3);
-    for (int i = 0; i < numItems; i++)
-    {
-        ITEM_TYPE type;
-        int r = random_num(random_engine) % 100;
-        if (r < 50) type = ITEM_HEAL_SMALL;
-        else if (r < 80) type = ITEM_HEAL_MEDIUM;
-        else type = ITEM_HEAL_LARGE;
-
-        Ivec2 pos = getRandomDataPos();
-        mItems.push_back(Item(type, pos));
-    }
+    mItems = ItemSystem::GenerateFloorItems(floor_num, [this]() {
+        return getRandomDataPos();
+    });
 }
 
 void Dungeon::spawnFloorEnemies()
@@ -846,70 +915,60 @@ void Dungeon::rescueTarget()
 
 void Dungeon::pickUpItem()
 {
-    Ivec2 playerPos = player.getDataPos();
-    for (auto it = mItems.begin(); it != mItems.end(); ++it)
+    ItemSystem::PickUpAt(player.getDataPos(), mItems, mItemInventory, mCollectedCoins, &mEventBus);
+}
+
+std::vector<Room> Dungeon::collectFloorRooms() const
+{
+    std::vector<Room> rooms;
+    if (!dungeonGenerator)
     {
-        if (it->getPos() == playerPos)
-        {
-            mItemInventory[it->getType()]++;
-            log.addText(it->getName() + "を拾った！");
-            mEventBus.Publish(ItemPickupEvent{
-                it->getName(),
-                it->getType(),
-                playerPos.x,
-                playerPos.y
-            });
-            mItems.erase(it);
-            return;
-        }
+        return rooms;
     }
+    const int count = dungeonGenerator->roomCount();
+    rooms.reserve(count);
+    for (int i = 0; i < count; ++i)
+    {
+        rooms.push_back(dungeonGenerator->roomAt(i));
+    }
+    return rooms;
 }
 
 bool Dungeon::useItem(ITEM_TYPE _type)
 {
-    if (mItemInventory[_type] <= 0)
+    const std::vector<Room> rooms = collectFloorRooms();
+    ItemUseContext ctx{
+        player,
+        enemies,
+        floor,
+        rooms,
+        mItems,
+        mItemInventory,
+        &mEventBus,
+        floor_num,
+        mMission.getFloorCount(),
+        [this]() { return getRandomDataPos(); },
+        [this](int _amt) { return mHungerSystem.RestoreBelly(player, _amt, nullptr); }
+    };
+    const ItemUseResult res = ItemSystem::UseItem(_type, ctx);
+    if (res.checkFloorPickups)
     {
-        log.addText("アイテムを持っていない！");
-        return false;
+        mLastPlayerPos = player.getDataPos();
+        player.setCamera(camera);
+        rescueTarget();
+        pickUpItem();
     }
-    mItemInventory[_type]--;
-    int heal = 0;
-    std::string itemName;
-    switch (_type)
+    if (res.advanceFloor)
     {
-    case ITEM_HEAL_SMALL:
-        itemName = "小ポーション";
-        heal = HEAL_SMALL;
-        break;
-    case ITEM_HEAL_MEDIUM:
-        itemName = "中ポーション";
-        heal = HEAL_MEDIUM;
-        break;
-    case ITEM_HEAL_LARGE:
-        itemName = "大ポーション";
-        heal = HEAL_LARGE;
-        break;
-    default:
-        itemName = "アイテム";
-        break;
+        go_next_floor = true;
     }
-    const int prevHp = player.getNowHP();
-    player.healed(heal);
-    const int actualHeal = player.getNowHP() - prevHp;
-    log.addText(itemName + "を使った！HPが" + std::to_string(heal) + "回復した！");
-    if (actualHeal > 0)
+    if (res.escapeDungeon)
     {
-        Ivec2 playerPos = player.getDataPos();
-        mEventBus.Publish(HealEvent{
-            player.getName(),
-            actualHeal,
-            player.getNowHP(),
-            player.getMaxHP(),
-            playerPos.x,
-            playerPos.y
-        });
+        MetaSession::Instance().recordEscape(mItemInventory, mCollectedCoins);
+        quit();
+        gNowScene = SCENE::HOME;
     }
-    return true;
+    return res.consumedTurn;
 }
 
 void Dungeon::onActionComplete()
@@ -922,16 +981,30 @@ void Dungeon::onActionComplete()
 
 void Dungeon::useItemFromMenu(ITEM_TYPE _type)
 {
-    mItemMenuOpen = false;
-    // アイテム使用に成功した場合のみ1ターン消費して敵のターンへ（P0-4）
+    mItemMenu.close();
+    // アイテム使用に成功した場合のみ1ターン消費して敵のターンへ（P4-3）
     if (useItem(_type))
     {
-        mMission.advanceTurn();
-        nowTurn = ENEMY;
-        for (auto &e : enemies)
+        if (!in_dungeon || gNowScene == SCENE::HOME)
         {
-            e.isMoved = true;
+            return;
         }
+        if (go_next_floor)
+        {
+            mTurnSystem.StartPlayerTurn();
+            return;
+        }
+        mMission.advanceTurn();
+        mTurnSystem.OnPlayerActionStarted();
+    }
+}
+
+void Dungeon::dropItemFromMenu(ITEM_TYPE _type)
+{
+    if (ItemSystem::DropItem(_type, mItemInventory, mItems, player.getDataPos(), &mEventBus))
+    {
+        mItemMenu.close();
+        mMission.advanceTurn();
         mTurnSystem.OnPlayerActionStarted();
     }
 }
@@ -949,4 +1022,132 @@ bool Dungeon::checkVictory()
 bool Dungeon::checkDefeat()
 {
     return (player.getState() == DEAD) || checkTurnLimit();
+}
+
+// ===== P8: ダンジョンギミック処理 =====
+
+void Dungeon::restoreBelly(int _amount)
+{
+    mHungerSystem.RestoreBelly(player, _amount, &mEventBus);
+}
+
+void Dungeon::initFloorGimmicks(const Ivec2& _playerStartPos)
+{
+    mLastPlayerPos = _playerStartPos;
+    mNextEnemyId = static_cast<int>(enemies.size());
+
+    std::vector<Ivec2> forbidden;
+    forbidden.push_back(_playerStartPos);
+    for (const auto& target : mRescueTargets)
+    {
+        forbidden.push_back(target.getPos());
+    }
+    for (const auto& item : mItems)
+    {
+        forbidden.push_back(item.getPos());
+    }
+
+    auto getFloorCandidate = [this]() -> Ivec2 {
+        return dungeonGenerator ? dungeonGenerator->randomFloorDataPos() : Ivec2(0, 0);
+    };
+
+    mHiddenItemSystem.InitFloor(floor_num, floor, forbidden, getFloorCandidate);
+    for (const auto& hidden : mHiddenItemSystem.GetHiddenItems())
+    {
+        forbidden.push_back(hidden.pos);
+    }
+
+    mTrapSystem.InitFloor(floor_num, floor, forbidden, getFloorCandidate);
+
+    if (dungeonGenerator)
+    {
+        mMonsterHouse.InitFloor(floor_num, *dungeonGenerator, _playerStartPos);
+    }
+    else
+    {
+        mMonsterHouse.Reset();
+    }
+}
+
+void Dungeon::onPlayerActionResolved()
+{
+    const Ivec2 currentPos = player.getDataPos();
+    if (currentPos == mLastPlayerPos)
+    {
+        return;
+    }
+
+    mLastPlayerPos = currentPos;
+    rescueTarget();
+    pickUpItem();
+
+    auto findWarpTile = [this]() -> Ivec2 {
+        return getRandomDataPos();
+    };
+    auto isFreeForSpawn = [this](Ivec2 _pos) -> bool {
+        return canGetOn(_pos);
+    };
+    auto spawnEnemyAt = [this](Ivec2 _pos) {
+        spawnGimmickEnemyAt(_pos);
+    };
+
+    mTrapSystem.OnPlayerSteppedOn(
+        currentPos,
+        player,
+        enemies,
+        floor,
+        findWarpTile,
+        isFreeForSpawn,
+        spawnEnemyAt,
+        &mEventBus
+    );
+
+    if (player.getDataPos() != currentPos)
+    {
+        mLastPlayerPos = player.getDataPos();
+        player.setCamera(camera);
+        rescueTarget();
+        pickUpItem();
+    }
+
+    mMonsterHouse.CheckAndTrigger(
+        mLastPlayerPos,
+        floor,
+        [this](Ivec2 _pos) { return !canGetOn(_pos); },
+        spawnEnemyAt,
+        &mEventBus
+    );
+}
+
+void Dungeon::onTurnCompleted()
+{
+    mLastPlayerPos = player.getDataPos();
+    mTrapSystem.TickStatus(player, &mEventBus);
+    mHungerSystem.OnTurnEnd(player, &mEventBus);
+}
+
+void Dungeon::revealAdjacentGimmicks(int _chancePercent)
+{
+    const Ivec2 pos = player.getDataPos();
+    mTrapSystem.TryRevealAdjacent(pos, _chancePercent, &mEventBus);
+    mHiddenItemSystem.TryRevealAdjacent(
+        pos,
+        _chancePercent,
+        [this](ITEM_TYPE _type, Ivec2 _itemPos) {
+            mItems.push_back(Item(_type, _itemPos, ItemSystem::RollItemAmount(_type)));
+        },
+        &mEventBus
+    );
+}
+
+void Dungeon::spawnGimmickEnemyAt(Ivec2 _pos)
+{
+    if (!canGetOn(_pos))
+    {
+        return;
+    }
+    ENEMY_TYPE type = getFloorEnemyType(floor_num);
+    Enemy e = EnemyFactory::create(type, mNextEnemyId++, enemy_sprite_clips, _pos);
+    e.isMoved = false;
+    enemies.push_back(e);
 }

@@ -63,8 +63,30 @@ public:
 
     bool isStunned() const { return mStunnedTurns > 0; }
     int getStunnedTurns() const { return mStunnedTurns; }
+    STATUS_AILMENT getAilment() const { return (mStunnedTurns > 0) ? mAilment : STATUS_AILMENT::NONE; }
     void applyStun(int _turns);
+    void applyPetrify(int _turns);
     bool consumeStun();
+
+    // P4: すばやさのタネ（2回行動バフ）
+    void applySpeedBoost(int _turns);
+    bool isSpeedBoosted() const { return mSpeedBoostTurns > 0; }
+    int getSpeedBoostTurns() const { return mSpeedBoostTurns; }
+    void tickSpeedBoost();
+
+    // P8: ワナによる状態異常（ねむり・どく）および直接ダメージ
+    bool isSleeping() const { return mSleepTurns > 0; }
+    int getSleepTurns() const { return mSleepTurns; }
+    void applySleep(int _turns);
+    bool consumeSleep();
+
+    bool isPoisoned() const { return mPoisonTurns > 0; }
+    int getPoisonTurns() const { return mPoisonTurns; }
+    void applyPoison(int _turns);
+    bool tickPoison();
+
+    void clearStatusConditions();
+    int applyDirectDamage(int _amount, bool _flash = false);
 
     void setNowHP(int _hp);
     void setReceivingDamage(bool _val = true) { receivingDamage = _val; }
@@ -162,4 +184,8 @@ protected:
     ABILITY_TYPE mAbility = ABILITY_NONE;
     bool mSturdyUsed = false;
     int mStunnedTurns = 0;
+    int mSleepTurns = 0;
+    int mPoisonTurns = 0;
+    STATUS_AILMENT mAilment = STATUS_AILMENT::NONE;
+    int mSpeedBoostTurns = 0;
 };

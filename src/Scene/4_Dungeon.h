@@ -29,6 +29,13 @@
 #include "../UI/EffectSystem.h"
 #include "../Gameplay/Skills/SkillHud.h"
 #include "../Gameplay/Systems/TurnSystem.h"
+#include "../Gameplay/Dungeon/TrapSystem.h"
+#include "../Gameplay/Dungeon/HungerSystem.h"
+#include "../Gameplay/Dungeon/MonsterHouse.h"
+#include "../Gameplay/Dungeon/HiddenItemSystem.h"
+#include "../Gameplay/Items/ItemInventory.h"
+#include "../Gameplay/Items/ItemSystem.h"
+#include "../UI/ItemMenu.h"
 
 class ResourceManager;
 
@@ -55,6 +62,9 @@ public:
     void quit();
     void SetResourceManager(ResourceManager* _resources);
 
+    /// @brief プレイヤーの満腹度を回復する（リンゴ等のアイテム用）
+    void restoreBelly(int _amount);
+
     bool in_dungeon = true;
 
 private:
@@ -80,6 +90,15 @@ private:
     bool checkDefeat();
     void onActionComplete();
     void useItemFromMenu(ITEM_TYPE _type);
+    void dropItemFromMenu(ITEM_TYPE _type);
+    std::vector<Room> collectFloorRooms() const;
+
+    // P8: ダンジョンギミック処理
+    void initFloorGimmicks(const Ivec2& _playerStartPos);
+    void onPlayerActionResolved();
+    void onTurnCompleted();
+    void revealAdjacentGimmicks(int _chancePercent);
+    void spawnGimmickEnemyAt(Ivec2 _pos);
 
     bool go_next_floor = true;
     CELL_TYPE floor[FLOOR_H][FLOOR_W];
@@ -107,12 +126,21 @@ private:
     // P0 rescue team members
     std::vector<RescueTarget> mRescueTargets;
     std::vector<Item> mItems;
-    int mItemInventory[ITEM_TYPE_NUMBER] = {0};
-    bool mItemMenuOpen = false;
+    ItemInventory mItemInventory;
+    ItemMenu mItemMenu;
+    int mCollectedCoins = 0;
     bool mTurnWarningShown = false;
 
     // P1 Mission
     Mission mMission;
+
+    // P8: ダンジョンギミックシステム
+    TrapSystem mTrapSystem;
+    HungerSystem mHungerSystem;
+    MonsterHouse mMonsterHouse;
+    HiddenItemSystem mHiddenItemSystem;
+    Ivec2 mLastPlayerPos{0, 0};
+    int mNextEnemyId = NUM_ENEMY;
 
     int floor_num = 0;
 };

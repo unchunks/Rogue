@@ -80,6 +80,22 @@ enum ITEM_TYPE
     ITEM_HEAL_SMALL,
     ITEM_HEAL_MEDIUM,
     ITEM_HEAL_LARGE,
+    // =========================================================================
+    // P4: アイテム多様化（セーブ互換のため末尾に追記）
+    // =========================================================================
+    ITEM_ORAN_BERRY,       // オレンのみ（HP 30回復）
+    ITEM_SITRUS_BERRY,     // オボンのみ（HP 50%回復）
+    ITEM_APPLE,            // リンゴ（おなか 50回復）
+    ITEM_BIG_APPLE,        // おおきなリンゴ（おなか全回復）
+    ITEM_REVIVER_SEED,     // ふっかつのタネ（倒れたとき自動復活）
+    ITEM_BLAST_SEED,       // ばくれつのタネ（正面の敵に固定ダメージ）
+    ITEM_QUICK_SEED,       // すばやさのタネ（10ターン2回行動）
+    ITEM_WARP_ORB,         // ワープだま（ランダム位置へワープ）
+    ITEM_SLUMBER_ORB,      // すいみんだま（部屋の敵を3ターン睡眠）
+    ITEM_ESCAPE_ORB,       // あなぬけのだま（次のフロアへ/脱出）
+    ITEM_PETRIFY_ORB,      // かなしばりだま（部屋の敵を足止め）
+    ITEM_IRON_THORN,       // てつのトゲ（直線投擲・固定ダメージ・スタック）
+    ITEM_POKE_COIN,        // ポケ（拾得時に直接ポケ獲得）
     ITEM_TYPE_NUMBER
 };
 
@@ -128,6 +144,30 @@ enum RESCUE_RANK
     RANK_DIAMOND,
     RANK_MASTER,
     RANK_COUNT
+};
+
+// =========================================================================
+// P8: ダンジョンギミック列挙型
+// =========================================================================
+enum TRAP_TYPE
+{
+    TRAP_POISON = 0, // どくのワナ
+    TRAP_SLEEP,      // ねむりのワナ
+    TRAP_WARP,       // ワープのワナ
+    TRAP_BLAST,      // ばくはのワナ
+    TRAP_MONSTER,    // モンスターのワナ
+    TRAP_TYPE_NUMBER
+};
+
+// =========================================================================
+// P4: 状態異常種別
+// =========================================================================
+enum class STATUS_AILMENT
+{
+    NONE = 0,
+    STUNNED,
+    ASLEEP,
+    PETRIFIED
 };
 
 class MAPCELL {

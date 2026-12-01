@@ -204,3 +204,66 @@ constexpr int REWARD_EXP_PER_FLOOR            = 15;
 constexpr int REWARD_EXP_TURN_BONUS_DIV       = 15;
 
 constexpr const char* SAVE_FILE_NAME = "save.dat";
+
+// =========================================================================
+// P8: ダンジョンギミック定数（ワナ・モンスターハウス・おなか・隠しアイテム）
+// =========================================================================
+// ワナ
+constexpr int TRAP_BASE_PER_FLOOR = 3;
+constexpr int TRAP_INCREMENT_PER_FLOOR = 1;
+constexpr int TRAP_MAX_PER_FLOOR = 8;
+constexpr int TRAP_POISON_TURNS = 5;
+constexpr int TRAP_POISON_DAMAGE = 3;
+constexpr int TRAP_SLEEP_MIN_TURNS = 2;
+constexpr int TRAP_SLEEP_MAX_TURNS = 3;
+constexpr int TRAP_BLAST_DAMAGE = 20;
+constexpr int TRAP_MONSTER_MIN_SPAWN = 2;
+constexpr int TRAP_MONSTER_MAX_SPAWN = 3;
+
+// モンスターハウス
+constexpr int MONSTER_HOUSE_BASE_CHANCE_PERCENT = 15;
+constexpr int MONSTER_HOUSE_FLOOR_CHANCE_STEP = 10;
+constexpr int MONSTER_HOUSE_MAX_CHANCE_PERCENT = 75;
+constexpr int MONSTER_HOUSE_MIN_ENEMIES = 6;
+constexpr int MONSTER_HOUSE_MAX_ENEMIES = 10;
+
+// おなか（満腹度）
+constexpr int BELLY_MAX = 100;
+constexpr int HUNGER_DECAY_INTERVAL = 10;
+constexpr int HUNGER_WARNING_LOW = 20;
+constexpr int HUNGER_WARNING_CRITICAL = 10;
+constexpr int HUNGER_STARVE_DAMAGE = 1;
+
+// 隠しアイテム・探す
+constexpr int HIDDEN_ITEM_MIN_PER_FLOOR = 1;
+constexpr int HIDDEN_ITEM_MAX_PER_FLOOR = 2;
+constexpr int SEARCH_REVEAL_CHANCE_PERCENT = 85;
+constexpr int WAIT_REVEAL_CHANCE_PERCENT = 35;
+
+// =========================================================================
+// P4: アイテム・経済システム定数
+// =========================================================================
+constexpr int BAG_CAPACITY = 20;
+constexpr int IRON_THORN_MAX_STACK = 99;
+constexpr int IRON_THORN_SPAWN_MIN = 3;
+constexpr int IRON_THORN_SPAWN_MAX = 5;
+
+constexpr int HEAL_SMALL_DENOM = 3;        // maxHP の 1/3
+constexpr int HEAL_MEDIUM_NUM = 2;         // maxHP の 2/3
+constexpr int HEAL_MEDIUM_DENOM = 3;
+
+constexpr int ORAN_BERRY_HEAL = 30;
+constexpr int SITRUS_BERRY_HEAL_PERCENT = 50;
+constexpr int APPLE_BELLY_RESTORE = 50;
+constexpr int BIG_APPLE_BELLY_RESTORE = 100;
+constexpr int REVIVER_SEED_HP_PERCENT = 50;
+constexpr int BLAST_SEED_DAMAGE = 35;
+constexpr int QUICK_SEED_TURNS = 10;
+constexpr int SLUMBER_ORB_TURNS = 3;
+constexpr int PETRIFY_ORB_TURNS = 5;
+constexpr int ORB_CORRIDOR_RANGE = 3;
+constexpr int IRON_THORN_DAMAGE = 25;
+constexpr int IRON_THORN_RANGE = 10;
+constexpr int FLOOR_COIN_MIN = 15;
+constexpr int FLOOR_COIN_MAX = 60;
+constexpr int ENEMY_DROP_CHANCE_PERCENT = 20;

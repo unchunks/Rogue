@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "GenerateDungeon/Item.h"
 #include "Meta/SaveManager.h"
 
 MetaSession& MetaSession::Instance()
@@ -101,17 +102,53 @@ void MetaSession::applyProfileToPlayer(Player& _player) const
 
 void MetaSession::loadStorageToInventory(int _inventory[ITEM_TYPE_NUMBER]) const
 {
+    mStoredOverflow.fill(0);
     if (!_inventory)
     {
         return;
     }
+
+    ItemInventory bag;
     for (int i = 0; i < static_cast<int>(ITEM_TYPE_NUMBER); ++i)
     {
-        _inventory[i] = mProfile.getStorageCount(static_cast<ITEM_TYPE>(i));
+        const ITEM_TYPE type = static_cast<ITEM_TYPE>(i);
+        const int stored = mProfile.getStorageCount(type);
+        int taken = 0;
+        if (stored > 0 && !Item::isCurrency(type))
+        {
+            if (Item::isStackable(type))
+            {
+                const int want = std::min(stored, IRON_THORN_MAX_STACK);
+                if (bag.add(type, want))
+                {
+                    taken = want;
+                }
+            }
+            else
+            {
+                for (int n = 0; n < stored; ++n)
+                {
+                    if (!bag.add(type, 1))
+                    {
+                        break;
+                    }
+                    taken++;
+                }
+            }
+        }
+        _inventory[i] = taken;
+        mStoredOverflow[i] = std::max(0, stored - taken);
     }
 }
 
-void MetaSession::recordVictory(const Mission& _mission, int _floorReached, const int _inventory[ITEM_TYPE_NUMBER])
+void MetaSession::loadStorageToInventory(ItemInventory& _inventory) const
+{
+    int arr[ITEM_TYPE_NUMBER] = {0};
+    loadStorageToInventory(arr);
+    _inventory.loadFromArray(arr);
+}
+
+void MetaSession::recordVictory(const Mission& _mission, int _floorReached, const int _inventory[ITEM_TYPE_NUMBER], int _collectedCoins)
 {
     MissionResult result;
     result.missionName = _mission.getName();
@@ -125,15 +162,54 @@ void MetaSession::recordVictory(const Mission& _mission, int _floorReached, cons
     const int bonusMult = mOffers.empty() ? 100 : mOffers[mSelectedIndex].bonusMultiplierPercent;
     mProfile.applyMissionVictory(result, bonusMult);
 
+    const int floorCoins = std::max(0, _collectedCoins);
+    if (floorCoins > 0)
+    {
+        mProfile.setCoins(mProfile.getCoins() + floorCoins);
+        result.dungeonCoinsFound = floorCoins;
+        result.coinsEarned += floorCoins;
+    }
+
     if (_inventory)
     {
         for (int i = 0; i < static_cast<int>(ITEM_TYPE_NUMBER); ++i)
         {
-            mProfile.setStorageCount(static_cast<ITEM_TYPE>(i), _inventory[i]);
+            const ITEM_TYPE type = static_cast<ITEM_TYPE>(i);
+            if (!Item::isCurrency(type))
+            {
+                mProfile.setStorageCount(type, mStoredOverflow[i] + std::max(0, _inventory[i]));
+            }
         }
     }
+    mStoredOverflow.fill(0);
 
     mLastResult = result;
+    save();
+}
+
+void MetaSession::recordVictory(const Mission& _mission, int _floorReached, const ItemInventory& _inventory, int _collectedCoins)
+{
+    int arr[ITEM_TYPE_NUMBER] = {0};
+    _inventory.copyToArray(arr);
+    recordVictory(_mission, _floorReached, arr, _collectedCoins);
+}
+
+void MetaSession::recordEscape(const ItemInventory& _inventory, int _collectedCoins)
+{
+    const int floorCoins = std::max(0, _collectedCoins);
+    if (floorCoins > 0)
+    {
+        mProfile.setCoins(mProfile.getCoins() + floorCoins);
+    }
+    for (int i = 0; i < static_cast<int>(ITEM_TYPE_NUMBER); ++i)
+    {
+        const ITEM_TYPE type = static_cast<ITEM_TYPE>(i);
+        if (!Item::isCurrency(type))
+        {
+            mProfile.setStorageCount(type, mStoredOverflow[i] + _inventory.getCount(type));
+        }
+    }
+    mStoredOverflow.fill(0);
     save();
 }
 
@@ -149,6 +225,7 @@ void MetaSession::recordDefeat(const Mission& _mission, int _floorReached, const
     result.totalFloors = _mission.getFloorCount();
     result.defeatReason = _reason;
 
+    mStoredOverflow.fill(0);
     mProfile.applyMissionDefeat(result);
     mLastResult = result;
     save();

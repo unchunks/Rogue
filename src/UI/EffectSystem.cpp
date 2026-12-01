@@ -229,6 +229,43 @@ void EffectSystem::SubscribeTo(EventBus& _bus)
         mFloorTransition.holdMs = static_cast<Uint32>(FX_FLOOR_HOLD_MS);
         mFloorTransition.fadeInMs = static_cast<Uint32>(FX_FLOOR_FADE_IN_MS);
     });
+
+    _bus.Subscribe<TrapTriggeredEvent>([this](const TrapTriggeredEvent& evt)
+    {
+        Ivec2 tilePos(evt.tileX, evt.tileY);
+        if (tilePos.x < 0 || tilePos.y < 0)
+        {
+            if (mPlayerPosGetter)
+            {
+                tilePos = mPlayerPosGetter();
+            }
+            else
+            {
+                return;
+            }
+        }
+        spawnFloatingText(evt.trapName + "!", tilePos, {255, 165, 75, 255}, static_cast<Uint32>(FX_CRIT_NUMBER_DURATION_MS), false);
+        if (evt.trapType == TRAP_BLAST)
+        {
+            triggerShake(FX_SHAKE_INTENSITY_BIG_HIT_PX, static_cast<Uint32>(FX_SHAKE_DURATION_BIG_HIT_MS));
+            mFaintFades.push_back(FaintFade{
+                tilePos,
+                SDL_GetTicks(),
+                static_cast<Uint32>(FX_RESCUE_BURST_DURATION_MS),
+                {255, 110, 45, 255}
+            });
+        }
+    });
+
+    _bus.Subscribe<MonsterHouseEvent>([this](const MonsterHouseEvent&)
+    {
+        mBannerAlert.active = true;
+        mBannerAlert.text = "モンスターハウスだ！";
+        mBannerAlert.startTime = SDL_GetTicks();
+        mBannerAlert.duration = 1500;
+        mBannerAlert.color = {255, 85, 55, 255};
+        triggerShake(FX_SHAKE_INTENSITY_BIG_HIT_PX, 450);
+    });
 }
 
 void EffectSystem::Update()
@@ -266,6 +303,11 @@ void EffectSystem::Update()
         {
             mFloorTransition.active = false;
         }
+    }
+
+    if (mBannerAlert.active && (now - mBannerAlert.startTime) >= mBannerAlert.duration)
+    {
+        mBannerAlert.active = false;
     }
 
     if (mShakeDuration > 0 && (now - mShakeStartTime) < mShakeDuration)
@@ -374,7 +416,30 @@ void EffectSystem::RenderWorld(SDL_Renderer* _renderer, const SDL_Rect& _camera)
 
 void EffectSystem::RenderOverlay(SDL_Renderer* _renderer)
 {
-    if (!_renderer || !mFloorTransition.active)
+    if (!_renderer)
+    {
+        return;
+    }
+
+    if (mBannerAlert.active && mBannerAlert.duration > 0)
+    {
+        Uint32 elapsed = SDL_GetTicks() - mBannerAlert.startTime;
+        double progress = std::clamp(static_cast<double>(elapsed) / static_cast<double>(mBannerAlert.duration), 0.0, 1.0);
+        double alphaFactor = (progress < 0.7) ? 1.0 : std::clamp((1.0 - progress) / 0.3, 0.0, 1.0);
+        Uint8 textAlpha = static_cast<Uint8>(255.0 * alphaFactor);
+        Uint8 bgAlpha = static_cast<Uint8>(145.0 * alphaFactor);
+
+        SDL_SetRenderDrawBlendMode(_renderer, SDL_BLENDMODE_BLEND);
+        SDL_SetRenderDrawColor(_renderer, 80, 10, 10, bgAlpha);
+        SDL_Rect bannerRect = {0, SCREEN_HEIGHT / 2 - 44, SCREEN_WIDTH, 88};
+        SDL_RenderFillRect(_renderer, &bannerRect);
+
+        TTF_Font* bannerFont = getEffectFont(FX_FONT_SIZE_FLOOR);
+        drawOutlinedText(_renderer, bannerFont, mBannerAlert.text, SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2, mBannerAlert.color, textAlpha);
+        SDL_SetRenderDrawBlendMode(_renderer, SDL_BLENDMODE_NONE);
+    }
+
+    if (!mFloorTransition.active)
     {
         return;
     }
@@ -427,6 +492,7 @@ void EffectSystem::Reset()
     mHitFlashes.clear();
     mFaintFades.clear();
     mFloorTransition.active = false;
+    mBannerAlert.active = false;
     mShakeDuration = 0;
     mShakeIntensity = 0;
     mShakeOffset = Ivec2(0, 0);

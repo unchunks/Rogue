@@ -1,9 +1,11 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <string>
 #include <vector>
 
+#include "Gameplay/Items/ItemInventory.h"
 #include "GenerateDungeon/Enum.h"
 #include "GenerateDungeon/Mission.h"
 #include "GenerateDungeon/Player.h"
@@ -40,9 +42,14 @@ public:
 
     /// @brief 倉庫のアイテムをダンジョン所持品へ読み込む
     void loadStorageToInventory(int _inventory[ITEM_TYPE_NUMBER]) const;
+    void loadStorageToInventory(ItemInventory& _inventory) const;
 
     /// @brief 勝利を記録し、報酬・倉庫更新・自動セーブを行う
-    void recordVictory(const Mission& _mission, int _floorReached, const int _inventory[ITEM_TYPE_NUMBER]);
+    void recordVictory(const Mission& _mission, int _floorReached, const int _inventory[ITEM_TYPE_NUMBER], int _collectedCoins = 0);
+    void recordVictory(const Mission& _mission, int _floorReached, const ItemInventory& _inventory, int _collectedCoins = 0);
+
+    /// @brief あなぬけのだま等で途中脱出した際、所持品と拾得ポケを倉庫へ保存する
+    void recordEscape(const ItemInventory& _inventory, int _collectedCoins = 0);
 
     /// @brief 敗北を記録し、所持ポケ半減・自動セーブを行う
     void recordDefeat(const Mission& _mission, int _floorReached, const std::string& _reason);
@@ -57,4 +64,5 @@ private:
     size_t mSelectedIndex = 0;
     MissionResult mLastResult;
     std::string mSavePath;
+    mutable std::array<int, ITEM_TYPE_NUMBER> mStoredOverflow{};
 };

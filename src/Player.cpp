@@ -36,7 +36,35 @@ void Player::reset()
     mSpecialCooldown = 0;
     mSkillCooldowns.fill(0);
     mSturdyUsed = false;
-    mStunnedTurns = 0;
+    clearStatusConditions();
+    mBelly = BELLY_MAX;
+}
+
+void Player::setBelly(int _belly)
+{
+    if (_belly < 0)
+    {
+        mBelly = 0;
+    }
+    else if (_belly > BELLY_MAX)
+    {
+        mBelly = BELLY_MAX;
+    }
+    else
+    {
+        mBelly = _belly;
+    }
+}
+
+int Player::restoreBelly(int _amount)
+{
+    if (_amount <= 0)
+    {
+        return 0;
+    }
+    const int prev = mBelly;
+    setBelly(mBelly + _amount);
+    return mBelly - prev;
 }
 
 void Player::applyMetaStats(int _level, int _exp, int _maxHP, int _STR, int _VIT)

@@ -88,6 +88,15 @@ private:
         Uint32 fadeInMs = 0;
     };
 
+    struct BannerAlert
+    {
+        bool active = false;
+        std::string text;
+        Uint32 startTime = 0;
+        Uint32 duration = 0;
+        SDL_Color color{255, 90, 60, 255};
+    };
+
     void spawnFloatingText(const std::string& _text, Ivec2 _tilePos, SDL_Color _color, Uint32 _duration, bool _isLarge);
     void triggerShake(int _intensityPx, Uint32 _durationMs);
     bool resolveTilePos(int _tileX, int _tileY, const std::string& _name, Ivec2& _outPos, bool* _outIsPlayer = nullptr) const;
@@ -101,6 +110,7 @@ private:
     std::vector<HitFlash> mHitFlashes;
     std::vector<FaintFade> mFaintFades;
     FloorTransition mFloorTransition;
+    BannerAlert mBannerAlert;
 
     Uint32 mShakeStartTime = 0;
     Uint32 mShakeDuration = 0;

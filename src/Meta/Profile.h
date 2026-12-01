@@ -30,6 +30,7 @@ struct MissionResult
     std::string defeatReason;
 
     int coinsEarned = 0;
+    int dungeonCoinsFound = 0;
     int coinsLost = 0;
     int rankPointsEarned = 0;
     int expEarned = 0;
