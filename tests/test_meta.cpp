@@ -218,12 +218,24 @@ void test_mission_board_and_meta_session()
     assert(session.getProfile().getRank() >= RANK_BRONZE);
     assert(session.isMissionUnlocked(2));
 
-    // プレイヤーへのステータス・倉庫適用
+    // プレイヤーへのステータス・倉庫・わざ/特性カスタマイズ適用＆永続化確認
+    session.getProfile().setPlayerAbility(ABILITY_TECHNICIAN);
+    session.getProfile().setPlayerSkill(0, SKILL_FURY_SWIPES);
+    session.getProfile().setPlayerSkill(1, SKILL_FLAMETHROWER);
+    session.getProfile().setPlayerSkill(2, SKILL_EARTHQUAKE);
+    session.getProfile().setPlayerSkill(3, SKILL_HEAL_BELL);
+    assert(session.save());
+
     Player p(0, 0, PLAYER_HP, PLAYER_STR, PLAYER_VIT);
     session.applyProfileToPlayer(p);
     assert(p.level == session.getProfile().getPlayerLevel());
     assert(p.getMaxHP() == session.getProfile().getPlayerMaxHP());
     assert(p.getSTR() == session.getProfile().getPlayerSTR());
+    assert(p.getAbility() == ABILITY_TECHNICIAN);
+    assert(p.getSkillSlot(0) == SKILL_FURY_SWIPES);
+    assert(p.getSkillSlot(1) == SKILL_FLAMETHROWER);
+    assert(p.getSkillSlot(2) == SKILL_EARTHQUAKE);
+    assert(p.getSkillSlot(3) == SKILL_HEAL_BELL);
 
     int loadedInv[ITEM_TYPE_NUMBER] = {0};
     session.loadStorageToInventory(loadedInv);
@@ -235,6 +247,9 @@ void test_mission_board_and_meta_session()
     assert(session.load());
     assert(session.getProfile().getStorageCount(ITEM_HEAL_SMALL) == 2);
     assert(session.getProfile().getRank() >= RANK_BRONZE);
+    assert(session.getProfile().getPlayerAbility() == ABILITY_TECHNICIAN);
+    assert(session.getProfile().getPlayerSkill(0) == SKILL_FURY_SWIPES);
+    assert(session.getProfile().getPlayerSkill(3) == SKILL_HEAL_BELL);
 
     std::filesystem::remove(sessionPath, ec);
     std::cout << "[PASS] MissionBoard and MetaSession tests passed!" << std::endl;

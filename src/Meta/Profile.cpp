@@ -18,6 +18,8 @@ void Profile::reset()
     mMissionsFailed = 0;
     mPlayerLevel = 1;
     mPlayerExp = 0;
+    mPlayerAbility = ABILITY_BLAZE;
+    mPlayerSkills = {SKILL_TACKLE, SKILL_THUNDER_SHOCK, SKILL_THUNDERBOLT, SKILL_HEAL_PULSE};
     mStorageItems.fill(0);
 
     // 初期プロフィールから1体のパートナー（ピカチュウ）を同行させ、すぐパーティープレイできるようにする
@@ -291,6 +293,37 @@ void Profile::setPlayerLevel(int _level)
 void Profile::setPlayerExp(int _exp)
 {
     mPlayerExp = std::max(0, _exp);
+}
+
+void Profile::setPlayerAbility(ABILITY_TYPE _ability)
+{
+    const int val = static_cast<int>(_ability);
+    if (val >= 0 && val < static_cast<int>(ABILITY_TYPE_NUMBER))
+    {
+        mPlayerAbility = _ability;
+    }
+}
+
+SKILL_ID Profile::getPlayerSkill(int _slot) const
+{
+    if (_slot < 0 || _slot >= SKILL_SLOT_COUNT)
+    {
+        return SKILL_NONE;
+    }
+    return mPlayerSkills[_slot];
+}
+
+void Profile::setPlayerSkill(int _slot, SKILL_ID _skillId)
+{
+    if (_slot < 0 || _slot >= SKILL_SLOT_COUNT)
+    {
+        return;
+    }
+    const int val = static_cast<int>(_skillId);
+    if (val >= 0 && val < static_cast<int>(SKILL_ID_NUMBER))
+    {
+        mPlayerSkills[_slot] = _skillId;
+    }
 }
 
 std::vector<RosterMember> Profile::getActivePartners() const

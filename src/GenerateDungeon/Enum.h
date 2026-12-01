@@ -107,27 +107,47 @@ enum ENEMY_CLASS
 };
 
 // =========================================================================
-// P3-3 / P3-4: わざ・特性システム列挙型
+// P3-3 / P3-4: わざ・特性システム列挙型（セーブ互換のため末尾に追記）
 // =========================================================================
 enum ABILITY_TYPE
 {
     ABILITY_NONE = 0,
-    ABILITY_STURDY,      // がんじょう: 1フロア1回、致死ダメージをHP1で耐える
-    ABILITY_BLAZE,       // もうか: HP1/3未満でダメージ+50%
-    ABILITY_SWIFT,       // すばやい: 確率で追加行動
-    ABILITY_TOUGH_BODY,  // かたいからだ: 受けるダメージ20%軽減
+    ABILITY_STURDY,        // がんじょう: 1フロア1回、致死ダメージをHP1で耐える
+    ABILITY_BLAZE,         // もうか: HP1/3未満でダメージ+50%
+    ABILITY_SWIFT,         // すばやい: 確率で追加行動
+    ABILITY_TOUGH_BODY,    // かたいからだ: 受けるダメージ20%軽減
+    ABILITY_SNIPER,        // スナイパー: 急所率2倍＆会心ダメージ2.25倍
+    ABILITY_ROUGH_SKIN,    // さめはだ: 隣接攻撃を受けると最大HPの1/8反撃
+    ABILITY_POISON_POINT,  // どくのトゲ: 隣接攻撃を受けると30%で相手をどく状態
+    ABILITY_STATIC,        // せいでんき: 隣接攻撃を受けると25%で相手をしびれ状態
+    ABILITY_REGENERATOR,   // さいせいりょく: フロア移動・敵撃破時にHP15%回復
+    ABILITY_VITAL_SPIRIT,  // やるき: ねむり状態を無効化
+    ABILITY_IMMUNITY,      // めんえき: どく状態を無効化
+    ABILITY_TECHNICIAN,    // テクニシャン: 威力倍率1.3以下のわざダメージ+30%
     ABILITY_TYPE_NUMBER
 };
 
 enum SKILL_ID
 {
     SKILL_NONE = 0,
-    SKILL_TACKLE,        // たいあたり: 前方1マス、高威力 + ノックバック
-    SKILL_THUNDER_SHOCK, // でんきショック: 直線4マス + しびれ
-    SKILL_THUNDERBOLT,   // 10まんボルト: 周囲8マス全体攻撃
-    SKILL_HEAL_PULSE,    // いやしのひかり: 自身HP回復
-    SKILL_IRON_TAIL,     // アイアンテール: 前方1マス、高威力 + ノックバック
-    SKILL_DRAGON_BREATH, // りゅうのいぶき: 直線3マス + しびれ
+    SKILL_TACKLE,          // たいあたり: 前方1マス、高威力 + ノックバック
+    SKILL_THUNDER_SHOCK,   // でんきショック: 直線4マス + しびれ
+    SKILL_THUNDERBOLT,     // 10まんボルト: 周囲8マス全体攻撃
+    SKILL_HEAL_PULSE,      // いやしのひかり: 自身HP回復
+    SKILL_IRON_TAIL,       // アイアンテール: 前方1マス、高威力 + ノックバック
+    SKILL_DRAGON_BREATH,   // りゅうのいぶき: 直線3マス + しびれ
+    SKILL_FLAMETHROWER,    // かえんほうしゃ: 直線4マス貫通攻撃
+    SKILL_HYDRO_PUMP,      // ハイドロポンプ: 直線5マス貫通 + ノックバック
+    SKILL_GIGA_DRAIN,      // ギガドレイン: 前方1マス + 与ダメージ50%吸収
+    SKILL_SLEEP_POWDER,    // ねむりごな: 周囲8マスの敵をねむり状態に
+    SKILL_SLUDGE_BOMB,     // ヘドロばくだん: 直線4マス + どく状態
+    SKILL_SLASH,           // きりさく: 前方1マス、必ず会心の一撃
+    SKILL_FURY_SWIPES,     // みだれひっかき: 前方1マスに3連続攻撃
+    SKILL_EARTHQUAKE,      // じしん: 周囲2マスの広範囲攻撃
+    SKILL_ICE_BEAM,        // れいとうビーム: 直線5マス + 2ターン行動不能
+    SKILL_AGILITY,         // こうそくいどう: 自身に4ターン倍速（2回行動）
+    SKILL_DOUBLE_EDGE,     // すてみタックル: 前方1マス超威力（反動25%）
+    SKILL_HEAL_BELL,       // いやしのすず: 味方全体HP30%回復＆状態異常回復
     SKILL_ID_NUMBER
 };
 

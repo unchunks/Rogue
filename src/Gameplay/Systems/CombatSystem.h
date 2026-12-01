@@ -43,7 +43,8 @@ public:
         Character& _defender,
         double _powerMultiplier = 1.0,
         bool _allowCrit = true,
-        EventBus* _eventBus = nullptr)
+        EventBus* _eventBus = nullptr,
+        bool _forceCrit = false)
     {
         DamageResult result;
 
@@ -51,13 +52,14 @@ public:
         std::uniform_real_distribution<double> variance(DAMAGE_VARIANCE_MIN, DAMAGE_VARIANCE_MAX);
         damage = std::max(1, static_cast<int>(damage * variance(random_engine)));
 
-        result.isCrit = _allowCrit && _attacker.isCriticalHit();
+        result.isCrit = _forceCrit || (_allowCrit && (_attacker.isCriticalHit() || AbilitySystem::RollBonusCrit(_attacker)));
         if (result.isCrit)
         {
-            damage = std::max(2, static_cast<int>(damage * CRIT_DAMAGE_MULTIPLIER));
+            const double critMult = AbilitySystem::GetCritMultiplier(_attacker);
+            damage = std::max(2, static_cast<int>(damage * critMult));
         }
 
-        damage = AbilitySystem::ApplyAttackerMultiplier(_attacker, damage, result.blazeTriggered, _eventBus);
+        damage = AbilitySystem::ApplyAttackerMultiplier(_attacker, damage, result.blazeTriggered, _eventBus, _powerMultiplier);
         damage = AbilitySystem::ApplyDefenderReduction(_defender, damage, result.toughBodyTriggered, _eventBus);
 
         const int prevHp = _defender.getNowHP();
@@ -79,7 +81,15 @@ public:
         {
             if (result.isCrit)
             {
-                _eventBus->Publish(LogMessageEvent{"会心の一撃！"});
+                if (_attacker.getAbility() == ABILITY_SNIPER)
+                {
+                    _eventBus->Publish(AbilityTriggeredEvent{_attacker.getName(), ABILITY_SNIPER, AbilitySystem::GetAbilityName(ABILITY_SNIPER)});
+                    _eventBus->Publish(LogMessageEvent{"スナイパーの 会心の一撃！"});
+                }
+                else
+                {
+                    _eventBus->Publish(LogMessageEvent{"会心の一撃！"});
+                }
             }
 
             Ivec2 targetPos = _defender.getDataPos();
@@ -99,6 +109,18 @@ public:
             {
                 _eventBus->Publish(LogMessageEvent{_defender.getName() + "を倒した！"});
             }
+        }
+
+        // 接触反撃特性（さめはだ・どくのトゲ・せいでんき）
+        if (result.finalDamage > 0)
+        {
+            AbilitySystem::ApplyOnHitContact(_attacker, _defender, _eventBus);
+        }
+
+        // 敵撃破時の「さいせいりょく」
+        if (result.defenderDied && _attacker.getState() != DEAD)
+        {
+            AbilitySystem::TriggerRegenerator(_attacker, _eventBus);
         }
 
         return result;

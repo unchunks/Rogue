@@ -91,6 +91,11 @@ bool SaveManager::save(const Profile& _profile, const std::string& _filePath)
     file << "missions_failed=" << _profile.getMissionsFailed() << "\n";
     file << "player_level=" << _profile.getPlayerLevel() << "\n";
     file << "player_exp=" << _profile.getPlayerExp() << "\n";
+    file << "player_ability=" << static_cast<int>(_profile.getPlayerAbility()) << "\n";
+    for (int s = 0; s < SKILL_SLOT_COUNT; ++s)
+    {
+        file << "player_skill_" << s << "=" << static_cast<int>(_profile.getPlayerSkill(s)) << "\n";
+    }
 
     for (int i = 0; i < static_cast<int>(ITEM_TYPE_NUMBER); ++i)
     {
@@ -263,6 +268,29 @@ bool SaveManager::load(Profile& _profile, const std::string& _filePath)
                 return false;
             }
             temp.setPlayerExp(val);
+            validKeys++;
+        }
+        else if (key == "player_ability")
+        {
+            if (val < 0 || val >= static_cast<int>(ABILITY_TYPE_NUMBER))
+            {
+                _profile.reset();
+                return false;
+            }
+            temp.setPlayerAbility(static_cast<ABILITY_TYPE>(val));
+            validKeys++;
+        }
+        else if (key.rfind("player_skill_", 0) == 0)
+        {
+            int slot = -1;
+            if (!parseStrictInt(key.substr(13), slot) ||
+                slot < 0 || slot >= SKILL_SLOT_COUNT ||
+                val < 0 || val >= static_cast<int>(SKILL_ID_NUMBER))
+            {
+                _profile.reset();
+                return false;
+            }
+            temp.setPlayerSkill(slot, static_cast<SKILL_ID>(val));
             validKeys++;
         }
         else if (key.rfind("item_", 0) == 0)

@@ -82,7 +82,9 @@ void Home::OnEnter()
 {
     mFeedbackMessage.clear();
     mPartyMenuMessage.clear();
+    mLoadoutMessage.clear();
     mPartyMenuOpen = false;
+    mLoadoutMenuOpen = false;
     mDungeonButton.release();
 }
 
@@ -218,11 +220,92 @@ void Home::handlePartyMenuInput(const SDL_Event& _event)
     }
 }
 
+void Home::handleLoadoutMenuInput(const SDL_Event& _event)
+{
+    if (_event.type != SDL_KEYDOWN)
+    {
+        return;
+    }
+
+    auto& meta = MetaSession::Instance();
+    auto& profile = meta.getProfile();
+    constexpr int ROW_COUNT = 1 + SKILL_SLOT_COUNT; // 0: 特性, 1..4: わざスロット
+
+    auto cycleSelection = [&](int _delta) {
+        if (mLoadoutCursor == 0)
+        {
+            const int total = static_cast<int>(ABILITY_TYPE_NUMBER) - 1; // ABILITY_STURDY .. last
+            int idx = static_cast<int>(profile.getPlayerAbility()) - 1;
+            if (idx < 0 || idx >= total) idx = 0;
+            idx = (idx + _delta + total) % total;
+            const auto nextAbility = static_cast<ABILITY_TYPE>(idx + 1);
+            profile.setPlayerAbility(nextAbility);
+            meta.save();
+            mLoadoutMessage = "リーダーの特性を「" + AbilitySystem::GetAbilityName(nextAbility) + "」に変更した！";
+        }
+        else
+        {
+            const int slot = mLoadoutCursor - 1;
+            const int total = static_cast<int>(SKILL_ID_NUMBER) - 1; // SKILL_TACKLE .. last
+            int idx = static_cast<int>(profile.getPlayerSkill(slot)) - 1;
+            if (idx < 0 || idx >= total) idx = 0;
+            idx = (idx + _delta + total) % total;
+            const auto nextSkill = static_cast<SKILL_ID>(idx + 1);
+            profile.setPlayerSkill(slot, nextSkill);
+            meta.save();
+            mLoadoutMessage = "スロット[" + std::to_string(slot + 1) + "]に「" + SkillDatabase::Get(nextSkill).name + "」をセットした！";
+        }
+        if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+    };
+
+    switch (_event.key.keysym.sym)
+    {
+    case SDLK_UP:
+    case SDLK_w:
+        mLoadoutCursor = (mLoadoutCursor - 1 + ROW_COUNT) % ROW_COUNT;
+        mLoadoutMessage.clear();
+        if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+        break;
+    case SDLK_DOWN:
+    case SDLK_s:
+        mLoadoutCursor = (mLoadoutCursor + 1) % ROW_COUNT;
+        mLoadoutMessage.clear();
+        if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+        break;
+    case SDLK_LEFT:
+    case SDLK_a:
+        cycleSelection(-1);
+        break;
+    case SDLK_RIGHT:
+    case SDLK_d:
+    case SDLK_RETURN:
+    case SDLK_SPACE:
+    case SDLK_z:
+        cycleSelection(1);
+        break;
+    case SDLK_k:
+    case SDLK_ESCAPE:
+    case SDLK_x:
+        mLoadoutMenuOpen = false;
+        mLoadoutMessage.clear();
+        meta.save();
+        if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+        break;
+    default:
+        break;
+    }
+}
+
 void Home::Input(SDL_Event event)
 {
     if (mPartyMenuOpen)
     {
         handlePartyMenuInput(event);
+        return;
+    }
+    if (mLoadoutMenuOpen)
+    {
+        handleLoadoutMenuInput(event);
         return;
     }
 
@@ -235,6 +318,12 @@ void Home::Input(SDL_Event event)
             mPartyMenuMessage.clear();
             mPartyCursor = 0;
             mPartyScroll = 0;
+            if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+            break;
+        case SDLK_k:
+            mLoadoutMenuOpen = true;
+            mLoadoutMessage.clear();
+            mLoadoutCursor = 0;
             if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
             break;
         case SDLK_UP:
@@ -366,16 +455,17 @@ void Home::Output()
         SDL_SetRenderDrawColor(gRenderer, 80, 115, 170, 255);
         SDL_RenderDrawRect(gRenderer, &guideBox);
 
-        renderText(gRenderer, bodyFont, "【操作ガイド】", 34, 164, goldColor);
-        renderText(gRenderer, bodyFont, "↑ / ↓ : 依頼選択", 34, 200, whiteColor);
-        renderText(gRenderer, bodyFont, "1 - 4 : 直接選択", 34, 232, whiteColor);
-        renderText(gRenderer, bodyFont, "P     : なかま編成", 34, 264, cyanColor);
-        renderText(gRenderer, bodyFont, "Enter : 任務開始", 34, 296, whiteColor);
-        renderText(gRenderer, bodyFont, "Esc   : 終了(自動保存)", 34, 328, subColor);
+        renderText(gRenderer, bodyFont, "【操作ガイド】", 34, 160, goldColor);
+        renderText(gRenderer, bodyFont, "↑ / ↓ : 依頼選択", 34, 192, whiteColor);
+        renderText(gRenderer, bodyFont, "1 - 4 : 直接選択", 34, 220, whiteColor);
+        renderText(gRenderer, bodyFont, "P     : なかま編成", 34, 248, cyanColor);
+        renderText(gRenderer, bodyFont, "K     : わざ・特性", 34, 276, greenColor);
+        renderText(gRenderer, bodyFont, "Enter : 任務開始", 34, 304, whiteColor);
+        renderText(gRenderer, bodyFont, "Esc   : 終了(自動保存)", 34, 332, subColor);
 
         if (!mFeedbackMessage.empty())
         {
-            renderText(gRenderer, bodyFont, mFeedbackMessage, 30, 362, warnColor);
+            renderText(gRenderer, bodyFont, mFeedbackMessage, 30, 364, warnColor);
         }
 
         // 3. ミッション依頼ボード（右側）
@@ -486,6 +576,94 @@ void Home::Output()
     {
         renderPartyMenu(bodyFont, headFont);
     }
+    else if (mLoadoutMenuOpen)
+    {
+        renderLoadoutMenu(bodyFont, headFont);
+    }
+}
+
+void Home::renderLoadoutMenu(TTF_Font* _bodyFont, TTF_Font* _headFont) const
+{
+    if (!gRenderer || !_bodyFont)
+    {
+        return;
+    }
+
+    const Profile& profile = MetaSession::Instance().getProfile();
+
+    SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(gRenderer, 0, 0, 0, 165);
+    SDL_Rect dimRect = {0, 0, SCREEN_WIDTH, SCREEN_HEIGHT};
+    SDL_RenderFillRect(gRenderer, &dimRect);
+
+    SDL_Rect modal = {74, 62, SCREEN_WIDTH - 148, SCREEN_HEIGHT - 124};
+    SDL_SetRenderDrawColor(gRenderer, 18, 26, 40, 246);
+    SDL_RenderFillRect(gRenderer, &modal);
+    SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_NONE);
+    SDL_SetRenderDrawColor(gRenderer, 120, 235, 165, 255);
+    SDL_RenderDrawRect(gRenderer, &modal);
+
+    const SDL_Color gold = {255, 215, 0, 255};
+    const SDL_Color cyan = {130, 225, 255, 255};
+    const SDL_Color white = {255, 255, 255, 255};
+    const SDL_Color sub = {190, 205, 225, 255};
+    const SDL_Color green = {120, 245, 155, 255};
+
+    renderText(gRenderer, _headFont ? _headFont : _bodyFont,
+        "【リーダー わざ・特性カスタム】 (全18わざ / 全12特性)", modal.x + 22, modal.y + 14, gold);
+
+    // Row 0: 特性
+    {
+        const bool selected = (mLoadoutCursor == 0);
+        const ABILITY_TYPE ab = profile.getPlayerAbility();
+        SDL_Rect row = {modal.x + 22, modal.y + 62, modal.w - 44, 68};
+        SDL_SetRenderDrawColor(gRenderer, selected ? 42 : 28, selected ? 74 : 36, selected ? 68 : 52, 255);
+        SDL_RenderFillRect(gRenderer, &row);
+        SDL_SetRenderDrawColor(gRenderer, selected ? 255 : 80, selected ? 215 : 115, selected ? 0 : 155, 255);
+        SDL_RenderDrawRect(gRenderer, &row);
+
+        const std::string header =
+            std::string(selected ? "▶ " : "   ") +
+            "特性 :  ◀ " + AbilitySystem::GetAbilityName(ab) + " ▶";
+        renderText(gRenderer, _bodyFont, header, row.x + 14, row.y + 8, selected ? gold : green);
+        renderText(gRenderer, _bodyFont, AbilitySystem::GetAbilityDescription(ab), row.x + 36, row.y + 38, sub);
+    }
+
+    // Rows 1..4: わざスロット 0..3
+    for (int slot = 0; slot < SKILL_SLOT_COUNT; ++slot)
+    {
+        const bool selected = (mLoadoutCursor == slot + 1);
+        const SKILL_ID sid = profile.getPlayerSkill(slot);
+        const SkillData& data = SkillDatabase::Get(sid);
+
+        SDL_Rect row = {modal.x + 22, modal.y + 142 + slot * 74, modal.w - 44, 66};
+        SDL_SetRenderDrawColor(gRenderer, selected ? 42 : 28, selected ? 66 : 36, selected ? 108 : 52, 255);
+        SDL_RenderFillRect(gRenderer, &row);
+        SDL_SetRenderDrawColor(gRenderer, selected ? 255 : 80, selected ? 215 : 105, selected ? 0 : 145, 255);
+        SDL_RenderDrawRect(gRenderer, &row);
+
+        std::string powerStr = (data.powerMultiplier > 0.0)
+            ? ("威力x" + std::to_string(static_cast<int>(data.powerMultiplier * 100)) + "%")
+            : "補助・回復";
+        const std::string title =
+            std::string(selected ? "▶ " : "   ") +
+            "わざ[" + std::to_string(slot + 1) + "] :  ◀ " + data.name + " ▶";
+        const std::string metaStr =
+            "[" + SkillDatabase::GetShapeLabel(data.shape, data.range) +
+            " / " + powerStr + " / CD:" + std::to_string(data.cooldown) + "T]";
+
+        renderText(gRenderer, _bodyFont, title, row.x + 14, row.y + 8, selected ? gold : white);
+        renderText(gRenderer, _bodyFont, metaStr, row.x + 380, row.y + 8, cyan);
+        renderText(gRenderer, _bodyFont, data.description, row.x + 36, row.y + 36, sub);
+    }
+
+    if (!mLoadoutMessage.empty())
+    {
+        renderText(gRenderer, _bodyFont, mLoadoutMessage, modal.x + 24, modal.y + modal.h - 62, gold);
+    }
+    renderText(gRenderer, _bodyFont,
+        "[↑/↓]枠えらぶ   [←/→/Enter]わざ・特性変更   [K/Esc]保存して閉じる",
+        modal.x + 24, modal.y + modal.h - 32, cyan);
 }
 
 void Home::renderPartyMenu(TTF_Font* _bodyFont, TTF_Font* _headFont) const

@@ -164,6 +164,60 @@ void TurnSystem::Update(
                 if (enemy.getState() != DEAD)
                 {
                     enemy.tickSpecialCooldown();
+                    if (enemy.tickPoison())
+                    {
+                        const int pDmg = enemy.applyDirectDamage(TRAP_POISON_DAMAGE, false);
+                        if (eventBus && pDmg > 0)
+                        {
+                            const Ivec2 ePos = enemy.getDataPos();
+                            eventBus->Publish(CombatEvent{
+                                "どく",
+                                enemy.getName(),
+                                pDmg,
+                                enemy.getState() == DEAD,
+                                false,
+                                false,
+                                ePos.x,
+                                ePos.y
+                            });
+                            eventBus->Publish(LogMessageEvent{
+                                enemy.getName() + "は どくで " + std::to_string(pDmg) + "のダメージを受けた！"
+                            });
+                            if (enemy.getState() == DEAD)
+                            {
+                                eventBus->Publish(LogMessageEvent{enemy.getName() + "を倒した！"});
+                            }
+                        }
+                    }
+                }
+            }
+
+            // パートナーのどくダメージ処理
+            if (partners != nullptr)
+            {
+                for (auto& partner : *partners)
+                {
+                    if (partner.getState() != DEAD && partner.tickPoison())
+                    {
+                        const int pDmg = partner.applyDirectDamage(TRAP_POISON_DAMAGE, false);
+                        if (eventBus && pDmg > 0)
+                        {
+                            const Ivec2 pPos = partner.getDataPos();
+                            eventBus->Publish(CombatEvent{
+                                "どく",
+                                partner.getName(),
+                                pDmg,
+                                partner.getState() == DEAD,
+                                false,
+                                true,
+                                pPos.x,
+                                pPos.y
+                            });
+                            eventBus->Publish(LogMessageEvent{
+                                partner.getName() + "は どくで " + std::to_string(pDmg) + "のダメージを受けた！"
+                            });
+                        }
+                    }
                 }
             }
 

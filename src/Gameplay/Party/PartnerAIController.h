@@ -47,8 +47,8 @@ public:
     /// @brief パートナー1体の行動を実行する（ワナは踏まない）
     static void UpdatePartner(
         Partner& _partner,
-        const Player& _leader,
-        const std::vector<Partner>& _allPartners,
+        Player& _leader,
+        std::vector<Partner>& _allPartners,
         std::vector<Enemy>& _enemies,
         const CELL_TYPE _floor[FLOOR_H][FLOOR_W],
         EventBus* _eventBus = nullptr

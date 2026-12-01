@@ -566,6 +566,10 @@ void Character::tickSpeedBoost()
 
 void Character::applySleep(int _turns)
 {
+    if (mAbility == ABILITY_VITAL_SPIRIT)
+    {
+        return;
+    }
     if (_turns > mSleepTurns)
     {
         mSleepTurns = _turns;
@@ -584,6 +588,10 @@ bool Character::consumeSleep()
 
 void Character::applyPoison(int _turns)
 {
+    if (mAbility == ABILITY_IMMUNITY)
+    {
+        return;
+    }
     if (_turns > mPoisonTurns)
     {
         mPoisonTurns = _turns;

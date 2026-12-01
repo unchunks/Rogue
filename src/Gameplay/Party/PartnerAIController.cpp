@@ -147,7 +147,7 @@ PartnerDecision PartnerAIController::DecideAction(
 
     const Ivec2 pos = _partner.getDataPos();
 
-    // 1. 自己回復わざ（HP50%未満かつ使用可能な場合）
+    // 1. 回復・補助わざ（HP50%未満、または状態異常の味方がいる場合）
     for (int slot = 0; slot < 2; ++slot)
     {
         const SKILL_ID skillId = _partner.getSkillSlot(slot);
@@ -166,6 +166,21 @@ PartnerDecision PartnerAIController::DecideAction(
                 return decision;
             }
         }
+        else if (skill.shape == SkillShape::PARTY_HEAL && skill.effect == SkillEffect::HEAL_PARTY)
+        {
+            const bool leaderNeedsHelp =
+                (_leader.getState() != DEAD) &&
+                (_leader.getNowHP() * 2 < _leader.getMaxHP() || _leader.isPoisoned() || _leader.isSleeping() || _leader.isStunned());
+            const bool selfNeedsHelp =
+                (_partner.getNowHP() * 2 < _partner.getMaxHP() || _partner.isPoisoned());
+            if (leaderNeedsHelp || selfNeedsHelp)
+            {
+                decision.action = PartnerAction::SKILL;
+                decision.skillSlot = slot;
+                decision.dir = _partner.getDir();
+                return decision;
+            }
+        }
     }
 
     // 2. 射程内に敵がいる場合、確率でわざを使用
@@ -177,7 +192,7 @@ PartnerDecision PartnerAIController::DecideAction(
             continue;
         }
         const SkillData& skill = SkillDatabase::Get(skillId);
-        if (skill.shape == SkillShape::SELF)
+        if (skill.shape == SkillShape::PARTY_HEAL)
         {
             continue;
         }
@@ -185,7 +200,21 @@ PartnerDecision PartnerAIController::DecideAction(
         bool inRange = false;
         DIRECTION skillDir = _partner.getDir();
 
-        if (skill.shape == SkillShape::FRONT_TILE)
+        if (skill.shape == SkillShape::SELF)
+        {
+            if (skill.effect == SkillEffect::SPEED_UP && !_partner.isSpeedBoosted())
+            {
+                for (const auto& enemy : _enemies)
+                {
+                    if (enemy.getState() != DEAD && pos.manhattan(enemy.getDataPos()) <= 3)
+                    {
+                        inRange = true;
+                        break;
+                    }
+                }
+            }
+        }
+        else if (skill.shape == SkillShape::FRONT_TILE)
         {
             for (const auto& enemy : _enemies)
             {
@@ -197,8 +226,9 @@ PartnerDecision PartnerAIController::DecideAction(
                 }
             }
         }
-        else if (skill.shape == SkillShape::ADJACENT_ALL)
+        else if (skill.shape == SkillShape::ADJACENT_ALL || skill.shape == SkillShape::TWO_TILE_RADIUS)
         {
+            const int radius = (skill.shape == SkillShape::TWO_TILE_RADIUS) ? 2 : 1;
             for (const auto& enemy : _enemies)
             {
                 if (enemy.getState() == DEAD)
@@ -207,7 +237,7 @@ PartnerDecision PartnerAIController::DecideAction(
                 }
                 const int dx = std::abs(enemy.getDataPos().x - pos.x);
                 const int dy = std::abs(enemy.getDataPos().y - pos.y);
-                if (dx <= 1 && dy <= 1 && (dx + dy) > 0)
+                if (dx <= radius && dy <= radius && (dx + dy) > 0)
                 {
                     inRange = true;
                     skillDir = directionTo(pos, enemy.getDataPos());
@@ -215,7 +245,7 @@ PartnerDecision PartnerAIController::DecideAction(
                 }
             }
         }
-        else if (skill.shape == SkillShape::LINE)
+        else if (skill.shape == SkillShape::LINE || skill.shape == SkillShape::LINE_PIERCE)
         {
             inRange = hasLineTarget(pos, skill.range, _enemies, _floor, skillDir);
         }
@@ -329,8 +359,8 @@ PartnerDecision PartnerAIController::DecideAction(
 
 void PartnerAIController::UpdatePartner(
     Partner& _partner,
-    const Player& _leader,
-    const std::vector<Partner>& _allPartners,
+    Player& _leader,
+    std::vector<Partner>& _allPartners,
     std::vector<Enemy>& _enemies,
     const CELL_TYPE _floor[FLOOR_H][FLOOR_W],
     EventBus* _eventBus)
@@ -398,7 +428,15 @@ void PartnerAIController::UpdatePartner(
         if (Enemy* target = findAliveEnemyAt(decision.targetTile, _enemies))
         {
             CombatSystem::ExecuteAttack(_partner, *target, _eventBus);
-            if (target->getState() != DEAD && AbilitySystem::RollSwiftExtraAction(_partner))
+            if (target->getState() != DEAD && _partner.isSpeedBoosted())
+            {
+                if (_eventBus)
+                {
+                    _eventBus->Publish(LogMessageEvent{_partner.getName() + "は ばいそくで 連続攻撃した！"});
+                }
+                CombatSystem::ExecuteAttack(_partner, *target, _eventBus);
+            }
+            else if (target->getState() != DEAD && AbilitySystem::RollSwiftExtraAction(_partner))
             {
                 if (_eventBus)
                 {
@@ -437,4 +475,8 @@ void PartnerAIController::UpdatePartner(
 
     _partner.isMoved = false;
     _partner.tickSpecialCooldown();
+    if (_partner.isSpeedBoosted() && decision.action != PartnerAction::SKILL)
+    {
+        _partner.tickSpeedBoost();
+    }
 }

@@ -656,6 +656,16 @@ void Dungeon::InitDungeon()
     // P2: 生存パートナーをリーダーの近くに配置
     placePartnersNearLeader(data_pos);
 
+    // P3-4: 階層移動時の「さいせいりょく」発動
+    if (floor_num > 1)
+    {
+        AbilitySystem::TriggerRegenerator(player, &mEventBus);
+        for (auto& partner : mPartners)
+        {
+            AbilitySystem::TriggerRegenerator(partner, &mEventBus);
+        }
+    }
+
     // 敵の初期化（P0-5: 階層ごとの構成）
     spawnFloorEnemies();
 

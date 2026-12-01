@@ -15,9 +15,9 @@ PartnerSpeciesInfo Partner::GetSpeciesInfo(PARTNER_SPECIES _species)
             95,
             16,
             18,
-            ABILITY_TOUGH_BODY,
-            SKILL_TACKLE,
-            SKILL_HEAL_PULSE,
+            ABILITY_IMMUNITY,
+            SKILL_GIGA_DRAIN,
+            SKILL_SLEEP_POWDER,
             SDL_Color{120, 240, 140, 255}
         };
     case SPECIES_CHARMANDER:
@@ -28,8 +28,8 @@ PartnerSpeciesInfo Partner::GetSpeciesInfo(PARTNER_SPECIES _species)
             21,
             14,
             ABILITY_BLAZE,
-            SKILL_TACKLE,
-            SKILL_DRAGON_BREATH,
+            SKILL_FLAMETHROWER,
+            SKILL_SLASH,
             SDL_Color{255, 145, 95, 255}
         };
     case SPECIES_SQUIRTLE:
@@ -40,8 +40,8 @@ PartnerSpeciesInfo Partner::GetSpeciesInfo(PARTNER_SPECIES _species)
             17,
             20,
             ABILITY_STURDY,
-            SKILL_TACKLE,
-            SKILL_IRON_TAIL,
+            SKILL_HYDRO_PUMP,
+            SKILL_HEAL_BELL,
             SDL_Color{120, 200, 255, 255}
         };
     case SPECIES_EEVEE:
@@ -51,9 +51,9 @@ PartnerSpeciesInfo Partner::GetSpeciesInfo(PARTNER_SPECIES _species)
             90,
             18,
             17,
-            ABILITY_SWIFT,
-            SKILL_TACKLE,
-            SKILL_IRON_TAIL,
+            ABILITY_TECHNICIAN,
+            SKILL_FURY_SWIPES,
+            SKILL_AGILITY,
             SDL_Color{235, 195, 145, 255}
         };
     case SPECIES_PIKACHU:
@@ -64,7 +64,7 @@ PartnerSpeciesInfo Partner::GetSpeciesInfo(PARTNER_SPECIES _species)
             85,
             19,
             15,
-            ABILITY_SWIFT,
+            ABILITY_STATIC,
             SKILL_THUNDER_SHOCK,
             SKILL_THUNDERBOLT,
             SDL_Color{255, 235, 95, 255}

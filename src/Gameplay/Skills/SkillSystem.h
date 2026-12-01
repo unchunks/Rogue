@@ -23,15 +23,15 @@ public:
         std::vector<Enemy>& _enemies,
         const CELL_TYPE _floor[FLOOR_H][FLOOR_W],
         EventBus* _eventBus = nullptr,
-        const std::vector<Partner>* _partners = nullptr
+        std::vector<Partner>* _partners = nullptr
     );
 
     /// @brief 味方（リーダーまたはパートナー）が指定スロットのわざを実行する
     static bool ExecuteAllySkill(
         int _slotIndex,
         Character& _user,
-        const Character& _leader,
-        const std::vector<Partner>* _partners,
+        Character& _leader,
+        std::vector<Partner>* _partners,
         std::vector<Enemy>& _enemies,
         const CELL_TYPE _floor[FLOOR_H][FLOOR_W],
         EventBus* _eventBus = nullptr,

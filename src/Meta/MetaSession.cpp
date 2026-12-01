@@ -98,6 +98,11 @@ void MetaSession::applyProfileToPlayer(Player& _player) const
         mProfile.getPlayerSTR(),
         mProfile.getPlayerVIT()
     );
+    _player.setAbility(mProfile.getPlayerAbility());
+    for (int slot = 0; slot < SKILL_SLOT_COUNT; ++slot)
+    {
+        _player.setSkillSlot(slot, mProfile.getPlayerSkill(slot));
+    }
 }
 
 std::vector<Partner> MetaSession::createActivePartners(const std::vector<SDL_Rect>& _spriteClips) const

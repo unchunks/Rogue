@@ -33,6 +33,8 @@ private:
     void tryStartSelectedMission();
     void handlePartyMenuInput(const SDL_Event& _event);
     void renderPartyMenu(TTF_Font* _bodyFont, TTF_Font* _headFont) const;
+    void handleLoadoutMenuInput(const SDL_Event& _event);
+    void renderLoadoutMenu(TTF_Font* _bodyFont, TTF_Font* _headFont) const;
 
     Button mDungeonButton;
 
@@ -47,4 +49,7 @@ private:
     int mPartyCursor = 0;
     int mPartyScroll = 0;
     std::string mPartyMenuMessage;
+    bool mLoadoutMenuOpen = false;
+    int mLoadoutCursor = 0; // 0: 特性, 1..4: わざスロット 0..3
+    std::string mLoadoutMessage;
 };

@@ -111,6 +111,13 @@ public:
     void setPlayerLevel(int _level);
     void setPlayerExp(int _exp);
 
+    // リーダーのわざ・特性カスタマイズ
+    ABILITY_TYPE getPlayerAbility() const { return mPlayerAbility; }
+    void setPlayerAbility(ABILITY_TYPE _ability);
+    SKILL_ID getPlayerSkill(int _slot) const;
+    void setPlayerSkill(int _slot, SKILL_ID _skillId);
+    const std::array<SKILL_ID, SKILL_SLOT_COUNT>& getPlayerSkills() const { return mPlayerSkills; }
+
     // P2: 仲間ロスター・アクティブパーティー管理
     const std::vector<RosterMember>& getRoster() const { return mRoster; }
     const std::vector<int>& getActivePartnerIndices() const { return mActivePartnerIndices; }
@@ -132,6 +139,10 @@ private:
     int mMissionsFailed = 0;
     int mPlayerLevel = 1;
     int mPlayerExp = 0;
+    ABILITY_TYPE mPlayerAbility = ABILITY_BLAZE;
+    std::array<SKILL_ID, SKILL_SLOT_COUNT> mPlayerSkills{
+        SKILL_TACKLE, SKILL_THUNDER_SHOCK, SKILL_THUNDERBOLT, SKILL_HEAL_PULSE
+    };
     std::array<int, ITEM_TYPE_NUMBER> mStorageItems{};
     std::vector<RosterMember> mRoster;
     std::vector<int> mActivePartnerIndices;

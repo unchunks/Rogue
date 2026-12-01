@@ -208,21 +208,41 @@ void TrapSystem::triggerTrapEffect(
     switch (_trap.getType())
     {
     case TRAP_POISON:
-        _player.applyPoison(TRAP_POISON_TURNS);
-        if (_eventBus)
+        if (_player.getAbility() == ABILITY_IMMUNITY)
         {
-            _eventBus->Publish(LogMessageEvent{"どくを うけてしまった！"});
+            if (_eventBus)
+            {
+                _eventBus->Publish(LogMessageEvent{"しかし めんえきで どくを防いだ！"});
+            }
+        }
+        else
+        {
+            _player.applyPoison(TRAP_POISON_TURNS);
+            if (_eventBus)
+            {
+                _eventBus->Publish(LogMessageEvent{"どくを うけてしまった！"});
+            }
         }
         break;
 
     case TRAP_SLEEP:
     {
-        const int span = std::max(1, TRAP_SLEEP_MAX_TURNS - TRAP_SLEEP_MIN_TURNS + 1);
-        const int turns = TRAP_SLEEP_MIN_TURNS + (random_num(random_engine) % span);
-        _player.applySleep(turns);
-        if (_eventBus)
+        if (_player.getAbility() == ABILITY_VITAL_SPIRIT)
         {
-            _eventBus->Publish(LogMessageEvent{"ねむくなって しまった！"});
+            if (_eventBus)
+            {
+                _eventBus->Publish(LogMessageEvent{"しかし やるきで ねむりを防いだ！"});
+            }
+        }
+        else
+        {
+            const int span = std::max(1, TRAP_SLEEP_MAX_TURNS - TRAP_SLEEP_MIN_TURNS + 1);
+            const int turns = TRAP_SLEEP_MIN_TURNS + (random_num(random_engine) % span);
+            _player.applySleep(turns);
+            if (_eventBus)
+            {
+                _eventBus->Publish(LogMessageEvent{"ねむくなって しまった！"});
+            }
         }
         break;
     }

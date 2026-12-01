@@ -169,7 +169,16 @@ void EnemyAIController::HandleFoundState(
     if (enemy.adjacent(*target) != NO_DIRECTION)
     {
         CombatSystem::ExecuteAttack(enemy, *target, eventBus);
-        if (target->getState() != DEAD && AbilitySystem::RollSwiftExtraAction(enemy))
+        if (target->getState() != DEAD && enemy.isSpeedBoosted())
+        {
+            if (eventBus)
+            {
+                eventBus->Publish(LogMessageEvent{enemy.getName() + "は ばいそくで 連続攻撃した！"});
+            }
+            CombatSystem::ExecuteAttack(enemy, *target, eventBus);
+            enemy.tickSpeedBoost();
+        }
+        else if (target->getState() != DEAD && AbilitySystem::RollSwiftExtraAction(enemy))
         {
             if (eventBus)
             {

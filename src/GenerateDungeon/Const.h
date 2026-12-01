@@ -146,8 +146,24 @@ constexpr int SKILL_SLOT_COUNT = 4;
 constexpr double ABILITY_BLAZE_MULTIPLIER = 1.5;
 constexpr double ABILITY_TOUGH_BODY_MULTIPLIER = 0.8;
 constexpr int ABILITY_SWIFT_CHANCE_PERCENT = 25;
+constexpr double ABILITY_SNIPER_CRIT_MULTIPLIER = 2.25;
+constexpr int ABILITY_ROUGH_SKIN_DIVISOR = 8;
+constexpr int ABILITY_POISON_POINT_CHANCE_PERCENT = 30;
+constexpr int ABILITY_POISON_POINT_TURNS = 4;
+constexpr int ABILITY_STATIC_CHANCE_PERCENT = 25;
+constexpr int ABILITY_STATIC_TURNS = 1;
+constexpr int ABILITY_REGENERATOR_HEAL_PERCENT = 15;
+constexpr double ABILITY_TECHNICIAN_POWER_THRESHOLD = 1.3;
+constexpr double ABILITY_TECHNICIAN_MULTIPLIER = 1.3;
 constexpr int ENEMY_SKILL_USE_CHANCE_PERCENT = 35;
 constexpr int SKILL_HEAL_PERCENT = 40;
+constexpr int SKILL_HEAL_BELL_PERCENT = 30;
+constexpr int SKILL_DRAIN_PERCENT = 50;
+constexpr int SKILL_RECOIL_PERCENT = 25;
+constexpr int SKILL_FURY_HITS = 3;
+constexpr int SKILL_AGILITY_TURNS = 4;
+constexpr int SKILL_SLEEP_POWDER_TURNS = 3;
+constexpr int SKILL_SLUDGE_POISON_TURNS = 5;
 
 // =========================================================================
 // P6-2 / P6-4: 視覚演出・音響システム定数

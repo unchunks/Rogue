@@ -371,6 +371,127 @@ void test_p3_skills_and_abilities()
     std::cout << "[PASS] P3-3 Skills and P3-4 Abilities tests passed!" << std::endl;
 }
 
+void test_expanded_skills_and_abilities()
+{
+    std::cout << "Testing Expanded 18 Skills and 12 Abilities..." << std::endl;
+
+    // 1. 全18わざ・全12特性の定義と説明文が埋まっていること
+    assert(static_cast<int>(SKILL_ID_NUMBER) == 19); // SKILL_NONE + 18 moves
+    for (int i = 1; i < static_cast<int>(SKILL_ID_NUMBER); ++i)
+    {
+        const SkillData& s = SkillDatabase::Get(static_cast<SKILL_ID>(i));
+        assert(s.id == static_cast<SKILL_ID>(i));
+        assert(!s.name.empty());
+        assert(!s.description.empty());
+    }
+    assert(static_cast<int>(ABILITY_TYPE_NUMBER) == 13); // ABILITY_NONE + 12 abilities
+    for (int i = 1; i < static_cast<int>(ABILITY_TYPE_NUMBER); ++i)
+    {
+        const auto ab = static_cast<ABILITY_TYPE>(i);
+        assert(!AbilitySystem::GetAbilityName(ab).empty());
+        assert(!AbilitySystem::GetAbilityDescription(ab).empty());
+    }
+
+    CELL_TYPE dungeon[FLOOR_H][FLOOR_W];
+    for (int y = 0; y < FLOOR_H; ++y)
+    {
+        for (int x = 0; x < FLOOR_W; ++x)
+        {
+            dungeon[y][x] = FLOOR;
+        }
+    }
+
+    // 2. テクニシャン (+30% for powerMultiplier <= 1.3, not for 1.5)
+    Player techHero(0, 0, 100, 20, 20);
+    techHero.setAbility(ABILITY_TECHNICIAN);
+    bool trig = false;
+    assert(AbilitySystem::ApplyAttackerMultiplier(techHero, 20, trig, nullptr, 1.0) == 26);
+    assert(trig);
+    assert(AbilitySystem::ApplyAttackerMultiplier(techHero, 20, trig, nullptr, 1.5) == 20);
+    assert(!trig);
+
+    // 3. スナイパー倍率 (2.25倍) & めんえき / やるき無効化
+    Player sniper(0, 0, 100, 20, 20);
+    sniper.setAbility(ABILITY_SNIPER);
+    assert(AbilitySystem::GetCritMultiplier(sniper) == ABILITY_SNIPER_CRIT_MULTIPLIER);
+
+    Player immuneHero(0, 0, 100, 20, 20);
+    immuneHero.setAbility(ABILITY_IMMUNITY);
+    immuneHero.applyPoison(5);
+    assert(!immuneHero.isPoisoned());
+
+    Player vitalHero(0, 0, 100, 20, 20);
+    vitalHero.setAbility(ABILITY_VITAL_SPIRIT);
+    vitalHero.applySleep(3);
+    assert(!vitalHero.isSleeping());
+
+    // 4. さめはだ（隣接反撃）＆ さいせいりょく（15%回復）
+    Player attacker(0, 0, 100, 20, 20);
+    attacker.setDataPos(Ivec2(10, 10));
+    Enemy roughEnemy(GURI, 0);
+    roughEnemy.setAbility(ABILITY_ROUGH_SKIN);
+    roughEnemy.setDataPos(Ivec2(10, 11));
+    const int hpBeforeReflect = attacker.getNowHP();
+    AbilitySystem::ApplyOnHitContact(attacker, roughEnemy, nullptr);
+    assert(attacker.getNowHP() == hpBeforeReflect - (100 / ABILITY_ROUGH_SKIN_DIVISOR));
+
+    attacker.setAbility(ABILITY_REGENERATOR);
+    attacker.setNowHP(50);
+    const int regen = AbilitySystem::TriggerRegenerator(attacker, nullptr);
+    assert(regen == 15);
+    assert(attacker.getNowHP() == 65);
+
+    // 5. 直線貫通（かえんほうしゃ）で2体同時命中
+    Player caster(0, 0, 100, 25, 20);
+    caster.setAbility(ABILITY_NONE);
+    caster.setDataPos(Ivec2(10, 10));
+    caster.setDir(RIGHT);
+    caster.setSkillSlot(0, SKILL_FLAMETHROWER);
+
+    std::vector<Enemy> enemies;
+    enemies.emplace_back(YUMMY, 0);
+    enemies[0].setDataPos(Ivec2(11, 10));
+    enemies.emplace_back(YUMMY, 1);
+    enemies[1].setDataPos(Ivec2(13, 10));
+    assert(SkillSystem::ExecutePlayerSkill(0, caster, enemies, dungeon, nullptr));
+    assert(enemies[0].getNowHP() < enemies[0].getMaxHP());
+    assert(enemies[1].getNowHP() < enemies[1].getMaxHP());
+
+    // 6. 広範囲（じしん: 2マス範囲）・ドレイン（ギガドレイン）・確定急所（きりさく）・倍速（こうそくいどう）
+    enemies.emplace_back(YUMMY, 2);
+    enemies[2].setDataPos(Ivec2(12, 12)); // 2マス斜め
+    caster.setSkillSlot(1, SKILL_EARTHQUAKE);
+    assert(SkillSystem::ExecutePlayerSkill(1, caster, enemies, dungeon, nullptr));
+    assert(enemies[2].getNowHP() < enemies[2].getMaxHP());
+
+    caster.setNowHP(50);
+    caster.setSkillSlot(2, SKILL_GIGA_DRAIN);
+    caster.setDir(RIGHT);
+    assert(SkillSystem::ExecutePlayerSkill(2, caster, enemies, dungeon, nullptr));
+    assert(caster.getNowHP() > 50);
+
+    caster.setSkillSlot(3, SKILL_AGILITY);
+    assert(SkillSystem::ExecutePlayerSkill(3, caster, enemies, dungeon, nullptr));
+    assert(caster.isSpeedBoosted());
+    assert(caster.getSpeedBoostTurns() == SKILL_AGILITY_TURNS);
+
+    // 7. 味方全体回復＆状態異常解除（いやしのすず）
+    caster.setNowHP(40);
+    caster.applyPoison(4);
+    std::vector<Partner> partners;
+    partners.emplace_back(SPECIES_PIKACHU, 1);
+    partners[0].setNowHP(20);
+    partners[0].applyPoison(4);
+    caster.setSkillSlot(0, SKILL_HEAL_BELL);
+    assert(SkillSystem::ExecutePlayerSkill(0, caster, enemies, dungeon, nullptr, &partners));
+    assert(caster.getNowHP() == 70);
+    assert(!caster.isPoisoned());
+    assert(partners[0].getNowHP() > 20);
+    assert(!partners[0].isPoisoned());
+
+    std::cout << "[PASS] Expanded Skills and Abilities tests passed!" << std::endl;
+}
+
 int main()
 {
     test_event_bus();
@@ -379,6 +500,7 @@ int main()
     test_commands_and_turn();
     test_p3_combat_and_ai();
     test_p3_skills_and_abilities();
+    test_expanded_skills_and_abilities();
 
     std::cout << "\n=== All Architecture tests passed successfully! ===" << std::endl;
     return 0;

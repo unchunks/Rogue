@@ -51,6 +51,7 @@ Enemy::Enemy(ENEMY_TYPE _enemy_type, int _id)
             EXP   = DEKA_EXP;
             mName = "　　デ　カ　　";
             setAbility(ABILITY_TOUGH_BODY);
+            setSkillSlot(0, SKILL_EARTHQUAKE);
             break;
 
         case GURI:
@@ -59,8 +60,9 @@ Enemy::Enemy(ENEMY_TYPE _enemy_type, int _id)
             VIT   = GURI_VIT;
             EXP   = GURI_EXP;
             mName = "　　グ　リ　　";
-            setAbility(ABILITY_BLAZE);
+            setAbility(ABILITY_ROUGH_SKIN);
             setSkillSlot(0, SKILL_TACKLE);
+            setSkillSlot(1, SKILL_DOUBLE_EDGE);
             break;
 
         case JELYF:
@@ -69,8 +71,9 @@ Enemy::Enemy(ENEMY_TYPE _enemy_type, int _id)
             VIT   = JELYF_VIT;
             EXP   = JELYF_EXP;
             mName = "　 ジェリフ 　";
-            setAbility(ABILITY_SWIFT);
+            setAbility(ABILITY_STATIC);
             setSkillSlot(0, SKILL_THUNDER_SHOCK);
+            setSkillSlot(1, SKILL_ICE_BEAM);
             break;
 
         case YUMMY:
@@ -79,8 +82,9 @@ Enemy::Enemy(ENEMY_TYPE _enemy_type, int _id)
             VIT   = YUMMY_VIT;
             EXP   = YUMMY_EXP;
             mName = "　　ヤミー　　";
-            setAbility(ABILITY_TOUGH_BODY);
+            setAbility(ABILITY_REGENERATOR);
             setSkillSlot(0, SKILL_HEAL_PULSE);
+            setSkillSlot(1, SKILL_GIGA_DRAIN);
             break;
         
         case CRYSTAL:
@@ -90,7 +94,8 @@ Enemy::Enemy(ENEMY_TYPE _enemy_type, int _id)
             EXP   = CRYSTAL_EXP;
             mName = "　クリスタル　";
             setAbility(ABILITY_STURDY);
-            setSkillSlot(0, SKILL_THUNDERBOLT);
+            setSkillSlot(0, SKILL_ICE_BEAM);
+            setSkillSlot(1, SKILL_THUNDERBOLT);
             break;
 
         case GROSSPIDER:
@@ -99,7 +104,9 @@ Enemy::Enemy(ENEMY_TYPE _enemy_type, int _id)
             VIT   = GROSSPIDER_VIT;
             EXP   = GROSSPIDER_EXP;
             mName = "グロスパイダー";
-            setAbility(ABILITY_NONE);
+            setAbility(ABILITY_POISON_POINT);
+            setSkillSlot(0, SKILL_SLUDGE_BOMB);
+            setSkillSlot(1, SKILL_SLEEP_POWDER);
             break;
 
         case IRON:
@@ -110,6 +117,7 @@ Enemy::Enemy(ENEMY_TYPE _enemy_type, int _id)
             mName = "　 アイアン　";
             setAbility(ABILITY_STURDY);
             setSkillSlot(0, SKILL_IRON_TAIL);
+            setSkillSlot(1, SKILL_SLASH);
             break;
         
         case TATSU:
@@ -118,8 +126,9 @@ Enemy::Enemy(ENEMY_TYPE _enemy_type, int _id)
             VIT   = TATSU_VIT;
             EXP   = TATSU_EXP;
             mName = "　　タ　ツ　　";
-            setAbility(ABILITY_SWIFT);
+            setAbility(ABILITY_SNIPER);
             setSkillSlot(0, SKILL_DRAGON_BREATH);
+            setSkillSlot(1, SKILL_FLAMETHROWER);
             break;
         
         case BALL:
@@ -128,8 +137,9 @@ Enemy::Enemy(ENEMY_TYPE _enemy_type, int _id)
             VIT   = BALL_VIT;
             EXP   = BALL_EXP;
             mName = "　　ボール　　";
-            setAbility(ABILITY_TOUGH_BODY);
+            setAbility(ABILITY_VITAL_SPIRIT);
             setSkillSlot(0, SKILL_THUNDERBOLT);
+            setSkillSlot(1, SKILL_AGILITY);
             break;
 
         case ENEMY_TYPE_NUMBER: break;

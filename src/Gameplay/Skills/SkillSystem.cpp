@@ -5,6 +5,7 @@
 #include <random>
 
 #include "Core/GameEvents.h"
+#include "Gameplay/Skills/AbilitySystem.h"
 #include "Gameplay/Systems/CombatSystem.h"
 
 extern std::mt19937 random_engine;
@@ -89,13 +90,52 @@ bool tryKnockback(
 void applySkillEffectOnHit(
     const SkillData& _skill,
     Ivec2 _stepOffset,
+    Character& _user,
     Character& _target,
+    int _damageDealt,
     const Character& _leader,
     const std::vector<Partner>* _partners,
     const std::vector<Enemy>& _enemies,
     const CELL_TYPE _floor[FLOOR_H][FLOOR_W],
     EventBus* _eventBus)
 {
+    // 与ダメ依存の使用者側効果（ドレイン・反動）は対象が倒れても発動する
+    if (_skill.effect == SkillEffect::DRAIN && _damageDealt > 0 && _user.getState() != DEAD)
+    {
+        const int drainHeal = std::max(1, _damageDealt * _skill.effectValue / 100);
+        const int prevHp = _user.getNowHP();
+        CombatSystem::ProcessHeal(_user, drainHeal, _eventBus);
+        const int actual = _user.getNowHP() - prevHp;
+        if (actual > 0 && _eventBus)
+        {
+            _eventBus->Publish(LogMessageEvent{
+                _user.getName() + "は 体力を " + std::to_string(actual) + " すいとった！"
+            });
+        }
+    }
+    else if (_skill.effect == SkillEffect::RECOIL && _damageDealt > 0 && _user.getState() != DEAD)
+    {
+        const int recoil = std::max(1, _damageDealt * _skill.effectValue / 100);
+        const int actual = _user.applyDirectDamage(recoil, true);
+        if (actual > 0 && _eventBus)
+        {
+            const Ivec2 uPos = _user.getDataPos();
+            _eventBus->Publish(CombatEvent{
+                _skill.name,
+                _user.getName(),
+                actual,
+                _user.getState() == DEAD,
+                false,
+                _user.getType() == PLAYER,
+                uPos.x,
+                uPos.y
+            });
+            _eventBus->Publish(LogMessageEvent{
+                _user.getName() + "は 反動で " + std::to_string(actual) + "のダメージを受けた！"
+            });
+        }
+    }
+
     if (_target.getState() == DEAD)
     {
         return;
@@ -109,9 +149,124 @@ void applySkillEffectOnHit(
             _eventBus->Publish(LogMessageEvent{_target.getName() + "は しびれて 動けなくなった！"});
         }
     }
+    else if (_skill.effect == SkillEffect::POISON && _skill.effectValue > 0)
+    {
+        if (AbilitySystem::BlocksPoison(_target))
+        {
+            if (_eventBus)
+            {
+                _eventBus->Publish(LogMessageEvent{_target.getName() + "は めんえきで どくを防いだ！"});
+            }
+        }
+        else
+        {
+            _target.applyPoison(_skill.effectValue);
+            if (_eventBus)
+            {
+                _eventBus->Publish(LogMessageEvent{_target.getName() + "は どく状態になった！"});
+            }
+        }
+    }
+    else if (_skill.effect == SkillEffect::SLEEP && _skill.effectValue > 0)
+    {
+        if (AbilitySystem::BlocksSleep(_target))
+        {
+            if (_eventBus)
+            {
+                _eventBus->Publish(LogMessageEvent{_target.getName() + "は やるきで ねむりを防いだ！"});
+            }
+        }
+        else
+        {
+            _target.applySleep(_skill.effectValue);
+            if (_eventBus)
+            {
+                _eventBus->Publish(LogMessageEvent{_target.getName() + "は ねむってしまった！"});
+            }
+        }
+    }
     else if (_skill.effect == SkillEffect::KNOCKBACK)
     {
         tryKnockback(_target, _stepOffset, _leader, _partners, _enemies, _floor, _eventBus);
+    }
+}
+
+void executeOffensiveHit(
+    const SkillData& _skill,
+    Ivec2 _stepOffset,
+    Character& _user,
+    Character& _target,
+    const Character& _leader,
+    const std::vector<Partner>* _partners,
+    const std::vector<Enemy>& _enemies,
+    const CELL_TYPE _floor[FLOOR_H][FLOOR_W],
+    EventBus* _eventBus)
+{
+    if (_skill.powerMultiplier <= 0.0)
+    {
+        // ステータス技（ねむりごな等）
+        applySkillEffectOnHit(_skill, _stepOffset, _user, _target, 0, _leader, _partners, _enemies, _floor, _eventBus);
+        return;
+    }
+
+    const int hits = (_skill.effect == SkillEffect::MULTI_HIT && _skill.effectValue > 1) ? _skill.effectValue : 1;
+    const bool forceCrit = (_skill.effect == SkillEffect::HIGH_CRIT);
+    int totalDamage = 0;
+
+    for (int h = 0; h < hits; ++h)
+    {
+        if (_target.getState() == DEAD || _user.getState() == DEAD)
+        {
+            break;
+        }
+        const DamageResult res = CombatSystem::ApplyDamageWithAbilities(
+            _user,
+            _target,
+            _skill.powerMultiplier,
+            true,
+            _eventBus,
+            forceCrit
+        );
+        totalDamage += res.finalDamage;
+    }
+
+    applySkillEffectOnHit(_skill, _stepOffset, _user, _target, totalDamage, _leader, _partners, _enemies, _floor, _eventBus);
+}
+
+void healAndCureAlly(Character& _ally, int _percent, EventBus* _eventBus)
+{
+    if (_ally.getState() == DEAD)
+    {
+        return;
+    }
+    const bool hadAilment = _ally.isPoisoned() || _ally.isSleeping() || _ally.isStunned();
+    const int speedKeep = _ally.getSpeedBoostTurns();
+    if (hadAilment)
+    {
+        _ally.clearStatusConditions();
+        if (speedKeep > 0)
+        {
+            _ally.applySpeedBoost(speedKeep);
+        }
+    }
+
+    const int healAmount = std::max(1, _ally.getMaxHP() * _percent / 100);
+    const int prevHp = _ally.getNowHP();
+    CombatSystem::ProcessHeal(_ally, healAmount, _eventBus);
+    const int actual = _ally.getNowHP() - prevHp;
+
+    if (_eventBus)
+    {
+        if (actual > 0)
+        {
+            _eventBus->Publish(LogMessageEvent{
+                _ally.getName() + "の HPが " + std::to_string(actual) + "回復した！"
+            });
+        }
+        if (hadAilment)
+        {
+            _eventBus->Publish(LogMessageEvent{_ally.getName() + "の 状態異常が なおった！"});
+        }
     }
 }
 
@@ -133,6 +288,7 @@ bool hasLineOfSight(
     Ivec2 _from,
     Ivec2 _to,
     int _maxRange,
+    bool _pierce,
     const std::vector<Enemy>& _enemies,
     const CELL_TYPE _floor[FLOOR_H][FLOOR_W],
     DIRECTION& _outDir)
@@ -160,11 +316,14 @@ bool hasLineOfSight(
         {
             return false;
         }
-        for (const auto& other : _enemies)
+        if (!_pierce)
         {
-            if (other.getState() != DEAD && other.getDataPos() == probe)
+            for (const auto& other : _enemies)
             {
-                return false;
+                if (other.getState() != DEAD && other.getDataPos() == probe)
+                {
+                    return false;
+                }
             }
         }
     }
@@ -186,14 +345,10 @@ Ivec2 SkillSystem::DirectionOffset(DIRECTION _dir)
 {
     switch (_dir)
     {
-    case LEFT:
-        return Ivec2(-1, 0);
-    case RIGHT:
-        return Ivec2(1, 0);
-    case UP:
-        return Ivec2(0, -1);
-    case DOWN:
-        return Ivec2(0, 1);
+    case LEFT:  return Ivec2(-1, 0);
+    case RIGHT: return Ivec2(1, 0);
+    case UP:    return Ivec2(0, -1);
+    case DOWN:  return Ivec2(0, 1);
     case NO_DIRECTION:
     default:
         return Ivec2(0, 0);
@@ -206,7 +361,7 @@ bool SkillSystem::ExecutePlayerSkill(
     std::vector<Enemy>& _enemies,
     const CELL_TYPE _floor[FLOOR_H][FLOOR_W],
     EventBus* _eventBus,
-    const std::vector<Partner>* _partners)
+    std::vector<Partner>* _partners)
 {
     return ExecuteAllySkill(_slotIndex, _player, _player, _partners, _enemies, _floor, _eventBus, false);
 }
@@ -214,8 +369,8 @@ bool SkillSystem::ExecutePlayerSkill(
 bool SkillSystem::ExecuteAllySkill(
     int _slotIndex,
     Character& _user,
-    const Character& _leader,
-    const std::vector<Partner>* _partners,
+    Character& _leader,
+    std::vector<Partner>* _partners,
     std::vector<Enemy>& _enemies,
     const CELL_TYPE _floor[FLOOR_H][FLOOR_W],
     EventBus* _eventBus,
@@ -254,23 +409,51 @@ bool SkillSystem::ExecuteAllySkill(
         _eventBus->Publish(LogMessageEvent{_user.getName() + "の " + skill.name + "！"});
     }
 
-    if (skill.shape == SkillShape::SELF && skill.effect == SkillEffect::HEAL_SELF)
+    if (skill.shape == SkillShape::SELF)
     {
-        const int healAmount = std::max(1, _user.getMaxHP() * skill.effectValue / 100);
-        const int prevHp = _user.getNowHP();
-        CombatSystem::ProcessHeal(_user, healAmount, _eventBus);
-        const int actual = _user.getNowHP() - prevHp;
-        if (_eventBus)
+        if (skill.effect == SkillEffect::HEAL_SELF)
         {
-            if (actual > 0)
+            const int healAmount = std::max(1, _user.getMaxHP() * skill.effectValue / 100);
+            const int prevHp = _user.getNowHP();
+            CombatSystem::ProcessHeal(_user, healAmount, _eventBus);
+            const int actual = _user.getNowHP() - prevHp;
+            if (_eventBus)
+            {
+                if (actual > 0)
+                {
+                    _eventBus->Publish(LogMessageEvent{
+                        _user.getName() + "の HPが " + std::to_string(actual) + "回復した！"
+                    });
+                }
+                else
+                {
+                    _eventBus->Publish(LogMessageEvent{"HPは すでにまんたんだ！"});
+                }
+            }
+            return true;
+        }
+        if (skill.effect == SkillEffect::SPEED_UP)
+        {
+            _user.applySpeedBoost(skill.effectValue);
+            if (_eventBus)
             {
                 _eventBus->Publish(LogMessageEvent{
-                    _user.getName() + "の HPが " + std::to_string(actual) + "回復した！"
+                    _user.getName() + "は すばやさが ぐーんと 上がった！"
                 });
             }
-            else
+            return true;
+        }
+        return true;
+    }
+
+    if (skill.shape == SkillShape::PARTY_HEAL && skill.effect == SkillEffect::HEAL_PARTY)
+    {
+        healAndCureAlly(_leader, skill.effectValue, _eventBus);
+        if (_partners != nullptr)
+        {
+            for (auto& partner : *_partners)
             {
-                _eventBus->Publish(LogMessageEvent{"HPは すでにまんたんだ！"});
+                healAndCureAlly(partner, skill.effectValue, _eventBus);
             }
         }
         return true;
@@ -286,14 +469,15 @@ bool SkillSystem::ExecuteAllySkill(
         if (target != nullptr)
         {
             hitAny = true;
-            CombatSystem::ApplyDamageWithAbilities(_user, *target, skill.powerMultiplier, true, _eventBus);
-            applySkillEffectOnHit(skill, facingOffset, *target, _leader, _partners, _enemies, _floor, _eventBus);
+            executeOffensiveHit(skill, facingOffset, _user, *target, _leader, _partners, _enemies, _floor, _eventBus);
         }
     }
-    else if (skill.shape == SkillShape::LINE)
+    else if (skill.shape == SkillShape::LINE || skill.shape == SkillShape::LINE_PIERCE)
     {
+        const bool pierce = (skill.shape == SkillShape::LINE_PIERCE);
         if (facingOffset.x != 0 || facingOffset.y != 0)
         {
+            std::vector<Enemy*> hitTargets;
             for (int step = 1; step <= skill.range; ++step)
             {
                 const Ivec2 probe = origin + Ivec2(facingOffset.x * step, facingOffset.y * step);
@@ -304,19 +488,27 @@ bool SkillSystem::ExecuteAllySkill(
                 Enemy* target = findAliveEnemyAt(probe, _enemies);
                 if (target != nullptr)
                 {
-                    hitAny = true;
-                    CombatSystem::ApplyDamageWithAbilities(_user, *target, skill.powerMultiplier, true, _eventBus);
-                    applySkillEffectOnHit(skill, facingOffset, *target, _leader, _partners, _enemies, _floor, _eventBus);
-                    break;
+                    hitTargets.push_back(target);
+                    if (!pierce)
+                    {
+                        break;
+                    }
                 }
+            }
+            // ノックバックで後続の敵と重ならないよう奥から順に処理
+            for (auto it = hitTargets.rbegin(); it != hitTargets.rend(); ++it)
+            {
+                hitAny = true;
+                executeOffensiveHit(skill, facingOffset, _user, **it, _leader, _partners, _enemies, _floor, _eventBus);
             }
         }
     }
-    else if (skill.shape == SkillShape::ADJACENT_ALL)
+    else if (skill.shape == SkillShape::ADJACENT_ALL || skill.shape == SkillShape::TWO_TILE_RADIUS)
     {
-        for (int dy = -1; dy <= 1; ++dy)
+        const int radius = (skill.shape == SkillShape::TWO_TILE_RADIUS) ? 2 : 1;
+        for (int dy = -radius; dy <= radius; ++dy)
         {
-            for (int dx = -1; dx <= 1; ++dx)
+            for (int dx = -radius; dx <= radius; ++dx)
             {
                 if (dx == 0 && dy == 0)
                 {
@@ -326,8 +518,11 @@ bool SkillSystem::ExecuteAllySkill(
                 if (target != nullptr)
                 {
                     hitAny = true;
-                    CombatSystem::ApplyDamageWithAbilities(_user, *target, skill.powerMultiplier, true, _eventBus);
-                    applySkillEffectOnHit(skill, Ivec2(dx, dy), *target, _leader, _partners, _enemies, _floor, _eventBus);
+                    const Ivec2 pushStep(
+                        (dx > 0) ? 1 : (dx < 0 ? -1 : 0),
+                        (dy > 0) ? 1 : (dy < 0 ? -1 : 0)
+                    );
+                    executeOffensiveHit(skill, pushStep, _user, *target, _leader, _partners, _enemies, _floor, _eventBus);
                 }
             }
         }
@@ -362,6 +557,12 @@ bool SkillSystem::TryExecuteEnemySkill(
         return false;
     }
 
+    std::vector<int> usableSlots;
+    std::vector<DIRECTION> slotDirs;
+
+    const Ivec2 enemyPos = _enemy.getDataPos();
+    const Ivec2 targetPos = _target.getDataPos();
+
     for (int slot = 0; slot < SKILL_SLOT_COUNT; ++slot)
     {
         const SKILL_ID skillId = _enemy.getSkillSlot(slot);
@@ -371,54 +572,75 @@ bool SkillSystem::TryExecuteEnemySkill(
         }
 
         const SkillData& skill = SkillDatabase::Get(skillId);
-        const Ivec2 enemyPos = _enemy.getDataPos();
-        const Ivec2 targetPos = _target.getDataPos();
         bool inRange = false;
         DIRECTION attackDir = directionBetween(enemyPos, targetPos);
 
-        if (skill.shape == SkillShape::SELF && skill.effect == SkillEffect::HEAL_SELF)
+        if (skill.shape == SkillShape::SELF || skill.shape == SkillShape::PARTY_HEAL)
         {
-            inRange = (_enemy.getNowHP() * 2 < _enemy.getMaxHP());
+            if (skill.effect == SkillEffect::HEAL_SELF || skill.effect == SkillEffect::HEAL_PARTY)
+            {
+                inRange = (_enemy.getNowHP() * 2 < _enemy.getMaxHP());
+            }
+            else if (skill.effect == SkillEffect::SPEED_UP)
+            {
+                inRange = (!_enemy.isSpeedBoosted() && enemyPos.manhattan(targetPos) <= 4);
+            }
         }
         else if (skill.shape == SkillShape::FRONT_TILE)
         {
             inRange = (enemyPos.manhattan(targetPos) == 1);
         }
-        else if (skill.shape == SkillShape::ADJACENT_ALL)
+        else if (skill.shape == SkillShape::ADJACENT_ALL || skill.shape == SkillShape::TWO_TILE_RADIUS)
         {
+            const int radius = (skill.shape == SkillShape::TWO_TILE_RADIUS) ? 2 : 1;
             const int dx = std::abs(targetPos.x - enemyPos.x);
             const int dy = std::abs(targetPos.y - enemyPos.y);
-            inRange = (dx <= 1 && dy <= 1 && (dx + dy) > 0);
+            inRange = (dx <= radius && dy <= radius && (dx + dy) > 0);
         }
-        else if (skill.shape == SkillShape::LINE)
+        else if (skill.shape == SkillShape::LINE || skill.shape == SkillShape::LINE_PIERCE)
         {
-            inRange = hasLineOfSight(enemyPos, targetPos, skill.range, _allEnemies, _floor, attackDir);
+            const bool pierce = (skill.shape == SkillShape::LINE_PIERCE);
+            inRange = hasLineOfSight(enemyPos, targetPos, skill.range, pierce, _allEnemies, _floor, attackDir);
         }
 
-        if (!inRange)
+        if (inRange)
         {
-            continue;
+            usableSlots.push_back(slot);
+            slotDirs.push_back(attackDir);
         }
+    }
 
-        const int roll = random_num(random_engine) % 100;
-        if (roll >= ENEMY_SKILL_USE_CHANCE_PERCENT)
-        {
-            return false;
-        }
+    if (usableSlots.empty())
+    {
+        return false;
+    }
 
-        if (attackDir != NO_DIRECTION)
-        {
-            _enemy.setDir(attackDir);
-        }
-        _enemy.setSkillCooldown(slot, skill.cooldown);
+    const int roll = random_num(random_engine) % 100;
+    if (roll >= ENEMY_SKILL_USE_CHANCE_PERCENT)
+    {
+        return false;
+    }
 
-        if (_eventBus)
-        {
-            _eventBus->Publish(SkillUsedEvent{_enemy.getName(), skill.name, slot});
-            _eventBus->Publish(LogMessageEvent{_enemy.getName() + "の " + skill.name + "！"});
-        }
+    const size_t pick = static_cast<size_t>(random_num(random_engine) % static_cast<int>(usableSlots.size()));
+    const int slot = usableSlots[pick];
+    const DIRECTION attackDir = slotDirs[pick];
+    const SkillData& skill = SkillDatabase::Get(_enemy.getSkillSlot(slot));
 
-        if (skill.shape == SkillShape::SELF && skill.effect == SkillEffect::HEAL_SELF)
+    if (attackDir != NO_DIRECTION)
+    {
+        _enemy.setDir(attackDir);
+    }
+    _enemy.setSkillCooldown(slot, skill.cooldown);
+
+    if (_eventBus)
+    {
+        _eventBus->Publish(SkillUsedEvent{_enemy.getName(), skill.name, slot});
+        _eventBus->Publish(LogMessageEvent{_enemy.getName() + "の " + skill.name + "！"});
+    }
+
+    if (skill.shape == SkillShape::SELF || skill.shape == SkillShape::PARTY_HEAL)
+    {
+        if (skill.effect == SkillEffect::HEAL_SELF || skill.effect == SkillEffect::HEAL_PARTY)
         {
             const int healAmount = std::max(1, _enemy.getMaxHP() * skill.effectValue / 100);
             const int prevHp = _enemy.getNowHP();
@@ -432,15 +654,22 @@ bool SkillSystem::TryExecuteEnemySkill(
             }
             return true;
         }
-
-        CombatSystem::ApplyDamageWithAbilities(_enemy, _target, skill.powerMultiplier, true, _eventBus);
-        const Ivec2 pushStep(
-            (targetPos.x > enemyPos.x) ? 1 : (targetPos.x < enemyPos.x ? -1 : 0),
-            (targetPos.y > enemyPos.y) ? 1 : (targetPos.y < enemyPos.y ? -1 : 0)
-        );
-        applySkillEffectOnHit(skill, pushStep, _target, _target, nullptr, _allEnemies, _floor, _eventBus);
+        if (skill.effect == SkillEffect::SPEED_UP)
+        {
+            _enemy.applySpeedBoost(skill.effectValue);
+            if (_eventBus)
+            {
+                _eventBus->Publish(LogMessageEvent{_enemy.getName() + "は すばやさが 上がった！"});
+            }
+            return true;
+        }
         return true;
     }
 
-    return false;
+    const Ivec2 pushStep(
+        (targetPos.x > enemyPos.x) ? 1 : (targetPos.x < enemyPos.x ? -1 : 0),
+        (targetPos.y > enemyPos.y) ? 1 : (targetPos.y < enemyPos.y ? -1 : 0)
+    );
+    executeOffensiveHit(skill, pushStep, _enemy, _target, _target, nullptr, _allEnemies, _floor, _eventBus);
+    return true;
 }
