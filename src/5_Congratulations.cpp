@@ -1,4 +1,5 @@
 #include "Scene/5_Congratulations.h"
+#include <cmath>
 #include "Functions/Util.h"
 #include "Meta/MetaSession.h"
 
@@ -86,6 +87,8 @@ Congratulations::Congratulations()
 
 Congratulations::~Congratulations()
 {
+    mBgTexture.free();
+    mEmblemTexture.free();
     if (mDetailFont)
     {
         TTF_CloseFont(mDetailFont);
@@ -107,6 +110,8 @@ void Congratulations::OnEnter()
 void Congratulations::LoadData()
 {
     mDetailFont = TTF_OpenFont(resource_path("JF-Dot-K14.ttf").c_str(), 22);
+    mBgTexture.loadFromFile(resource_path("bg_victory.png"));
+    mEmblemTexture.loadFromFile(resource_path("rescue_emblem.png"));
 }
 
 void Congratulations::Input(SDL_Event event)
@@ -159,12 +164,53 @@ void Congratulations::Update()
 
 void Congratulations::Output()
 {
-    SDL_SetRenderDrawColor(gRenderer, 255, 238, 58, 255);
+    const Uint32 ticks = SDL_GetTicks();
+
+    if (mBgTexture.getTexture())
+    {
+        SDL_Rect bgRect = {0, 0, SCREEN_WIDTH, SCREEN_HEIGHT};
+        SDL_RenderCopy(gRenderer, mBgTexture.getTexture(), nullptr, &bgRect);
+
+        // 祝福のキラキラ黄金スパークル＆花びらパーティクル
+        SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_ADD);
+        for (int i = 0; i < 24; ++i)
+        {
+            const int px = (i * 53 + static_cast<int>(ticks * (0.015 + (i % 3) * 0.006))) % SCREEN_WIDTH;
+            const int py = SCREEN_HEIGHT - ((i * 41 + static_cast<int>(ticks * (0.02 + (i % 4) * 0.007))) % (SCREEN_HEIGHT + 30));
+            const double pulse = 0.5 + 0.5 * std::sin(ticks * 0.004 + i);
+            const Uint8 a = static_cast<Uint8>(165.0 * pulse);
+            if (i % 3 == 0)
+            {
+                SDL_SetRenderDrawColor(gRenderer, 255, 195, 220, a);
+            }
+            else
+            {
+                SDL_SetRenderDrawColor(gRenderer, 255, 235, 115, a);
+            }
+            SDL_Rect sp = {px, py, (i % 2 == 0) ? 5 : 3, (i % 2 == 0) ? 5 : 3};
+            SDL_RenderFillRect(gRenderer, &sp);
+        }
+        SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_NONE);
+    }
+
+    SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(gRenderer, 28, 34, 54, 190);
     SDL_RenderFillRect(gRenderer, &cong_back);
+    SDL_SetRenderDrawColor(gRenderer, 255, 215, 80, 240);
+    SDL_RenderDrawRect(gRenderer, &cong_back);
+    SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_NONE);
 
     if (mTextTexture)
     {
         SDL_RenderCopy(gRenderer, mTextTexture, nullptr, &cong_text);
+    }
+
+    if (mEmblemTexture.getTexture())
+    {
+        SDL_Rect leftEmb = {28, 28, 100, 100};
+        SDL_Rect rightEmb = {SCREEN_WIDTH - 128, 28, 100, 100};
+        SDL_RenderCopy(gRenderer, mEmblemTexture.getTexture(), nullptr, &leftEmb);
+        SDL_RenderCopy(gRenderer, mEmblemTexture.getTexture(), nullptr, &rightEmb);
     }
 
     TTF_Font* font = mDetailFont ? mDetailFont : gFontN;

@@ -86,6 +86,7 @@ GameOver::GameOver()
 
 GameOver::~GameOver()
 {
+    mBgTexture.free();
     if (mDetailFont)
     {
         TTF_CloseFont(mDetailFont);
@@ -107,6 +108,7 @@ void GameOver::OnEnter()
 void GameOver::LoadData()
 {
     mDetailFont = TTF_OpenFont(resource_path("JF-Dot-K14.ttf").c_str(), 22);
+    mBgTexture.loadFromFile(resource_path("bg_gameover.png"));
 }
 
 void GameOver::Input(SDL_Event event)
@@ -159,8 +161,32 @@ void GameOver::Update()
 
 void GameOver::Output()
 {
-    SDL_SetRenderDrawColor(gRenderer, 255, 45, 45, 255);
+    const Uint32 ticks = SDL_GetTicks();
+
+    if (mBgTexture.getTexture())
+    {
+        SDL_Rect bgRect = {0, 0, SCREEN_WIDTH, SCREEN_HEIGHT};
+        SDL_RenderCopy(gRenderer, mBgTexture.getTexture(), nullptr, &bgRect);
+
+        // 静かに舞い落ちる蒼い光粒と霧
+        SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_ADD);
+        for (int i = 0; i < 20; ++i)
+        {
+            const int px = (i * 61 + static_cast<int>(ticks * 0.01)) % SCREEN_WIDTH;
+            const int py = (i * 47 + static_cast<int>(ticks * (0.025 + (i % 4) * 0.008))) % SCREEN_HEIGHT;
+            SDL_SetRenderDrawColor(gRenderer, 140, 165, 255, 95);
+            SDL_Rect drop = {px, py, 3, 6};
+            SDL_RenderFillRect(gRenderer, &drop);
+        }
+        SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_NONE);
+    }
+
+    SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(gRenderer, 60, 16, 22, 195);
     SDL_RenderFillRect(gRenderer, &over_back);
+    SDL_SetRenderDrawColor(gRenderer, 225, 95, 95, 235);
+    SDL_RenderDrawRect(gRenderer, &over_back);
+    SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_NONE);
 
     if (mTextTexture)
     {

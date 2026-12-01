@@ -7,15 +7,19 @@
 
 #include "../UI/Button.h"
 #include "../Functions/Color.h"
+#include "../Functions/Util.h"
 #include "../GenerateDungeon/Const.h"
 #include "../GenerateDungeon/Enum.h"
+#include "../GenerateDungeon/LTexture.h"
 #include "Scene.h"
 
 class Start : public Scene
 {
 public:
     Start();
-    ~Start();
+    ~Start() override;
+
+    void OnEnter() override;
 
     void Input(SDL_Event event) override;
     void Update() override;
@@ -26,4 +30,8 @@ private:
     void PlayMusic();
 
     Button mStartButton;
+    LTexture mBgTexture;
+    LTexture mEmblemTexture;
+    TTF_Font* mTitleFont = nullptr;
+    TTF_Font* mSubFont = nullptr;
 };

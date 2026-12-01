@@ -42,6 +42,8 @@ private:
     SDL_Rect mBornSleepBox;
     LTexture mBornSleepTexture;
     std::vector<SDL_Rect> mBornSleepSpriteClips;
+    LTexture mBgTexture;
+    LTexture mEmblemTexture;
 
     TTF_Font* mSmallFont = nullptr;
     std::string mFeedbackMessage;

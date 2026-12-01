@@ -75,6 +75,11 @@ struct SkillUsedEvent
     std::string userName;
     std::string skillName;
     int slotIndex;
+    SKILL_ID skillId = SKILL_NONE;
+    int originX = -1;
+    int originY = -1;
+    DIRECTION dir = DOWN;
+    int range = 1;
 };
 
 struct AbilityTriggeredEvent

@@ -73,6 +73,8 @@ Home::~Home()
         TTF_CloseFont(mSmallFont);
         mSmallFont = nullptr;
     }
+    mBgTexture.free();
+    mEmblemTexture.free();
     mBornSleepTexture.free();
     mBornSleepSpriteClips.clear();
     mBornSleepSpriteClips.shrink_to_fit();
@@ -91,6 +93,8 @@ void Home::OnEnter()
 void Home::LoadData()
 {
     mSmallFont = TTF_OpenFont(resource_path("JF-Dot-K14.ttf").c_str(), 20);
+    mBgTexture.loadFromFile(resource_path("bg_home.png"));
+    mEmblemTexture.loadFromFile(resource_path("rescue_emblem.png"));
 
     mBornSleepSpriteClips.resize(SLEEP_NUM, {0, 0, 0, 0});
     if (!mBornSleepTexture.loadFromFile(resource_path("bone_sleeping.png")))
@@ -381,6 +385,17 @@ void Home::Output()
     const auto& offers = meta.getOffers();
     const size_t selectedIdx = meta.getSelectedIndex();
 
+    if (gRenderer && mBgTexture.getTexture())
+    {
+        SDL_Rect bgRect = {0, 0, SCREEN_WIDTH, SCREEN_HEIGHT};
+        SDL_RenderCopy(gRenderer, mBgTexture.getTexture(), nullptr, &bgRect);
+
+        SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_BLEND);
+        SDL_SetRenderDrawColor(gRenderer, 12, 16, 26, 65);
+        SDL_RenderFillRect(gRenderer, &bgRect);
+        SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_NONE);
+    }
+
     if (gRenderer && bodyFont)
     {
         const SDL_Color goldColor = {255, 215, 0, 255};
@@ -394,13 +409,20 @@ void Home::Output()
         // 1. 救助隊ステータス・ヘッダーパネル
         SDL_Rect statusBox = {20, 14, SCREEN_WIDTH - 40, 122};
         SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_BLEND);
-        SDL_SetRenderDrawColor(gRenderer, 25, 32, 48, 235);
+        SDL_SetRenderDrawColor(gRenderer, 20, 28, 44, 215);
         SDL_RenderFillRect(gRenderer, &statusBox);
         SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_NONE);
-        SDL_SetRenderDrawColor(gRenderer, 90, 135, 200, 255);
+        SDL_SetRenderDrawColor(gRenderer, 115, 165, 230, 255);
         SDL_RenderDrawRect(gRenderer, &statusBox);
 
-        renderText(gRenderer, headFont, "救助基地", 36, 22, goldColor);
+        int titleX = 36;
+        if (mEmblemTexture.getTexture())
+        {
+            SDL_Rect embRect = {30, 20, 44, 44};
+            SDL_RenderCopy(gRenderer, mEmblemTexture.getTexture(), nullptr, &embRect);
+            titleX = 80;
+        }
+        renderText(gRenderer, headFont, "救助基地", titleX, 22, goldColor);
 
         const std::string rankLine =
             "ランク: " + Profile::getRankName(profile.getRank()) +

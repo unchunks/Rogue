@@ -1,4 +1,5 @@
 #include "Scene/4_Dungeon.h"
+#include <cmath>
 #include "Gameplay/Commands/PlayerCommands.h"
 #include "Gameplay/Commands/UseSkillCommand.h"
 #include "Gameplay/Systems/CombatSystem.h"
@@ -448,20 +449,53 @@ void Dungeon::Output()
     for (auto &e : enemies)
         e.render(renderCamera);
 
-    // アイテムの描画（P0-4 / P4）
+    const Uint32 animTicks = SDL_GetTicks();
+
+    // アイテムの描画（P0-4 / P4: 柔らかい光輪と控えめな上下浮遊）
     for (auto &item : mItems)
     {
-        renderTileText(gRenderer, gFontN, item.getIcon(), item.getPos(), renderCamera, item.getColor());
+        const int ix = item.getPos().x * TILE_W - renderCamera.x + TILE_W / 2;
+        const int iy = item.getPos().y * TILE_H - renderCamera.y + TILE_H / 2;
+        if (ix >= -TILE_W && ix <= SCREEN_WIDTH + TILE_W && iy >= -TILE_H && iy <= SCREEN_HEIGHT + TILE_H)
+        {
+            const SDL_Color col = item.getColor();
+            const double pulse = 0.55 + 0.45 * std::sin(animTicks * 0.005 + item.getPos().x * 1.3 + item.getPos().y * 0.7);
+            const Uint8 glowAlpha = static_cast<Uint8>(70.0 * pulse);
+            const int glowR = 24 + static_cast<int>(pulse * 6.0);
+
+            SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_ADD);
+            SDL_SetRenderDrawColor(gRenderer, col.r, col.g, col.b, glowAlpha);
+            SDL_Rect glowRect = {ix - glowR, iy - glowR / 2 + 12, glowR * 2, glowR};
+            SDL_RenderFillRect(gRenderer, &glowRect);
+            SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_NONE);
+
+            renderTileText(gRenderer, gFontN, item.getIcon(), item.getPos(), renderCamera, col);
+        }
     }
 
-    // 救助対象の描画（P0-3）
+    // 救助対象の描画（P0-3: 脈打つ黄金の救助ビーコン演出）
     for (auto &target : mRescueTargets)
     {
         if (target.isRescued())
             continue;
-        SDL_Color markColor = {255, 215, 0, 255};
+        const int tx = target.getPos().x * TILE_W - renderCamera.x + TILE_W / 2;
+        const int ty = target.getPos().y * TILE_H - renderCamera.y + TILE_H / 2;
+        const double wave = 0.5 + 0.5 * std::sin(animTicks * 0.006);
+        const int beaconSize = 36 + static_cast<int>(wave * 18.0);
+        const Uint8 beaconAlpha = static_cast<Uint8>(65.0 + wave * 65.0);
+
+        SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_ADD);
+        SDL_SetRenderDrawColor(gRenderer, 255, 220, 70, beaconAlpha);
+        SDL_Rect beaconRect = {tx - beaconSize / 2, ty - beaconSize / 2, beaconSize, beaconSize};
+        SDL_RenderDrawRect(gRenderer, &beaconRect);
+        SDL_Rect beaconInner = {tx - beaconSize / 2 + 4, ty - beaconSize / 2 + 4, beaconSize - 8, beaconSize - 8};
+        SDL_SetRenderDrawColor(gRenderer, 255, 240, 140, static_cast<Uint8>(beaconAlpha * 0.45));
+        SDL_RenderFillRect(gRenderer, &beaconInner);
+        SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_NONE);
+
+        SDL_Color markColor = {255, 225, 60, 255};
         SDL_Color nameColor = {255, 255, 255, 255};
-        renderTileText(gRenderer, gFontN, "!", target.getPos(), renderCamera, markColor);
+        renderTileText(gRenderer, gFontB ? gFontB : gFontN, "!", target.getPos(), renderCamera, markColor);
         renderTileText(gRenderer, gFontN, target.getName(), target.getPos().down(), renderCamera, nameColor);
     }
 

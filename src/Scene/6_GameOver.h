@@ -9,6 +9,7 @@
 #include "../Functions/Color.h"
 #include "../GenerateDungeon/Const.h"
 #include "../GenerateDungeon/Enum.h"
+#include "../GenerateDungeon/LTexture.h"
 #include "Scene.h"
 
 class GameOver : public Scene
@@ -31,4 +32,5 @@ private:
     Button to_home, to_dungeonmenu;
     SDL_Texture* mTextTexture = nullptr;
     TTF_Font* mDetailFont = nullptr;
+    LTexture mBgTexture;
 };

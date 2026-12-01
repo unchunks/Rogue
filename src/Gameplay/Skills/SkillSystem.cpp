@@ -405,7 +405,17 @@ bool SkillSystem::ExecuteAllySkill(
 
     if (_eventBus)
     {
-        _eventBus->Publish(SkillUsedEvent{_user.getName(), skill.name, _slotIndex});
+        const Ivec2 uPos = _user.getDataPos();
+        _eventBus->Publish(SkillUsedEvent{
+            _user.getName(),
+            skill.name,
+            _slotIndex,
+            skill.id,
+            uPos.x,
+            uPos.y,
+            _user.getDir(),
+            skill.range
+        });
         _eventBus->Publish(LogMessageEvent{_user.getName() + "の " + skill.name + "！"});
     }
 
@@ -634,7 +644,16 @@ bool SkillSystem::TryExecuteEnemySkill(
 
     if (_eventBus)
     {
-        _eventBus->Publish(SkillUsedEvent{_enemy.getName(), skill.name, slot});
+        _eventBus->Publish(SkillUsedEvent{
+            _enemy.getName(),
+            skill.name,
+            slot,
+            skill.id,
+            enemyPos.x,
+            enemyPos.y,
+            _enemy.getDir(),
+            skill.range
+        });
         _eventBus->Publish(LogMessageEvent{_enemy.getName() + "の " + skill.name + "！"});
     }
 
