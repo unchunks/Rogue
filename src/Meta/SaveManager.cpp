@@ -1,7 +1,6 @@
 #include "Meta/SaveManager.h"
 
 #include <charconv>
-#include <filesystem>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -51,12 +50,13 @@ bool parseStrictInt(const std::string& _text, int& _outValue)
 }
 } // namespace
 
-std::string SaveManager::getDefaultSavePath()
+std::filesystem::path SaveManager::getDefaultSavePath()
 {
     std::filesystem::path dir;
 #ifdef _WIN32
-    char buffer[MAX_PATH] = {};
-    const DWORD len = GetModuleFileNameA(nullptr, buffer, MAX_PATH);
+    // 日本語などを含むフォルダーでも読めるように、ワイド文字で受け取る
+    wchar_t buffer[MAX_PATH] = {};
+    const DWORD len = GetModuleFileNameW(nullptr, buffer, MAX_PATH);
     if (len > 0 && len < MAX_PATH)
     {
         dir = std::filesystem::path(buffer).parent_path();
@@ -74,10 +74,10 @@ std::string SaveManager::getDefaultSavePath()
     {
         return SAVE_FILE_NAME;
     }
-    return (dir / SAVE_FILE_NAME).string();
+    return dir / SAVE_FILE_NAME;
 }
 
-bool SaveManager::save(const Profile& _profile, const std::string& _filePath)
+bool SaveManager::save(const Profile& _profile, const std::filesystem::path& _filePath)
 {
     std::fstream file(_filePath, std::ios::out | std::ios::trunc);
     if (!file.is_open())
@@ -152,7 +152,7 @@ bool SaveManager::save(const Profile& _profile, const std::string& _filePath)
     return file.good();
 }
 
-bool SaveManager::load(Profile& _profile, const std::string& _filePath)
+bool SaveManager::load(Profile& _profile, const std::filesystem::path& _filePath)
 {
     std::fstream file(_filePath, std::ios::in);
     if (!file.is_open())

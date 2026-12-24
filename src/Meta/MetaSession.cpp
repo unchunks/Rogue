@@ -28,7 +28,7 @@ bool MetaSession::save() const
     return SaveManager::save(mProfile, mSavePath);
 }
 
-void MetaSession::setSavePath(const std::string& _path)
+void MetaSession::setSavePath(const std::filesystem::path& _path)
 {
     mSavePath = _path;
 }

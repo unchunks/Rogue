@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -21,8 +22,8 @@ public:
 
     bool load();
     bool save() const;
-    void setSavePath(const std::string& _path);
-    const std::string& getSavePath() const { return mSavePath; }
+    void setSavePath(const std::filesystem::path& _path);
+    const std::filesystem::path& getSavePath() const { return mSavePath; }
 
     Profile& getProfile() { return mProfile; }
     const Profile& getProfile() const { return mProfile; }
@@ -76,6 +77,6 @@ private:
     std::vector<MissionOffer> mOffers;
     size_t mSelectedIndex = 0;
     MissionResult mLastResult;
-    std::string mSavePath;
+    std::filesystem::path mSavePath;
     mutable std::array<int, ITEM_TYPE_NUMBER> mStoredOverflow{};
 };

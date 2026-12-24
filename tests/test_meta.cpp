@@ -182,6 +182,16 @@ void test_save_load_roundtrip_and_corruption()
     assert(!SaveManager::load(corruptLoaded, savePath.string()));
     assert(corruptLoaded.getCoins() == 0);
 
+    // 5. 日本語を含むフォルダーでも保存・読み込みできる（한 は Windows の日本語の文字コードにない字）
+    const std::filesystem::path wideDir = makeTempSavePath("") / std::filesystem::u8path("rogue_test_あそび_한");
+    std::filesystem::create_directories(wideDir);
+    assert(SaveManager::save(original, wideDir / "save.dat"));
+    Profile wideLoaded;
+    assert(SaveManager::load(wideLoaded, wideDir / "save.dat"));
+    assert(wideLoaded.getCoins() == 1234);
+    std::filesystem::remove(wideDir / "save.dat", ec);
+    std::filesystem::remove(wideDir, ec);
+
     std::filesystem::remove(savePath, ec);
     std::cout << "[PASS] SaveManager tests passed!" << std::endl;
 }
