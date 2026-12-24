@@ -223,6 +223,7 @@ void Dungeon::Input(SDL_Event event)
         {
             mEventBus.Publish(LogMessageEvent{"プレイヤーは 目をさました！"});
         }
+        mMission.advanceTurn();
         mTurnSystem.OnPlayerActionStarted();
         onActionComplete();
         return;
@@ -231,6 +232,7 @@ void Dungeon::Input(SDL_Event event)
     if (player.consumeStun())
     {
         mEventBus.Publish(LogMessageEvent{"プレイヤーは しびれて 動けない！"});
+        mMission.advanceTurn();
         mTurnSystem.OnPlayerActionStarted();
         onActionComplete();
         return;
@@ -1056,7 +1058,7 @@ bool Dungeon::useItem(ITEM_TYPE _type)
 void Dungeon::onActionComplete()
 {
     // プレイヤーの1アクションが完了したときの処理（P0-2/P0-3/P0-4）
-    mMission.advanceTurn();
+    // ターン数はコマンドの実行時（眠り・しびれは Input）に数えているので、ここでは進めない
     rescueTarget();
     pickUpItem();
 }
