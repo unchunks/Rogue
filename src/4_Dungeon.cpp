@@ -160,6 +160,10 @@ Dungeon::~Dungeon()
 
     enemies.clear();
     enemies.shrink_to_fit();
+
+    // 全キャラ共有のテクスチャは、レンダラーが生きているうちに解放する
+    player.mCharTexture.free();
+    gTileTexture.free();
 }
 
 void Dungeon::OnEnter()

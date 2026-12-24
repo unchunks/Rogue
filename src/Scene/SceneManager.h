@@ -19,6 +19,9 @@ public:
     void ChangeScene(SCENE nextScene);
     void SetOnSceneChanged(std::function<void(SCENE)> callback);
 
+    /// @brief 全シーンを破棄する。フォントやテクスチャを持つので、SDL の終了より先に呼ぶ
+    void Clear();
+
     Scene* GetCurrentScene() const;
     SCENE GetCurrentSceneType() const { return mCurrentSceneType; }
 

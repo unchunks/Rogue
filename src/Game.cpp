@@ -219,6 +219,8 @@ void Game::Shutdown()
 
     MetaSession::Instance().save();
 
+    mSceneManager.Clear();
+
     mResourceManager.Shutdown();
     gClickEffect = nullptr;
     gFontN = nullptr;

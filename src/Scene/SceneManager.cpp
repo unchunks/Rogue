@@ -11,10 +11,19 @@ SceneManager::SceneManager()
 
 SceneManager::~SceneManager()
 {
+    Clear();
+}
+
+void SceneManager::Clear()
+{
     if (mCurrentScene)
     {
         mCurrentScene->OnExit();
         mCurrentScene = nullptr;
+    }
+    for (auto& scene : mScenes)
+    {
+        scene.reset();
     }
 }
 
