@@ -129,7 +129,7 @@ void DungeonHud::renderSkills(SDL_Renderer* _renderer, const Player& _player) co
     TextCache& text = TextCache::Instance();
     constexpr int W = 200, H = 42, GAP = 6;
     const int left = SCREEN_WIDTH - 10 - W * 2 - GAP, top = SCREEN_HEIGHT - 10 - H * 2 - GAP;
-    text.draw(_renderer, "[F]さがす [Space]まつ [I]もちもの [M]ちず", SCREEN_WIDTH - 12, top - 23, SUB, 14, false, TextCache::RIGHT, 205);
+    text.draw(_renderer, "[Shift]むき [F]さがす [Space]まつ [I]もちもの [M]ちず", SCREEN_WIDTH - 12, top - 23, SUB, 14, false, TextCache::RIGHT, 205);
 
     for (int i = 0; i < SKILL_SLOT_COUNT; ++i)
     {

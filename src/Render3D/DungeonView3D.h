@@ -57,6 +57,13 @@ public:
     bool isBusy() const;
     void setDescend(float _t) { mDescend = _t; }
 
+    /// @brief 床に光らせて示すマス（向いている先や、灯技が届くところ）
+    struct Mark
+    {
+        Ivec2 tile;
+        bool hit = false; // 当たる敵がいる
+    };
+    void setMarks(std::vector<Mark> _marks, const Vec3& _color) { mMarks = std::move(_marks); mMarkColor = _color; }
     /// @brief 直前の出来事が画面に見えるまでの秒数（音を合わせるのに使う）
     float cue() const { return mWorld ? mCue : 0.0f; }
     void zoom(float _steps) { mZoomTarget = std::min(1.7f, std::max(0.62f, mZoomTarget * std::pow(0.9f, _steps))); }
@@ -169,6 +176,8 @@ private:
     bool mRevealAll = false;
     float mStepCarry = 0.0f;
     bool mStepSound = false;       // 足音は2歩に1度だけ鳴らす
+    std::vector<Mark> mMarks;
+    Vec3 mMarkColor{1.0f, 1.0f, 1.0f};
     Vec3 mFocus;
     int mNextGhost = 100000;
 };

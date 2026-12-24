@@ -118,6 +118,11 @@ private:
     void loadView();
     /// @brief 押しっぱなしの移動と、演出中に受けた入力を処理する
     void continueInput();
+    /// @brief ターンを使わずに、その場で向きだけを変える
+    void turnInPlace(DIRECTION _dir);
+    /// @brief 床に示すマス（Shift を押しているあいだの正面）を返す
+    std::vector<DungeonView3D::Mark> aimedMarks() const;
+    Vec3 aimedColor() const;
     /// @brief 土地の曲を流し、主に近づいたら戦いの曲へ切り替える
     void updateMusic();
     /// @brief 決着の場面を見せ終えるまで true を返す
@@ -172,6 +177,7 @@ private:
 
     int floor_num = 0;
     bool mBossFight = false;        // 主との戦いが始まっているか
+    bool mFaceOnly = false;         // Shift を押しているあいだは、向きだけを変える
 
     // 3D表示
     DungeonView3D mView;

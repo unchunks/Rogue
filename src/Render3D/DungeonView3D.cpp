@@ -74,6 +74,7 @@ void DungeonView3D::reset()
     mBeat = 0.0f;
     mCue = 0.0f;
     mDescend = 0.0f;
+    mMarks.clear();
     mSealed = false;
     mRevealAll = false;
 }
@@ -654,6 +655,34 @@ void DungeonView3D::frame(float _time, float _dt)
             }
         }
         r.addLight({a.pos + Vec3(0, 26, 6), Vec3(5.5f, 0.8f, 0.4f) * (0.5f + 0.5f * pulse), 95.0f, 0.1f});
+    }
+
+    // 向いている先や、灯技が届くマス。敵に当たるマスは強く光らせる
+    for (const Mark& m : mMarks)
+    {
+        const float pulse = 0.5f + 0.5f * std::sin(mTime * 5.0f - (std::abs(m.tile.x * 16 + 8 - hero.goal.x) + std::abs(m.tile.y * 16 + 8 - hero.goal.z)) * 0.05f);
+        const Vec3 at = tileCenter(m.tile.x, m.tile.y) + Vec3(0, 1.2f, 0);
+        CubeInstance mark;
+        mark.pos = at; mark.size = 14.0f; mark.stretch = 0.02f; mark.color = mMarkColor; mark.alpha = (m.hit ? 0.34f : 0.16f) + 0.10f * pulse;
+        r.addGlow(mark);
+        for (int side = 0; side < 4; ++side) // 縁取り。明るい床でも読めるよう、暗い枠の上に光る枠を重ねる
+        {
+            const bool along = side < 2;
+            const float edge = side % 2 == 0 ? 6.9f : -6.9f;
+            CubeInstance bar;
+            bar.pos = at + Vec3(along ? 0.0f : edge, -0.7f, along ? edge : 0.0f);
+            bar.rotX = PI_F * 0.5f; bar.rotY = along ? PI_F * 0.5f : 0.0f;
+            bar.size = 2.2f; bar.stretch = 15.8f / bar.size; bar.color = Vec3(0.02f, 0.02f, 0.04f);
+            r.addCube(bar);
+            bar.pos.y += 0.9f;
+            bar.size = 1.1f; bar.stretch = 14.6f / bar.size; bar.color = mMarkColor; bar.emissive = (m.hit ? 2.4f : 1.1f) + 0.5f * pulse;
+            r.addCube(bar);
+        }
+        if (m.hit)
+        {
+            mark.pos = at + Vec3(0, 11.0f, 0); mark.size = 13.6f; mark.stretch = 1.6f; mark.alpha = 0.05f + 0.05f * pulse;
+            r.addGlow(mark);
+        }
     }
 
     for (Pickup& p : mPickups)

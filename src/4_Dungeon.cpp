@@ -64,6 +64,21 @@ DIRECTION keyDirection(SDL_Keycode _key)
     }
 }
 
+/// @brief 単体では何もしないキー（押しただけでターンが進まないようにする）
+bool isModifierKey(SDL_Keycode _key)
+{
+    switch (_key)
+    {
+    case SDLK_LSHIFT: case SDLK_RSHIFT:
+    case SDLK_LCTRL: case SDLK_RCTRL:
+    case SDLK_LALT: case SDLK_RALT:
+    case SDLK_LGUI: case SDLK_RGUI:
+        return true;
+    default:
+        return false;
+    }
+}
+
 constexpr int BOSS_MUSIC_TILES = 8;         // 主にこれだけ近づいたら、戦いの曲に変える
 } // namespace
 
@@ -181,6 +196,7 @@ void Dungeon::OnEnter()
     MetaSession::Instance().loadStorageToInventory(mItemInventory);
     mCollectedCoins = 0;
     mItemMenu.close();
+    mFaceOnly = false;
     mBossFight = false;
     mTurnWarningShown = false;
     mEffectSystem.Reset();
@@ -203,7 +219,15 @@ void Dungeon::Input(SDL_Event event)
 {
     const bool use3D = Renderer3D::Active();
     const SDL_Keycode pressedKey = event.key.keysym.sym;
-    if (event.type == SDL_KEYDOWN && event.key.repeat == 0 && keyDirection(pressedKey) != NO_DIRECTION)
+    if (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP)
+    {
+        mFaceOnly = (event.key.keysym.mod & KMOD_SHIFT) != 0;
+    }
+    if (isModifierKey(pressedKey))
+    {
+        return;
+    }
+    if (event.type == SDL_KEYDOWN && event.key.repeat == 0 && keyDirection(pressedKey) != NO_DIRECTION && !mFaceOnly)
     {
         mHeldKey = pressedKey;
         mHeldSince = SDL_GetTicks();
@@ -269,6 +293,12 @@ void Dungeon::Input(SDL_Event event)
         return;
     }
 
+    // ターンを使わない操作
+    if (mFaceOnly && keyDirection(pressedKey) != NO_DIRECTION)
+    {
+        turnInPlace(keyDirection(pressedKey));
+        return;
+    }
     if (player.consumeSleep())
     {
         AudioSystem::Instance().Play("sleep_turn");
@@ -370,6 +400,39 @@ void Dungeon::Input(SDL_Event event)
             AudioSystem::Instance().Play("ui_denied"); // まだ使えない灯技
         }
     }
+}
+
+void Dungeon::turnInPlace(DIRECTION _dir)
+{
+    if (_dir == player.getDir() || player.isSleeping() || player.isStunned())
+    {
+        return;
+    }
+    player.setDir(_dir);
+    AudioSystem::Instance().Play("turn");
+}
+
+std::vector<DungeonView3D::Mark> Dungeon::aimedMarks() const
+{
+    std::vector<Ivec2> tiles;
+    if (mFaceOnly)
+    {
+        const Ivec2 front = player.getDataPos() + SkillSystem::DirectionOffset(player.getDir());
+        if (SkillSystem::IsWalkableTile(floor, front)) { tiles.push_back(front); }
+    }
+
+    std::vector<DungeonView3D::Mark> marks;
+    for (const Ivec2& tile : tiles)
+    {
+        const bool hit = std::any_of(enemies.begin(), enemies.end(), [&](const Enemy& e) { return e.getState() != DEAD && e.getDataPos() == tile; });
+        marks.push_back({tile, hit});
+    }
+    return marks;
+}
+
+Vec3 Dungeon::aimedColor() const
+{
+    return Vec3(1.0f, 0.82f, 0.42f);
 }
 
 void Dungeon::updateMusic()
@@ -598,17 +661,19 @@ void Dungeon::continueInput()
     // ここで渡す入力は実際のキー操作ではないので、押しっぱなしの記録を元に戻す
     const SDL_Keycode heldKey = mHeldKey;
     const Uint32 heldSince = mHeldSince;
+    const bool faceOnly = mFaceOnly;
     if (mHasBufferedInput)
     {
         mHasBufferedInput = false;
         Input(mBufferedInput);
         mHeldKey = heldKey;
         mHeldSince = heldSince;
+        mFaceOnly = faceOnly;
         return;
     }
 
     const DIRECTION dir = keyDirection(mHeldKey);
-    if (dir == NO_DIRECTION || SDL_GetTicks() - mHeldSince < HOLD_REPEAT_MS || player.isSleeping() || player.isStunned())
+    if (dir == NO_DIRECTION || mFaceOnly || SDL_GetTicks() - mHeldSince < HOLD_REPEAT_MS || player.isSleeping() || player.isStunned())
     {
         return;
     }
@@ -669,6 +734,7 @@ bool Dungeon::Frame3D(float _time, float _dt)
         mDescend = std::min(1.0f, mDescend + _dt / DESCEND_SECONDS);
     }
     mView.setDescend(playing ? mDescend : 0.0f);
+    mView.setMarks(aimedMarks(), aimedColor());
     mView.frame(_time, _dt);
     return true;
 }
@@ -729,6 +795,19 @@ void Dungeon::Output()
                 }
             }
         }
+    }
+
+    // 向いている先や、灯技が届くマス
+    const Vec3 aim = aimedColor();
+    const auto channel = [](float _v) { return static_cast<Uint8>(90.0f + 165.0f * std::sqrt(clamp01(_v))); };
+    for (const DungeonView3D::Mark& m : aimedMarks())
+    {
+        const SDL_Rect mark = {m.tile.x * TILE_W - renderCamera.x + 5, m.tile.y * TILE_H - renderCamera.y + 5, TILE_W - 10, TILE_H - 10};
+        SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_BLEND);
+        SDL_SetRenderDrawColor(gRenderer, channel(aim.x), channel(aim.y), channel(aim.z), m.hit ? 130 : 70);
+        SDL_RenderFillRect(gRenderer, &mark);
+        SDL_SetRenderDrawColor(gRenderer, channel(aim.x), channel(aim.y), channel(aim.z), 220);
+        SDL_RenderDrawRect(gRenderer, &mark);
     }
 
     player.render(renderCamera);
@@ -874,7 +953,7 @@ void Dungeon::Output()
     }
 
     // 操作ガイド（3行目）
-    renderHudText(gRenderer, gFontN, "[WASD]移動  [1-4]灯技  [F]さがす  [Space]待機  [I]道具", 12, 56, subColor);
+    renderHudText(gRenderer, gFontN, "[WASD]移動  [Shift+方向]向き  [1-4]灯技  [F]さがす  [Space]待機  [I]道具", 12, 56, subColor);
 
     mPartyHud.render(gRenderer, player, mPartners);
     mSkillHud.render(gRenderer, player);
