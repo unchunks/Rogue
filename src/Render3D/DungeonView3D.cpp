@@ -103,19 +103,15 @@ void DungeonView3D::revealAll()
     for (auto& row : mSeen) { row.fill(1); }
 }
 
-void DungeonView3D::loadFloor(const Source& _src, const std::vector<Room>& _rooms, REALM_TYPE _realm, int _floor)
+void DungeonView3D::loadFloor(const Source& _src, const DungeonPlan& _plan, const std::shared_ptr<VoxelWorld>& _world)
 {
     reset();
-    mTheme = dungeon3d::themeForRealm(_realm);
-    DungeonPlan plan;
-    plan.theme = mTheme;
-    plan.seed = SDL_GetTicks() * 2654435761U + static_cast<uint32_t>(_floor) * 977U;
+    mTheme = _plan.theme;
     for (int y = 0; y < FLOOR_H; ++y)
     {
         for (int x = 0; x < FLOOR_W; ++x)
         {
-            const uint8_t c = static_cast<uint8_t>(_src.floor[y][x]);
-            plan.cell[y][x] = c;
+            const uint8_t c = _plan.cell[y][x];
             mCells[y][x] = c;
             mSeen[y][x] = 0;
             if (c == STEP)
@@ -124,12 +120,8 @@ void DungeonView3D::loadFloor(const Source& _src, const std::vector<Room>& _room
             }
         }
     }
-    for (const Room& r : _rooms)
-    {
-        plan.rooms.push_back({r.x, r.y, r.w, r.h});
-    }
-    mRooms = plan.rooms;
-    mWorld = dungeon3d::build(plan);
+    mRooms = _plan.rooms;
+    mWorld = _world;
     mIntro = 1.0f;
     mZoom = mZoomTarget;
     sync(_src);

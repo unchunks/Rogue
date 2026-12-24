@@ -19,10 +19,8 @@
 #include "GenerateDungeon/Player.h"
 #include "GenerateDungeon/Room.h"
 
-// Headless test stubs required by Character.cpp / Tile.cpp
+// Headless test stubs required by Character.cpp / LTexture.cpp
 SDL_Renderer* gRenderer = nullptr;
-LTexture gTileTexture;
-SDL_Rect gTileClips[TOTAL_TILE_SPRITES];
 std::mt19937 random_engine(42);
 std::uniform_int_distribution<int> random_num(0, 32767);
 

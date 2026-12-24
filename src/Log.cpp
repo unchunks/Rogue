@@ -1,6 +1,8 @@
 #include "UI/Log.h"
 #include <algorithm>
 
+#include "UI/TextCache.h"
+
 constexpr SDL_Rect Log::logRect;
 
 Log::Log()
@@ -149,45 +151,20 @@ void Log::render(SDL_Renderer *renderer)
     int count = static_cast<int>(texts.size());
     for (const auto &text : texts)
     {
-        // SDL_Log("%s", text.c_str());
-        SDL_Surface *surface = TTF_RenderUTF8_Blended(fontN, text.c_str(), {255, 255, 255, 255});
-        if (surface == NULL)
+        const SDL_Point size = TextCache::Instance().stampSize(renderer, fontN, text);
+        if (size.y == 0)
         {
-            SDL_Log("TTF_RenderUTF8_Blended failed: %s", TTF_GetError());
             index++;
             continue;
         }
-        SDL_Surface *shadowSurface = TTF_RenderUTF8_Blended(fontN, text.c_str(), {0, 0, 0, 255});
-
-        SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer, surface);
-        SDL_Texture *shadowTexture = SDL_CreateTextureFromSurface(renderer, shadowSurface);
-
         rect.y += LINE_PADDING;
-        rect.w = surface->w;
-        rect.h = surface->h;
 
         // 古い行ほど薄く、新しい行ほどはっきり見えるようにフェードさせる
         int distFromNewest = count - 1 - index;
         Uint8 alpha = static_cast<Uint8>(std::clamp(255 - distFromNewest * 35, 90, 255));
+        TextCache::Instance().stampShadowed(renderer, fontN, text, rect.x, rect.y, {255, 255, 255, 255}, alpha);
 
-        SDL_Rect shadowRect = rect;
-        shadowRect.x += 1;
-        shadowRect.y += 1;
-
-        SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
-        SDL_SetTextureBlendMode(shadowTexture, SDL_BLENDMODE_BLEND);
-        SDL_SetTextureAlphaMod(texture, alpha);
-        SDL_SetTextureAlphaMod(shadowTexture, alpha);
-
-        SDL_RenderCopy(renderer, shadowTexture, NULL, &shadowRect);
-        SDL_RenderCopy(renderer, texture, NULL, &rect);
-
-        SDL_FreeSurface(surface);
-        SDL_FreeSurface(shadowSurface);
-        SDL_DestroyTexture(texture);
-        SDL_DestroyTexture(shadowTexture);
-
-        rect.y += rect.h;
+        rect.y += size.y;
         index++;
     }
 }

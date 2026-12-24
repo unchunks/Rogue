@@ -4,6 +4,7 @@
 
 #include "Functions/Util.h"
 #include "GenerateDungeon/Const.h"
+#include "UI/TextCache.h"
 
 PartyHud::PartyHud() = default;
 
@@ -28,37 +29,7 @@ void PartyHud::ensureFontLoaded()
 
 void PartyHud::drawText(SDL_Renderer* _renderer, const std::string& _text, int _x, int _y, SDL_Color _color)
 {
-    if (_renderer == nullptr || mFont == nullptr || _text.empty())
-    {
-        return;
-    }
-
-    SDL_Surface* shadowSurf = TTF_RenderUTF8_Blended(mFont, _text.c_str(), {0, 0, 0, 255});
-    if (shadowSurf != nullptr)
-    {
-        SDL_Texture* shadowTex = SDL_CreateTextureFromSurface(_renderer, shadowSurf);
-        if (shadowTex != nullptr)
-        {
-            SDL_Rect shadowDst = {_x + 1, _y + 1, shadowSurf->w, shadowSurf->h};
-            SDL_RenderCopy(_renderer, shadowTex, nullptr, &shadowDst);
-            SDL_DestroyTexture(shadowTex);
-        }
-        SDL_FreeSurface(shadowSurf);
-    }
-
-    SDL_Surface* surface = TTF_RenderUTF8_Blended(mFont, _text.c_str(), _color);
-    if (surface == nullptr)
-    {
-        return;
-    }
-    SDL_Texture* tex = SDL_CreateTextureFromSurface(_renderer, surface);
-    if (tex != nullptr)
-    {
-        SDL_Rect dst = {_x, _y, surface->w, surface->h};
-        SDL_RenderCopy(_renderer, tex, nullptr, &dst);
-        SDL_DestroyTexture(tex);
-    }
-    SDL_FreeSurface(surface);
+    TextCache::Instance().stampShadowed(_renderer, mFont, _text, _x, _y, _color);
 }
 
 void PartyHud::drawMemberRow(

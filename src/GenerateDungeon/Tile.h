@@ -14,9 +14,6 @@ class Tile
 		//座標とタイプを初期化
 		Tile( int x, int y, CELL_TYPE tileType );
 
-		//タイルを表示
-		void render( SDL_Rect& camera ) const;
-
 		//タイプを取得
 		CELL_TYPE getType() const;
 

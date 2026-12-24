@@ -41,6 +41,7 @@
 #include "../UI/SkillGuide.h"
 #include "../UI/PartyHud.h"
 #include "../UI/DungeonHud.h"
+#include "../UI/TileMap.h"
 #include "../Render3D/DungeonView3D.h"
 
 class ResourceManager;
@@ -103,6 +104,10 @@ private:
     void useItemFromMenu(ITEM_TYPE _type);
     void dropItemFromMenu(ITEM_TYPE _type);
     std::vector<Room> collectFloorRooms() const;
+    /// @brief 階の地形の設計図。2Dのタイルと3Dの世界は、どちらもここから作る
+    DungeonPlan floorPlan() const;
+    /// @brief いまの階の地形。2D表示と3D表示で同じものを使う
+    const std::shared_ptr<VoxelWorld>& floorWorld(const DungeonPlan& _plan);
 
     // ダンジョンギミック処理
     void initFloorGimmicks(const Ivec2& _playerStartPos);
@@ -181,6 +186,10 @@ private:
     int floor_num = 0;
     bool mBossFight = false;        // 主との戦いが始まっているか
     bool mFaceOnly = false;         // Shift を押しているあいだは、向きだけを変える
+
+    uint32_t mFloorSeed = 1;        // 階の地形の種。2Dと3Dで同じ景色にする
+    std::shared_ptr<VoxelWorld> mFloorWorld;
+    TileMap mTileMap;               // 2D表示の床と壁
 
     // 3D表示
     DungeonView3D mView;

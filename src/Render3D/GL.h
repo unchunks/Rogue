@@ -31,6 +31,7 @@
     X(void, DeleteFramebuffers, (GLsizei, const GLuint*)) \
     X(void, DeleteProgram, (GLuint)) \
     X(void, DeleteShader, (GLuint)) \
+    X(void, DeleteSync, (GLsync)) \
     X(void, DeleteTextures, (GLsizei, const GLuint*)) \
     X(void, DeleteVertexArrays, (GLsizei, const GLuint*)) \
     X(void, DepthFunc, (GLenum)) \
@@ -44,6 +45,8 @@
     X(void, Enable, (GLenum)) \
     X(void, EnableVertexAttribArray, (GLuint)) \
     X(void, EndQuery, (GLenum)) \
+    X(GLsync, FenceSync, (GLenum, GLbitfield)) \
+    X(void, Flush, (void)) \
     X(void, FramebufferTexture2D, (GLenum, GLenum, GLenum, GLuint, GLint)) \
     X(void, FramebufferTextureLayer, (GLenum, GLenum, GLuint, GLint, GLint)) \
     X(void, GenBuffers, (GLsizei, GLuint*)) \
@@ -51,6 +54,7 @@
     X(void, GenQueries, (GLsizei, GLuint*)) \
     X(void, GenTextures, (GLsizei, GLuint*)) \
     X(void, GenVertexArrays, (GLsizei, GLuint*)) \
+    X(void, GenerateMipmap, (GLenum)) \
     X(GLenum, GetError, (void)) \
     X(void, GetIntegerv, (GLenum, GLint*)) \
     X(void, GetProgramInfoLog, (GLuint, GLsizei, GLsizei*, GLchar*)) \
@@ -72,7 +76,9 @@
     X(void, TexSubImage3D, (GLenum, GLint, GLint, GLint, GLint, GLsizei, GLsizei, GLsizei, GLenum, GLenum, const void*)) \
     X(void, Uniform1f, (GLint, GLfloat)) \
     X(void, Uniform1i, (GLint, GLint)) \
+    X(void, Uniform1ui, (GLint, GLuint)) \
     X(void, Uniform2f, (GLint, GLfloat, GLfloat)) \
+    X(void, Uniform2i, (GLint, GLint, GLint)) \
     X(void, Uniform3f, (GLint, GLfloat, GLfloat, GLfloat)) \
     X(void, Uniform4f, (GLint, GLfloat, GLfloat, GLfloat, GLfloat)) \
     X(void, Uniform4fv, (GLint, GLsizei, const GLfloat*)) \
@@ -82,7 +88,8 @@
     X(void, VertexAttribDivisor, (GLuint, GLuint)) \
     X(void, VertexAttribIPointer, (GLuint, GLint, GLenum, GLsizei, const void*)) \
     X(void, VertexAttribPointer, (GLuint, GLint, GLenum, GLboolean, GLsizei, const void*)) \
-    X(void, Viewport, (GLint, GLint, GLsizei, GLsizei))
+    X(void, Viewport, (GLint, GLint, GLsizei, GLsizei)) \
+    X(void, WaitSync, (GLsync, GLbitfield, GLuint64))
 
 namespace gl
 {

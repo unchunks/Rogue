@@ -14,6 +14,7 @@
 #include "Core/GameContext.h"
 #include "Render3D/Math3D.h"
 #include "Scene/SceneManager.h"
+#include "UI/UiCanvas.h"
 
 class Game
 {
@@ -40,7 +41,7 @@ private:
 
     SDL_Window* mWindow = nullptr;
     SDL_Renderer* mRenderer = nullptr;
-    SDL_Surface* mUiSurface = nullptr; // 3D表示のときのUIの描き先
+    UiCanvas mUi; // OpenGLを使うときの、2D描画の描き先
     SDL_Event mEvent{};
 
     bool mIsRunning = true;

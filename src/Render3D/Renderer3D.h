@@ -9,6 +9,9 @@
 
 #include "Render3D/Voxel.h"
 #include "Render3D/VoxelModel.h"
+#include "UI/UiCanvas.h"
+
+struct DungeonPlan;
 
 /// @brief カメラと画面効果
 struct View3D
@@ -118,7 +121,10 @@ public:
     void addRing(const GroundRing& _ring) { mRings.push_back(_ring); }
     /// @brief 灯守の輪に付ける、向きの印
     void setFacing(const Vec3& _pos, const Vec3& _dir) { mFacingPos = _pos; mFacingDir = _dir; }
-    void render(SDL_Surface* _ui);
+    void render(UiCanvas* _ui);
+
+    /// @brief 2D表示のタイルを、2D描画と共有するテクスチャへGPUで描く。使えない環境では false
+    bool paintTiles(const DungeonPlan& _plan, const VoxelWorld& _world, SDL_Texture* _texture);
 
     /// @brief ワールド座標をUI座標へ投影する。カメラの後ろなら false
     bool project(const Vec3& _world, float& _x, float& _y) const;

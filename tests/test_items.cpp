@@ -23,10 +23,8 @@
 #include "GenerateDungeon/Room.h"
 #include "Meta/MetaSession.h"
 
-// Stubs for global/static variables needed by Character.cpp and Tile.cpp
+// Stubs for global/static variables needed by Character.cpp and LTexture.cpp
 SDL_Renderer* gRenderer = nullptr;
-LTexture gTileTexture;
-SDL_Rect gTileClips[TOTAL_TILE_SPRITES];
 std::random_device rd;
 std::mt19937 random_engine(12345);
 std::uniform_int_distribution<int> random_num(0, 32767);

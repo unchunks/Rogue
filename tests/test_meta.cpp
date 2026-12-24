@@ -18,10 +18,8 @@
 #include "Meta/Profile.h"
 #include "Meta/SaveManager.h"
 
-// Character.cpp / Tile.cpp が参照するグローバル変数のスタブ
+// Character.cpp / LTexture.cpp が参照するグローバル変数のスタブ
 SDL_Renderer* gRenderer = nullptr;
-LTexture gTileTexture;
-SDL_Rect gTileClips[TOTAL_TILE_SPRITES];
 std::random_device rd;
 std::mt19937 random_engine(rd());
 std::uniform_int_distribution<int> random_num(0, 32767);

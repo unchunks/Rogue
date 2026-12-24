@@ -1,15 +1,14 @@
 #include "Render3D/Renderer3D.h"
 
 #include <cstring>
-#include <fstream>
-#include <sstream>
-#include <unordered_map>
 
 #include <SDL_image.h>
 
 #include "Functions/Util.h"
 #include "GenerateDungeon/Const.h"
 #include "Render3D/GL.h"
+#include "Render3D/GLProgram.h"
+#include "Render3D/TileShader.h"
 #include "Render3D/WorldMesher.h"
 
 namespace
@@ -23,30 +22,6 @@ constexpr int QUERY_COUNT = 4;
 // テクスチャユニットの割り当て。0〜6 は全パス共通
 enum Unit { U_VOX, U_COARSE, U_ALB, U_GI, U_PAL, U_TILES, U_EMI, U_A, U_B, U_C, U_D, U_E };
 
-struct Program
-{
-    GLuint id = 0;
-    std::unordered_map<std::string, GLint> cache;
-
-    GLint loc(const char* _name)
-    {
-        const auto it = cache.find(_name);
-        if (it != cache.end())
-        {
-            return it->second;
-        }
-        const GLint l = gl::GetUniformLocation(id, _name);
-        cache.emplace(_name, l);
-        return l;
-    }
-    void i(const char* _n, int _v) { gl::Uniform1i(loc(_n), _v); }
-    void f(const char* _n, float _v) { gl::Uniform1f(loc(_n), _v); }
-    void v2(const char* _n, float _x, float _y) { gl::Uniform2f(loc(_n), _x, _y); }
-    void v3(const char* _n, const Vec3& _v) { gl::Uniform3f(loc(_n), _v.x, _v.y, _v.z); }
-    void v4(const char* _n, const Vec3& _v, float _w) { gl::Uniform4f(loc(_n), _v.x, _v.y, _v.z, _w); }
-    void m4(const char* _n, const Mat4& _m) { gl::UniformMatrix4fv(loc(_n), 1, GL_FALSE, _m.m); }
-};
-
 struct Target
 {
     GLuint tex = 0;
@@ -59,45 +34,6 @@ struct VoxelBox
 {
     int x0, y0, z0, x1, y1, z1;
 };
-
-std::string readText(const std::string& _path)
-{
-    std::ifstream in(_path, std::ios::binary);
-    std::stringstream ss;
-    ss << in.rdbuf();
-    return ss.str();
-}
-
-GLuint compileStage(GLenum _type, const std::string& _source, const std::string& _name)
-{
-    const GLuint id = gl::CreateShader(_type);
-    const char* text = _source.c_str();
-    gl::ShaderSource(id, 1, &text, nullptr);
-    gl::CompileShader(id);
-    GLint ok = 0;
-    gl::GetShaderiv(id, GL_COMPILE_STATUS, &ok);
-    if (!ok)
-    {
-        char log[4096] = {};
-        gl::GetShaderInfoLog(id, sizeof(log), nullptr, log);
-        SDL_Log("Shader compile error (%s): %s", _name.c_str(), log);
-        gl::DeleteShader(id);
-        return 0;
-    }
-    return id;
-}
-
-void setFilter(GLenum _target, GLint _filter)
-{
-    gl::TexParameteri(_target, GL_TEXTURE_MIN_FILTER, _filter);
-    gl::TexParameteri(_target, GL_TEXTURE_MAG_FILTER, _filter);
-    gl::TexParameteri(_target, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    gl::TexParameteri(_target, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    if (_target == GL_TEXTURE_3D)
-    {
-        gl::TexParameteri(_target, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
-    }
-}
 
 /// @brief 箱がビュー行列の視錐台に少しでも入っているか
 bool boxVisible(const Mat4& _vp, const Vec3& _lo, const Vec3& _hi)
@@ -135,6 +71,7 @@ struct Renderer3D::Impl
     std::string sky;
 
     Program world, model, xray, particle, glow, light, gi, fog, fogMix, water, down, up, dof, post, final;
+    TileShader tiles;
 
     GLuint emptyVao = 0;
     GLuint quadIbo = 0;
@@ -182,43 +119,6 @@ struct Renderer3D::Impl
     float scaleTimer = 0.0f;
 
     // ---- シェーダー ----
-    bool build(Program& _p, const char* _vert, const char* _frag, bool _useSky = false)
-    {
-        const std::string head = "#version 330 core\n" + common;
-        const std::string vs = head + readText(resource_path((std::string("shaders/") + _vert).c_str()));
-        const std::string fs = head + (_useSky ? sky : std::string()) + readText(resource_path((std::string("shaders/") + _frag).c_str()));
-        const GLuint v = compileStage(GL_VERTEX_SHADER, vs, _vert);
-        const GLuint f = compileStage(GL_FRAGMENT_SHADER, fs, _frag);
-        if (v == 0 || f == 0)
-        {
-            return false;
-        }
-        _p.id = gl::CreateProgram();
-        gl::AttachShader(_p.id, v);
-        gl::AttachShader(_p.id, f);
-        gl::LinkProgram(_p.id);
-        gl::DeleteShader(v);
-        gl::DeleteShader(f);
-        GLint ok = 0;
-        gl::GetProgramiv(_p.id, GL_LINK_STATUS, &ok);
-        if (!ok)
-        {
-            char log[4096] = {};
-            gl::GetProgramInfoLog(_p.id, sizeof(log), nullptr, log);
-            SDL_Log("Shader link error (%s + %s): %s", _vert, _frag, log);
-            return false;
-        }
-        const GLuint block = gl::GetUniformBlockIndex(_p.id, "Lights");
-        if (block != GL_INVALID_INDEX)
-        {
-            gl::UniformBlockBinding(_p.id, block, 0);
-        }
-        gl::UseProgram(_p.id);
-        _p.i("uVox", U_VOX); _p.i("uCoarse", U_COARSE); _p.i("uAlb", U_ALB); _p.i("uGI", U_GI);
-        _p.i("uPal", U_PAL); _p.i("uTileLights", U_TILES); _p.i("uEmi", U_EMI);
-        return true;
-    }
-
     bool loadShaders()
     {
         common = readText(resource_path("shaders/common.glsl"));
@@ -228,13 +128,44 @@ struct Renderer3D::Impl
             SDL_Log("Shader files are missing: %s", resource_path("shaders/").c_str());
             return false;
         }
-        return build(world, "world.vert", "world.frag") && build(model, "model.vert", "model.frag") && build(xray, "model.vert", "xray.frag") &&
-               build(particle, "particle.vert", "particle.frag") && build(glow, "particle.vert", "glow.frag") &&
-               build(light, "fullscreen.vert", "light.frag", true) && build(gi, "fullscreen.vert", "gi.frag") &&
-               build(fog, "fullscreen.vert", "fog.frag") && build(fogMix, "fullscreen.vert", "fogmix.frag") &&
-               build(water, "water.vert", "water.frag", true) && build(down, "fullscreen.vert", "down.frag") &&
-               build(up, "fullscreen.vert", "up.frag") && build(dof, "fullscreen.vert", "dof.frag") &&
-               build(post, "fullscreen.vert", "post.frag") && build(final, "fullscreen.vert", "final.frag");
+        struct Source
+        {
+            Program& program;
+            const char* vert;
+            const char* frag;
+            bool useSky;
+        };
+        const Source sources[] = {
+            {world, "world.vert", "world.frag", false}, {model, "model.vert", "model.frag", false}, {xray, "model.vert", "xray.frag", false},
+            {particle, "particle.vert", "particle.frag", false}, {glow, "particle.vert", "glow.frag", false},
+            {light, "fullscreen.vert", "light.frag", true}, {gi, "fullscreen.vert", "gi.frag", false},
+            {fog, "fullscreen.vert", "fog.frag", false}, {fogMix, "fullscreen.vert", "fogmix.frag", false},
+            {water, "water.vert", "water.frag", true}, {down, "fullscreen.vert", "down.frag", false},
+            {up, "fullscreen.vert", "up.frag", false}, {dof, "fullscreen.vert", "dof.frag", false},
+            {post, "fullscreen.vert", "post.frag", false}, {final, "fullscreen.vert", "final.frag", false}};
+        const std::string head = "#version 330 core\n" + common;
+        for (const Source& s : sources)
+        {
+            s.program.start(s.vert, s.frag, head, s.useSky ? head + sky : head);
+        }
+        tiles.start();
+        for (const Source& s : sources)
+        {
+            Program& p = s.program;
+            if (!p.finish())
+            {
+                return false;
+            }
+            const GLuint block = gl::GetUniformBlockIndex(p.id, "Lights");
+            if (block != GL_INVALID_INDEX)
+            {
+                gl::UniformBlockBinding(p.id, block, 0);
+            }
+            gl::UseProgram(p.id);
+            p.i("uVox", U_VOX); p.i("uCoarse", U_COARSE); p.i("uAlb", U_ALB); p.i("uGI", U_GI);
+            p.i("uPal", U_PAL); p.i("uTileLights", U_TILES); p.i("uEmi", U_EMI);
+        }
+        return true;
     }
 
     // ---- 小物 ----
@@ -760,6 +691,25 @@ struct Renderer3D::Impl
         gl::BufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(data.size() * sizeof(float)), data.data(), GL_STREAM_DRAW);
     }
 
+    /// @brief 重ねる2Dの絵を用意する。GPUに描いてあればそのまま使い、CPUの絵なら送る
+    GLuint prepareUi(UiCanvas& _ui)
+    {
+        if (!_ui.onGpu())
+        {
+            uploadUi(_ui.surface());
+            return texUi;
+        }
+        const GLuint tex = _ui.acquire();
+        bindTex(U_B, GL_TEXTURE_2D, tex);
+        if (uiW != SCREEN_WIDTH || uiH != SCREEN_HEIGHT)
+        {
+            uiW = SCREEN_WIDTH;
+            uiH = SCREEN_HEIGHT;
+            setFilter(GL_TEXTURE_2D, GL_LINEAR);
+        }
+        return tex;
+    }
+
     void uploadUi(SDL_Surface* _ui)
     {
         bindTex(U_B, GL_TEXTURE_2D, texUi);
@@ -977,6 +927,24 @@ void Renderer3D::shutdown()
     }
 }
 
+bool Renderer3D::paintTiles(const DungeonPlan& _plan, const VoxelWorld& _world, SDL_Texture* _texture)
+{
+    const GLuint target = mReady ? UiCanvas::textureId(_texture) : 0;
+    SDL_Window* const window = SDL_GL_GetCurrentWindow();
+    const SDL_GLContext canvas = SDL_GL_GetCurrentContext();
+    if (target == 0 || SDL_GL_MakeCurrent(mWindow, mImpl->context) != 0)
+    {
+        return false;
+    }
+    const bool painted = mImpl->tiles.paint(_plan, _world, target);
+    const GLsync fence = gl::FenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl::Flush();
+    SDL_GL_MakeCurrent(window, canvas);
+    gl::WaitSync(fence, 0, GL_TIMEOUT_IGNORED); // 2Dの描画は、タイルを描き終えてから始める
+    gl::DeleteSync(fence);
+    return painted;
+}
+
 void Renderer3D::beginFrame(float _time, float _dt)
 {
     mTime = _time;
@@ -1053,13 +1021,14 @@ const char* Renderer3D::getStyleName() const
     }
 }
 
-void Renderer3D::render(SDL_Surface* _ui)
+void Renderer3D::render(UiCanvas* _ui)
 {
     if (!mReady)
     {
         return;
     }
     Impl& d = *mImpl;
+    SDL_GL_MakeCurrent(mWindow, d.context); // 2Dの描画が、自分のコンテキストに切り替えている
     int winW = 0, winH = 0;
     SDL_GL_GetDrawableSize(mWindow, &winW, &winH);
     if (winW < 8 || winH < 8)
@@ -1347,10 +1316,7 @@ void Renderer3D::render(SDL_Surface* _ui)
     }
 
     // ---- UIと合成して画面へ ----
-    if (_ui != nullptr)
-    {
-        d.uploadUi(_ui);
-    }
+    const GLuint uiTex = _ui != nullptr ? d.prepareUi(*_ui) : 0;
     const auto compose = [&](GLuint _fbo) {
         gl::BindFramebuffer(GL_FRAMEBUFFER, _fbo);
         gl::Viewport(0, 0, winW, winH);
@@ -1361,7 +1327,7 @@ void Renderer3D::render(SDL_Surface* _ui)
         const GLint filter = (draw3D && mStyle == RenderStyle::DOT) ? GL_NEAREST : GL_LINEAR;
         gl::TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
         gl::TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
-        Impl::bindTex(U_B, GL_TEXTURE_2D, _ui != nullptr ? d.texUi : 0);
+        Impl::bindTex(U_B, GL_TEXTURE_2D, uiTex);
         d.final.i("uSrc", U_A);
         d.final.i("uUI", U_B);
         const float ref = static_cast<float>(SCREEN_WIDTH) / static_cast<float>(SCREEN_HEIGHT);

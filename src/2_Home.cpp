@@ -25,25 +25,7 @@ namespace
 {
 void renderText(SDL_Renderer *_renderer, TTF_Font *_font, const std::string &_text, int _x, int _y, SDL_Color _color)
 {
-    if (!_renderer || !_font || _text.empty())
-    {
-        return;
-    }
-
-    SDL_Surface *surface = TTF_RenderUTF8_Blended(_font, _text.c_str(), _color);
-    if (surface == nullptr)
-    {
-        return;
-    }
-
-    SDL_Texture *texture = SDL_CreateTextureFromSurface(_renderer, surface);
-    if (texture != nullptr)
-    {
-        SDL_Rect dest = {_x, _y, surface->w, surface->h};
-        SDL_RenderCopy(_renderer, texture, nullptr, &dest);
-        SDL_DestroyTexture(texture);
-    }
-    SDL_FreeSurface(surface);
+    TextCache::Instance().stamp(_renderer, _font, _text, _x, _y, _color);
 }
 } // namespace
 

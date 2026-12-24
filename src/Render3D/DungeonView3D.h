@@ -43,7 +43,7 @@ public:
     void SubscribeTo(EventBus& _bus);
 
     /// @brief フロアの世界を作り直す
-    void loadFloor(const Source& _src, const std::vector<Room>& _rooms, REALM_TYPE _realm, int _floor);
+    void loadFloor(const Source& _src, const DungeonPlan& _plan, const std::shared_ptr<VoxelWorld>& _world);
     /// @brief ロジックの1ステップごとに状態を写す
     void sync(const Source& _src);
     /// @brief 描画フレームごとに動かし、レンダラーへ登録する

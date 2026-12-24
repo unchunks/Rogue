@@ -17,39 +17,11 @@ namespace
 {
 void renderCenteredOutlined(SDL_Renderer* _renderer, TTF_Font* _font, const std::string& _text, int _y, SDL_Color _color)
 {
-    if (!_renderer || !_font || _text.empty())
-    {
-        return;
-    }
-
-    SDL_Surface* shadowSurf = TTF_RenderUTF8_Blended(_font, _text.c_str(), {10, 14, 26, 255});
-    if (shadowSurf)
-    {
-        SDL_Texture* shadowTex = SDL_CreateTextureFromSurface(_renderer, shadowSurf);
-        if (shadowTex)
-        {
-            const int x = (SCREEN_WIDTH - shadowSurf->w) / 2;
-            SDL_Rect s1 = {x + 3, _y + 3, shadowSurf->w, shadowSurf->h};
-            SDL_Rect s2 = {x - 2, _y + 2, shadowSurf->w, shadowSurf->h};
-            SDL_RenderCopy(_renderer, shadowTex, nullptr, &s1);
-            SDL_RenderCopy(_renderer, shadowTex, nullptr, &s2);
-            SDL_DestroyTexture(shadowTex);
-        }
-        SDL_FreeSurface(shadowSurf);
-    }
-
-    SDL_Surface* surf = TTF_RenderUTF8_Blended(_font, _text.c_str(), _color);
-    if (surf)
-    {
-        SDL_Texture* tex = SDL_CreateTextureFromSurface(_renderer, surf);
-        if (tex)
-        {
-            SDL_Rect dst = {(SCREEN_WIDTH - surf->w) / 2, _y, surf->w, surf->h};
-            SDL_RenderCopy(_renderer, tex, nullptr, &dst);
-            SDL_DestroyTexture(tex);
-        }
-        SDL_FreeSurface(surf);
-    }
+    TextCache& text = TextCache::Instance();
+    const int x = (SCREEN_WIDTH - text.stampSize(_renderer, _font, _text).x) / 2;
+    text.stamp(_renderer, _font, _text, x + 3, _y + 3, {10, 14, 26, 255});
+    text.stamp(_renderer, _font, _text, x - 2, _y + 2, {10, 14, 26, 255});
+    text.stamp(_renderer, _font, _text, x, _y, _color);
 }
 } // namespace
 

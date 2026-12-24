@@ -28,7 +28,6 @@ constexpr int SCREEN_HEIGHT = 665; //560
 constexpr int TILE_W = 128;
 constexpr int TILE_H = 128;
 constexpr int TOTAL_TILES = 1600;
-constexpr int TOTAL_TILE_SPRITES = 30;
 
 // レベルの寸法
 constexpr int LEVEL_WIDTH = TILE_W * FLOOR_W;

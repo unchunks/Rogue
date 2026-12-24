@@ -21,10 +21,6 @@ extern std::string gLastResult;
 extern std::mt19937 random_engine;
 extern std::uniform_int_distribution<int> random_num;
 
-// マップ画像のテクスチャ
-LTexture gTileTexture = LTexture();
-SDL_Rect gTileClips[TOTAL_TILE_SPRITES];
-
 namespace
 {
 int renderHudText(SDL_Renderer *_renderer, TTF_Font *_font, const std::string &_text, int _x, int _y, SDL_Color _color)
@@ -36,17 +32,16 @@ int renderHudText(SDL_Renderer *_renderer, TTF_Font *_font, const std::string &_
 /// @brief 指定したデータ系座標のタイル中心にテキストを描画する
 void renderTileText(SDL_Renderer *renderer, TTF_Font *font, const std::string &text, Ivec2 dataPos, SDL_Rect camera, SDL_Color color)
 {
-    SDL_Surface *surface = TTF_RenderUTF8_Blended(font, text.c_str(), color);
-    if (surface == nullptr)
-        return;
-
-    SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer, surface);
-    int x = dataPos.x * TILE_W - camera.x + (TILE_W - surface->w) / 2;
-    int y = dataPos.y * TILE_H - camera.y + (TILE_H - surface->h) / 2;
-    SDL_Rect dest = {x, y, surface->w, surface->h};
-    SDL_RenderCopy(renderer, texture, nullptr, &dest);
-    SDL_DestroyTexture(texture);
-    SDL_FreeSurface(surface);
+    TextCache& cache = TextCache::Instance();
+    const SDL_Point size = cache.stampSize(renderer, font, text);
+    const int x = dataPos.x * TILE_W - camera.x + (TILE_W - size.x) / 2;
+    const int y = dataPos.y * TILE_H - camera.y + (TILE_H - size.y) / 2;
+    // 床の色や模様に埋もれないよう、暗い縁を付ける
+    for (const auto& o : {Ivec2(-2, 0), Ivec2(2, 0), Ivec2(0, -2), Ivec2(0, 2), Ivec2(-1, -1), Ivec2(1, -1), Ivec2(-1, 1), Ivec2(1, 1)})
+    {
+        cache.stamp(renderer, font, text, x + o.x, y + o.y, {0, 0, 0, 255});
+    }
+    cache.stamp(renderer, font, text, x, y, color);
 }
 
 constexpr float DESCEND_SECONDS = 0.65f;    // 階段を降りる演出（3D表示）
@@ -183,7 +178,6 @@ Dungeon::~Dungeon()
 
     // 全キャラ共有のテクスチャは、レンダラーが生きているうちに解放する
     player.mCharTexture.free();
-    gTileTexture.free();
 }
 
 void Dungeon::OnEnter()
@@ -216,6 +210,7 @@ void Dungeon::OnExit()
 {
     mEffectSystem.Reset();
     mView.reset();
+    mFloorWorld.reset();
 }
 
 void Dungeon::Input(SDL_Event event)
@@ -712,9 +707,38 @@ DungeonView3D::Source Dungeon::viewSource()
     return {floor, player, mPartners, enemies, mItems, mRescueTargets, mTrapSystem.GetTraps()};
 }
 
+DungeonPlan Dungeon::floorPlan() const
+{
+    DungeonPlan plan;
+    plan.theme = dungeon3d::themeForRealm(mMission.getRealmForFloor(floor_num));
+    plan.seed = mFloorSeed;
+    for (int y = 0; y < FLOOR_H; ++y)
+    {
+        for (int x = 0; x < FLOOR_W; ++x)
+        {
+            plan.cell[y][x] = static_cast<uint8_t>(floor[y][x]);
+        }
+    }
+    for (const Room& r : collectFloorRooms())
+    {
+        plan.rooms.push_back({r.x, r.y, r.w, r.h});
+    }
+    return plan;
+}
+
+const std::shared_ptr<VoxelWorld>& Dungeon::floorWorld(const DungeonPlan& _plan)
+{
+    if (!mFloorWorld)
+    {
+        mFloorWorld = dungeon3d::build(_plan);
+    }
+    return mFloorWorld;
+}
+
 void Dungeon::loadView()
 {
-    mView.loadFloor(viewSource(), collectFloorRooms(), mMission.getRealmForFloor(floor_num), floor_num);
+    const DungeonPlan plan = floorPlan();
+    mView.loadFloor(viewSource(), plan, floorWorld(plan));
     mHud.startBanner();
     mHasBufferedInput = false;
 }
@@ -841,8 +865,12 @@ void Dungeon::Output()
         renderCamera.x -= 150; // 左の説明に、届くマスが隠れないようにする
     }
 
-    for (const auto& tile : tileSet)
-        tile.render(renderCamera);
+    if (!mTileMap.isLoaded())
+    {
+        const DungeonPlan plan = floorPlan();
+        mTileMap.load(gRenderer, plan, *floorWorld(plan));
+    }
+    mTileMap.render(gRenderer, renderCamera);
 
     // 発見済みワナの描画
     mTrapSystem.Render(gRenderer, renderCamera);
@@ -882,6 +910,20 @@ void Dungeon::Output()
         SDL_SetRenderDrawColor(gRenderer, channel(aim.x), channel(aim.y), channel(aim.z), 220);
         SDL_RenderDrawRect(gRenderer, &mark);
     }
+
+    // 道具と迷い子の下にも影を敷く。上に立ったキャラクターを隠さないよう、先に描く
+    const auto itemShade = [&](Ivec2 _tile) {
+        SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_BLEND);
+        SDL_SetRenderDrawColor(gRenderer, 8, 10, 18, 150);
+        for (int dy = -28; dy <= 28; dy += 2)
+        {
+            const int half = static_cast<int>(34.0f * std::sqrt(1.0f - dy * dy / 900.0f)) / 2 * 2;
+            const SDL_Rect row = {_tile.x * TILE_W - renderCamera.x + TILE_W / 2 - half, _tile.y * TILE_H - renderCamera.y + TILE_H / 2 + dy, half * 2, 2};
+            SDL_RenderFillRect(gRenderer, &row);
+        }
+    };
+    for (const auto& item : mItems) { itemShade(item.getPos()); }
+    for (const auto& target : mRescueTargets) { if (!target.isRescued()) { itemShade(target.getPos()); } }
 
     // 床の模様に埋もれないよう、足元に影と役の色の輪を敷く
     const auto footMark = [&](const Character& _c, FigureRole _role) {
@@ -1104,12 +1146,6 @@ bool Dungeon::LoadData()
 
     player.sprile_clips = mPlayerSpriteClips;
 
-    if (!gTileTexture.loadFromFile(resource_path("dungeon_tiles.png")))
-    {
-        SDL_Log("Failed to load tile set texture!\n");
-        success = false;
-    }
-
     return success;
 }
 
@@ -1151,6 +1187,11 @@ void Dungeon::InitDungeon()
     dungeonGenerator = DungeonGenerationStrategyFactory::create(gNowScene);
     dungeonGenerator->generate();
     dungeonGenerator->copyTo(floor);
+    mFloorSeed = SDL_GetTicks() * 2654435761U + static_cast<uint32_t>(floor_num) * 977U;
+    // 前の階の地形を残さない。2D表示のまま降りたあとで3D表示に戻しても、いまの階になる
+    mFloorWorld.reset();
+    mTileMap.reset();
+    mView.reset();
 
     if (!setTiles())
         SDL_Log("InitDungeon: Failed to load tile set!");
@@ -1320,7 +1361,7 @@ bool Dungeon::setTiles()
         const int col = i % FLOOR_W;
         int tileType = static_cast<int>(floor[row][col]);
 
-        if ((tileType >= 0) && (tileType < TOTAL_TILE_SPRITES))
+        if ((tileType >= 0) && (tileType < CELL_NUM))
         {
             tileSet.at(i) = Tile(x, y, static_cast<CELL_TYPE>(tileType));
         }
@@ -1336,22 +1377,6 @@ bool Dungeon::setTiles()
         {
             x = 0;
             y += TILE_H;
-        }
-    }
-
-    const int mapTilesetW = 5;
-    const int mapTilesetH = 4;
-    if (tilesLoaded)
-    {
-        for (y = 0; y < mapTilesetH; y++)
-        {
-            for (x = 0; x < mapTilesetW; x++)
-            {
-                gTileClips[y * mapTilesetW + x].x = x * TILE_W;
-                gTileClips[y * mapTilesetW + x].y = y * TILE_H;
-                gTileClips[y * mapTilesetW + x].w = TILE_W;
-                gTileClips[y * mapTilesetW + x].h = TILE_H;
-            }
         }
     }
 

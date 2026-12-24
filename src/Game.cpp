@@ -171,10 +171,9 @@ bool Game::createWindow()
     if (mWindow != nullptr && Renderer3D::Instance().init(mWindow))
     {
         SDL_SetWindowMinimumSize(mWindow, SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2);
-        mUiSurface = SDL_CreateRGBSurfaceWithFormat(0, SCREEN_WIDTH, SCREEN_HEIGHT, 32, SDL_PIXELFORMAT_ARGB8888);
-        mRenderer = mUiSurface != nullptr ? SDL_CreateSoftwareRenderer(mUiSurface) : nullptr;
-        if (mRenderer != nullptr)
+        if (mUi.create(mWindow))
         {
+            mRenderer = mUi.renderer();
             return true;
         }
         SDL_Log("Failed to create UI renderer: %s", SDL_GetError());
@@ -400,32 +399,21 @@ void Game::Output(float _dt)
         renderer.setView(view);
 
         // UIは透明な下地に描き、3Dの上に重ねる
-        SDL_FillRect(mUiSurface, nullptr, 0);
+        mUi.begin({0, 0, 0, 0});
         mSceneManager.Render();
         if (view.fade > 0.0f)
         {
-            SDL_RenderFlush(mRenderer); // 溜まっている描画命令を先に反映する
-            const int keep = static_cast<int>(256.0f * (1.0f - clamp01(view.fade)));
-            for (int y = 0; y < mUiSurface->h; ++y)
-            {
-                Uint32* row = reinterpret_cast<Uint32*>(static_cast<Uint8*>(mUiSurface->pixels) + y * mUiSurface->pitch);
-                for (int x = 0; x < mUiSurface->w; ++x)
-                {
-                    const Uint32 rb = ((row[x] & 0x00FF00FFU) * keep >> 8) & 0x00FF00FFU;
-                    const Uint32 ag = ((row[x] >> 8 & 0x00FF00FFU) * keep) & 0xFF00FF00U;
-                    row[x] = rb | ag;
-                }
-            }
+            mUi.fade(1.0f - clamp01(view.fade));
         }
     }
     else
     {
-        SDL_FillRect(mUiSurface, nullptr, 0xFF323232);
+        mUi.begin({50, 50, 50, 255});
         mSceneManager.Render();
     }
     renderNotice();
-    SDL_RenderFlush(mRenderer);
-    renderer.render(mUiSurface);
+    mUi.end();
+    renderer.render(&mUi);
 }
 
 void Game::Shutdown()
@@ -452,14 +440,13 @@ void Game::Shutdown()
 
     if (mRenderer)
     {
-        SDL_DestroyRenderer(mRenderer);
+        if (mRenderer != mUi.renderer())
+        {
+            SDL_DestroyRenderer(mRenderer);
+        }
+        mUi.destroy();
         mRenderer = nullptr;
         gRenderer = nullptr;
-    }
-    if (mUiSurface)
-    {
-        SDL_FreeSurface(mUiSurface);
-        mUiSurface = nullptr;
     }
 
     if (mWindow)

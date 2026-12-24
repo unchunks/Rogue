@@ -4,6 +4,8 @@
 #include <cmath>
 #include <random>
 
+#include "UI/TextCache.h"
+
 extern TTF_Font* gFontN;
 extern TTF_Font* gFontB;
 
@@ -172,87 +174,19 @@ SDL_Color abilityAccentColor(ABILITY_TYPE _ability)
 
 void drawOutlinedText(SDL_Renderer* _renderer, TTF_Font* _font, const std::string& _text, int _centerX, int _centerY, SDL_Color _color, Uint8 _alpha)
 {
-    if (!_renderer || !_font || _text.empty() || _alpha == 0)
+    if (_alpha == 0)
     {
         return;
     }
-
-    SDL_Surface* shadowSurf = TTF_RenderUTF8_Blended(_font, _text.c_str(), {0, 0, 0, 255});
-    SDL_Surface* mainSurf = TTF_RenderUTF8_Blended(_font, _text.c_str(), _color);
-    if (!mainSurf)
-    {
-        if (shadowSurf)
-        {
-            SDL_FreeSurface(shadowSurf);
-        }
-        return;
-    }
-
-    int drawX = _centerX - mainSurf->w / 2;
-    int drawY = _centerY - mainSurf->h / 2;
-
-    if (shadowSurf)
-    {
-        SDL_Texture* shadowTex = SDL_CreateTextureFromSurface(_renderer, shadowSurf);
-        if (shadowTex)
-        {
-            SDL_SetTextureBlendMode(shadowTex, SDL_BLENDMODE_BLEND);
-            SDL_SetTextureAlphaMod(shadowTex, _alpha);
-            SDL_Rect shadowDst = {drawX + 2, drawY + 2, shadowSurf->w, shadowSurf->h};
-            SDL_RenderCopy(_renderer, shadowTex, nullptr, &shadowDst);
-            SDL_DestroyTexture(shadowTex);
-        }
-        SDL_FreeSurface(shadowSurf);
-    }
-
-    SDL_Texture* mainTex = SDL_CreateTextureFromSurface(_renderer, mainSurf);
-    if (mainTex)
-    {
-        SDL_SetTextureBlendMode(mainTex, SDL_BLENDMODE_BLEND);
-        SDL_SetTextureAlphaMod(mainTex, _alpha);
-        SDL_Rect mainDst = {drawX, drawY, mainSurf->w, mainSurf->h};
-        SDL_RenderCopy(_renderer, mainTex, nullptr, &mainDst);
-        SDL_DestroyTexture(mainTex);
-    }
-
-    SDL_FreeSurface(mainSurf);
+    const SDL_Point size = TextCache::Instance().stampSize(_renderer, _font, _text);
+    TextCache::Instance().stampShadowed(_renderer, _font, _text, _centerX - size.x / 2, _centerY - size.y / 2, _color, _alpha, 2);
 }
 
 void drawLeftText(SDL_Renderer* _renderer, TTF_Font* _font, const std::string& _text, int _x, int _y, SDL_Color _color, Uint8 _alpha)
 {
-    if (!_renderer || !_font || _text.empty() || _alpha == 0)
+    if (_alpha != 0)
     {
-        return;
-    }
-
-    SDL_Surface* shadowSurf = TTF_RenderUTF8_Blended(_font, _text.c_str(), {0, 0, 0, 255});
-    if (shadowSurf)
-    {
-        SDL_Texture* shadowTex = SDL_CreateTextureFromSurface(_renderer, shadowSurf);
-        if (shadowTex)
-        {
-            SDL_SetTextureBlendMode(shadowTex, SDL_BLENDMODE_BLEND);
-            SDL_SetTextureAlphaMod(shadowTex, _alpha);
-            SDL_Rect dst = {_x + 1, _y + 1, shadowSurf->w, shadowSurf->h};
-            SDL_RenderCopy(_renderer, shadowTex, nullptr, &dst);
-            SDL_DestroyTexture(shadowTex);
-        }
-        SDL_FreeSurface(shadowSurf);
-    }
-
-    SDL_Surface* surf = TTF_RenderUTF8_Blended(_font, _text.c_str(), _color);
-    if (surf)
-    {
-        SDL_Texture* tex = SDL_CreateTextureFromSurface(_renderer, surf);
-        if (tex)
-        {
-            SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
-            SDL_SetTextureAlphaMod(tex, _alpha);
-            SDL_Rect dst = {_x, _y, surf->w, surf->h};
-            SDL_RenderCopy(_renderer, tex, nullptr, &dst);
-            SDL_DestroyTexture(tex);
-        }
-        SDL_FreeSurface(surf);
+        TextCache::Instance().stampShadowed(_renderer, _font, _text, _x, _y, _color, _alpha);
     }
 }
 } // namespace

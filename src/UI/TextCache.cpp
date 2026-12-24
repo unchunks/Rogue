@@ -86,24 +86,86 @@ int TextCache::draw(SDL_Renderer* _renderer, const std::string& _text, int _x, i
     const SDL_Rect dst = {_align == LEFT ? _x : _align == CENTER ? _x - e.w / 2 : _x - e.w, _y, e.w, e.h};
     SDL_RenderCopy(_renderer, e.texture, nullptr, &dst);
     const int drawn = e.w;
+    sweep(now);
+    return drawn;
+}
 
-    if (now - mLastSweep > 2000)
+void TextCache::sweep(Uint32 _now)
+{
+    if (_now - mLastSweep <= 2000)
     {
-        mLastSweep = now;
-        for (auto it = mEntries.begin(); it != mEntries.end();)
+        return;
+    }
+    mLastSweep = _now;
+    const auto drop = [_now](auto& _entries) {
+        for (auto it = _entries.begin(); it != _entries.end();)
         {
-            if (now - it->second.lastUsed > 4000)
+            if (_now - it->second.lastUsed > 4000)
             {
                 SDL_DestroyTexture(it->second.texture);
-                it = mEntries.erase(it);
+                it = _entries.erase(it);
             }
             else
             {
                 ++it;
             }
         }
+    };
+    drop(mEntries);
+    drop(mStamps);
+}
+
+const TextCache::Entry& TextCache::stampEntry(SDL_Renderer* _renderer, TTF_Font* _font, const std::string& _text)
+{
+    const Uint32 now = SDL_GetTicks();
+    sweep(now);
+    Entry& e = mStamps[StampKey(_font, TTF_FontHeight(_font), _text)];
+    e.lastUsed = now;
+    if (e.texture == nullptr)
+    {
+        if (SDL_Surface* surface = TTF_RenderUTF8_Blended(_font, _text.c_str(), {255, 255, 255, 255}))
+        {
+            e.texture = SDL_CreateTextureFromSurface(_renderer, surface);
+            SDL_SetTextureBlendMode(e.texture, SDL_BLENDMODE_BLEND);
+            e.w = surface->w;
+            e.h = surface->h;
+            SDL_FreeSurface(surface);
+        }
     }
-    return drawn;
+    return e;
+}
+
+SDL_Point TextCache::stampSize(SDL_Renderer* _renderer, TTF_Font* _font, const std::string& _text)
+{
+    if (_renderer == nullptr || _font == nullptr || _text.empty())
+    {
+        return {0, 0};
+    }
+    const Entry& e = stampEntry(_renderer, _font, _text);
+    return {e.w, e.h};
+}
+
+void TextCache::stamp(SDL_Renderer* _renderer, TTF_Font* _font, const std::string& _text, int _x, int _y, SDL_Color _color, Uint8 _alpha)
+{
+    if (_renderer == nullptr || _font == nullptr || _text.empty())
+    {
+        return;
+    }
+    const Entry& e = stampEntry(_renderer, _font, _text);
+    if (e.texture == nullptr)
+    {
+        return;
+    }
+    SDL_SetTextureColorMod(e.texture, _color.r, _color.g, _color.b);
+    SDL_SetTextureAlphaMod(e.texture, static_cast<Uint8>(_alpha * _color.a / 255));
+    const SDL_Rect dst = {_x, _y, e.w, e.h};
+    SDL_RenderCopy(_renderer, e.texture, nullptr, &dst);
+}
+
+void TextCache::stampShadowed(SDL_Renderer* _renderer, TTF_Font* _font, const std::string& _text, int _x, int _y, SDL_Color _color, Uint8 _alpha, int _offset)
+{
+    stamp(_renderer, _font, _text, _x + _offset, _y + _offset, {0, 0, 0, 255}, _alpha);
+    stamp(_renderer, _font, _text, _x, _y, _color, _alpha);
 }
 
 int TextCache::drawWrapped(SDL_Renderer* _renderer, const std::string& _text, int _x, int _y, SDL_Color _color, int _size, int _maxWidth, int _lineHeight)
@@ -147,6 +209,11 @@ void TextCache::clear()
         SDL_DestroyTexture(entry.second.texture);
     }
     mEntries.clear();
+    for (auto& entry : mStamps)
+    {
+        SDL_DestroyTexture(entry.second.texture);
+    }
+    mStamps.clear();
     for (auto& entry : mFonts)
     {
         if (entry.second != nullptr)
