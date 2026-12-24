@@ -207,6 +207,7 @@ void Game::RunLoop()
     const double frequency = static_cast<double>(SDL_GetPerformanceFrequency());
     Uint64 last = SDL_GetPerformanceCounter();
     double accumulator = STEP;
+    double sinceOutput = 0.0; // 2D表示では描かない周もあるので、前に描いてからの時間をためて渡す
 
     while (mIsRunning)
     {
@@ -214,6 +215,7 @@ void Game::RunLoop()
         const double dt = std::min(0.1, static_cast<double>(now - last) / frequency);
         last = now;
         accumulator += dt;
+        sinceOutput += dt;
 
         Input();
         const bool stepped = accumulator >= STEP;
@@ -227,7 +229,8 @@ void Game::RunLoop()
         const bool minimized = (SDL_GetWindowFlags(mWindow) & SDL_WINDOW_MINIMIZED) != 0;
         if (!minimized && (stepped || Renderer3D::Active()))
         {
-            Output(static_cast<float>(dt));
+            Output(static_cast<float>(sinceOutput));
+            sinceOutput = 0.0;
         }
         const double spent = static_cast<double>(SDL_GetPerformanceCounter() - now) / frequency;
         if (minimized)
