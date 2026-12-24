@@ -208,6 +208,7 @@ void Dungeon::OnEnter()
     mDescend = 0.0f;
     mOutcomeTimer = -1.0f;
     mHeldKey = SDLK_UNKNOWN;
+    mMenuKey = SDLK_UNKNOWN;
     mHasBufferedInput = false;
 }
 
@@ -229,7 +230,21 @@ void Dungeon::Input(SDL_Event event)
     {
         return;
     }
-    if (event.type == SDL_KEYDOWN && event.key.repeat == 0 && keyDirection(pressedKey) != NO_DIRECTION && !mFaceOnly && !mSkillGuide.isOpen())
+    // 画面を閉じたキーを押し続けてもターンが進まないように、画面で押したキーは離すまで使わない
+    const bool menuOpen = mItemMenu.isOpen() || mSkillGuide.isOpen();
+    if (event.type == SDL_KEYDOWN && menuOpen)
+    {
+        mMenuKey = pressedKey;
+    }
+    else if (event.type == SDL_KEYDOWN && event.key.repeat != 0 && pressedKey == mMenuKey)
+    {
+        return;
+    }
+    else if (event.type == SDL_KEYUP && pressedKey == mMenuKey)
+    {
+        mMenuKey = SDLK_UNKNOWN;
+    }
+    if (event.type == SDL_KEYDOWN && event.key.repeat == 0 && keyDirection(pressedKey) != NO_DIRECTION && !mFaceOnly && !menuOpen)
     {
         mHeldKey = pressedKey;
         mHeldSince = SDL_GetTicks();
@@ -394,6 +409,10 @@ void Dungeon::Input(SDL_Event event)
         mItemMenu.open();
         return;
     default:
+        if (event.key.repeat != 0)
+        {
+            return;
+        }
         // 未定義キーでもターン消費（足踏み）
         command = std::make_unique<WaitCommand>();
         break;

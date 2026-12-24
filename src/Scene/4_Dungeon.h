@@ -190,6 +190,7 @@ private:
     float mOutcomeTimer = -1.0f;    // 決着の場面を見せる残り時間（負なら決着前）
     SDL_Keycode mHeldKey = SDLK_UNKNOWN;
     Uint32 mHeldSince = 0;
+    SDL_Keycode mMenuKey = SDLK_UNKNOWN; // 道具や灯技の画面で押したまま、まだ離していないキー
     Ivec2 mWalkFrom{-1, -1};     // 押しっぱなしで最後に踏み出した位置
     SDL_Event mBufferedInput{};
     bool mHasBufferedInput = false;

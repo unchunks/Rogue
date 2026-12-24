@@ -169,6 +169,10 @@ ItemMenu::MenuResult ItemMenu::handleInput(const SDL_Event& _event, const ItemIn
     case SDLK_x:
     case SDLK_ESCAPE:
     case SDLK_i:
+        if (_event.key.repeat != 0)
+        {
+            break; // 開いたキーを押し続けても閉じないようにする
+        }
         close();
         AudioSystem::Instance().Play("ui_cancel");
         result.action = Action::CLOSED;
