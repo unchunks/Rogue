@@ -13,7 +13,7 @@
 #include "GenerateDungeon/Const.h"
 #include "../../Ivec2.h"
 
-/// @brief EventBusを購読してダンジョン内の視覚演出（わざVFX・パーティクル・特性カットイン・ダメージ数値・ヒットフラッシュ・画面揺れ・階遷移フェード）を描画するシステム
+/// @brief EventBusを購読してダンジョン内の視覚演出（灯技VFX・パーティクル・気質カットイン・ダメージ数値・ヒットフラッシュ・画面揺れ・階遷移フェード）を描画するシステム
 class EffectSystem
 {
 public:
@@ -41,10 +41,10 @@ public:
     /// @brief 現在の画面揺れカメラオフセットを返す
     Ivec2 GetShakeOffset() const { return mShakeOffset; }
 
-    /// @brief ワールド座標系エフェクト（わざVFX・パーティクル・ヒットフラッシュ・気絶フェード・浮遊数値）を描画する
+    /// @brief ワールド座標系エフェクト（灯技VFX・パーティクル・ヒットフラッシュ・気絶フェード・浮遊数値）を描画する
     void RenderWorld(SDL_Renderer* _renderer, const SDL_Rect& _camera);
 
-    /// @brief スクリーンオーバーレイ（環境ダスト・ビネット・特性カットイン・モンスターハウス警告・階層遷移フェード）を描画する
+    /// @brief スクリーンオーバーレイ（環境ダスト・ビネット・気質カットイン・闇だまり警告・階層遷移フェード）を描画する
     /// @param _noticesOnly 3D表示用。ダストと階層遷移を省き、カットインと警告だけを描く
     void RenderOverlay(SDL_Renderer* _renderer, bool _noticesOnly = false);
 

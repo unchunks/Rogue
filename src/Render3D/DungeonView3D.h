@@ -43,7 +43,7 @@ public:
     void SubscribeTo(EventBus& _bus);
 
     /// @brief フロアの世界を作り直す
-    void loadFloor(const Source& _src, const std::vector<Room>& _rooms, const std::string& _mission, int _floor, int _floorCount);
+    void loadFloor(const Source& _src, const std::vector<Room>& _rooms, REALM_TYPE _realm, int _floor);
     /// @brief ロジックの1ステップごとに状態を写す
     void sync(const Source& _src);
     /// @brief 描画フレームごとに動かし、レンダラーへ登録する
@@ -60,6 +60,8 @@ public:
     bool hasFloor() const { return mWorld != nullptr; }
     const char* themeTitle() const { return dungeon3d::themeName(mTheme); }
     void reset();
+    /// @brief この階の地図をすべて明かす（星図）
+    void revealAll();
 
 private:
     enum class Kind { HERO, PARTNER, ENEMY };
@@ -87,6 +89,8 @@ private:
         int hp = 1, maxHp = 1;
         int type = -1;
         bool dead = false;
+        bool boss = false;
+        bool charging = false;     // 大技を溜めている
         bool ghost = false;        // 倒れる演出のために残した分身
         bool asleep = false, stunned = false, poisoned = false, fast = false;
         float seed = 0.0f;
@@ -138,7 +142,7 @@ private:
     std::vector<Pending> mPending;
     std::vector<Popup> mPopups;
     std::vector<Pickup> mPickups;
-    struct Target { Ivec2 tile; std::string name; };
+    struct Target { Ivec2 tile; std::string name; PARTNER_SPECIES species; };
     std::vector<Target> mTargets;
     std::vector<Trap> mTraps;
     std::vector<Ivec2> mStairs;
@@ -149,13 +153,16 @@ private:
 
     float mTime = 0.0f;
     float mBeat = 0.0f;            // 順番に見せる演出の残り時間
-    float mSkillLand = -1.0f;      // わざの命中時刻（同じ手番のダメージをまとめる）
+    float mSkillLand = -1.0f;      // 灯技の命中時刻（同じ手番のダメージをまとめる）
     std::string mSkillUser;
     float mDescend = 0.0f;
     float mIntro = 0.0f;
     float mZoom = 1.0f;
     float mZoomTarget = 1.0f;
     float mHurtScreen = 0.0f;
+    float mOilRatio = 1.0f;        // ランタンの明るさに使う油の残り
+    bool mSealed = false;          // 主がいて階段が封じられているか
+    bool mRevealAll = false;
     float mStepCarry = 0.0f;
     Vec3 mFocus;
     int mNextGhost = 100000;

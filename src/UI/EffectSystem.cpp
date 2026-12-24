@@ -125,22 +125,47 @@ Ivec2 dirOffset(DIRECTION _dir)
     }
 }
 
+/// @brief 2D表示で使う演出の型。ランクで覚える灯技は、動きの近い基本の灯技の絵を使う
+SKILL_ID baseSkillLook(SKILL_ID _skillId)
+{
+    switch (_skillId)
+    {
+    case SKILL_STONE_HAIL:   return SKILL_INK_BOMB;
+    case SKILL_WHIRL_FAN:    return SKILL_EARTH_RUMBLE;
+    case SKILL_MIRROR_SHARD: return SKILL_FROST_RAY;
+    case SKILL_STARFALL:     return SKILL_HEAVEN_DRUM;
+    case SKILL_NIGHT_DEW:    return SKILL_LULLABY_POLLEN;
+    case SKILL_DEEP_BREATH:  return SKILL_WARM_LIGHT;
+    case SKILL_THORN_CAGE:   return SKILL_EARTH_RUMBLE;
+    case SKILL_SNOW_LULLABY: return SKILL_FROST_RAY;
+    case SKILL_SUNSET_FEAST: return SKILL_ROOT_SIP;
+    case SKILL_COMET_THRUST: return SKILL_TIDE_SPEAR;
+    case SKILL_FIREWORKS:    return SKILL_BONFIRE_WAVE;
+    case SKILL_GREAT_DAWN:   return SKILL_HEAVEN_DRUM;
+    default:                 return _skillId;
+    }
+}
+
 SDL_Color abilityAccentColor(ABILITY_TYPE _ability)
 {
     switch (_ability)
     {
-    case ABILITY_BLAZE:        return {255, 120, 50, 255};
-    case ABILITY_STURDY:       return {210, 195, 145, 255};
-    case ABILITY_SWIFT:        return {115, 235, 255, 255};
-    case ABILITY_TOUGH_BODY:   return {165, 195, 235, 255};
-    case ABILITY_SNIPER:       return {255, 70, 95, 255};
-    case ABILITY_ROUGH_SKIN:   return {255, 140, 80, 255};
-    case ABILITY_POISON_POINT: return {205, 95, 255, 255};
-    case ABILITY_STATIC:       return {255, 235, 70, 255};
-    case ABILITY_REGENERATOR:  return {100, 245, 140, 255};
-    case ABILITY_VITAL_SPIRIT: return {255, 190, 90, 255};
-    case ABILITY_IMMUNITY:     return {130, 245, 210, 255};
-    case ABILITY_TECHNICIAN:   return {135, 185, 255, 255};
+    case ABILITY_FLARE_UP:        return {255, 120, 50, 255};
+    case ABILITY_EMBER_HEART:       return {210, 195, 145, 255};
+    case ABILITY_QUICK_STEP:        return {115, 235, 255, 255};
+    case ABILITY_THICK_SHELL:   return {165, 195, 235, 255};
+    case ABILITY_KEEN_EYE:       return {255, 70, 95, 255};
+    case ABILITY_BURR_COAT:   return {255, 140, 80, 255};
+    case ABILITY_TOXIC_SCALES: return {205, 95, 255, 255};
+    case ABILITY_CRACKLE_FUR:       return {255, 235, 70, 255};
+    case ABILITY_LIGHT_GLEANER:  return {100, 245, 140, 255};
+    case ABILITY_NIGHT_WATCH: return {255, 190, 90, 255};
+    case ABILITY_CLEAN_BLOOD:     return {130, 245, 210, 255};
+    case ABILITY_FINE_HANDS:   return {135, 185, 255, 255};
+    case ABILITY_OIL_SAVER:    return {240, 170, 60, 255};
+    case ABILITY_TREASURE_NOSE: return {255, 215, 90, 255};
+    case ABILITY_INSPIRATION:  return {185, 150, 255, 255};
+    case ABILITY_FINISHER:     return {255, 95, 60, 255};
     default:                   return {255, 215, 90, 255};
     }
 }
@@ -292,7 +317,7 @@ void EffectSystem::SubscribeTo(EventBus& _bus)
         {
             return;
         }
-        // 直近の同一特性トーストが重複連打されないよう最大3件まで管理
+        // 直近の同一気質トーストが重複連打されないよう最大3件まで管理
         if (mAbilityToasts.size() >= 3)
         {
             mAbilityToasts.erase(mAbilityToasts.begin());
@@ -416,7 +441,7 @@ void EffectSystem::SubscribeTo(EventBus& _bus)
             }
         }
 
-        spawnFloatingText("救助!", tilePos, {255, 225, 60, 255}, static_cast<Uint32>(FX_CRIT_NUMBER_DURATION_MS), true);
+        spawnFloatingText("見つけた!", tilePos, {255, 225, 60, 255}, static_cast<Uint32>(FX_CRIT_NUMBER_DURATION_MS), true);
         mFaintFades.push_back(FaintFade{
             tilePos,
             SDL_GetTicks(),
@@ -484,7 +509,7 @@ void EffectSystem::SubscribeTo(EventBus& _bus)
     {
         mFloorTransition.active = true;
         mFloorTransition.label = "B" + std::to_string(evt.currentFloor) + "F";
-        mFloorTransition.subLabel = evt.isLastFloor ? "— 最下層 —" : "MYSTERY DUNGEON";
+        mFloorTransition.subLabel = evt.isLastFloor ? "— 最下層 —" : "YOMOSHIBI";
         mFloorTransition.startTime = SDL_GetTicks();
         mFloorTransition.fadeOutMs = (evt.currentFloor > 1) ? static_cast<Uint32>(FX_FLOOR_FADE_OUT_MS) : 0;
         mFloorTransition.holdMs = static_cast<Uint32>(FX_FLOOR_HOLD_MS);
@@ -534,10 +559,10 @@ void EffectSystem::SubscribeTo(EventBus& _bus)
         }
     });
 
-    _bus.Subscribe<MonsterHouseEvent>([this](const MonsterHouseEvent&)
+    _bus.Subscribe<ShadowNestEvent>([this](const ShadowNestEvent&)
     {
         mBannerAlert.active = true;
-        mBannerAlert.text = "モンスターハウスだ！";
+        mBannerAlert.text = "闇だまりだ！";
         mBannerAlert.startTime = SDL_GetTicks();
         mBannerAlert.duration = 1650;
         mBannerAlert.color = {255, 95, 65, 255};
@@ -602,19 +627,20 @@ void EffectSystem::spawnSkillVfx(const SkillUsedEvent& _evt)
         }
     }
 
+    const SKILL_ID look = baseSkillLook(static_cast<SKILL_ID>(_evt.skillId));
     const Uint32 now = SDL_GetTicks();
     Uint32 duration = 460;
-    if (_evt.skillId == SKILL_EARTHQUAKE || _evt.skillId == SKILL_THUNDERBOLT || _evt.skillId == SKILL_HEAL_BELL)
+    if (look == SKILL_EARTH_RUMBLE || look == SKILL_HEAVEN_DRUM || look == SKILL_DAWN_BELL)
     {
         duration = 620;
     }
-    else if (_evt.skillId == SKILL_FURY_SWIPES || _evt.skillId == SKILL_SLEEP_POWDER)
+    else if (look == SKILL_FEATHER_FLURRY || look == SKILL_LULLABY_POLLEN)
     {
         duration = 560;
     }
 
     mSkillAnims.push_back(SkillAnim{
-        _evt.skillId,
+        look,
         origin,
         _evt.dir,
         std::max(1, _evt.range),
@@ -628,69 +654,69 @@ void EffectSystem::spawnSkillVfx(const SkillUsedEvent& _evt)
     const double fx = (origin.x + step.x) * TILE_W + TILE_W * 0.5;
     const double fy = (origin.y + step.y) * TILE_H + TILE_H * 0.5;
 
-    switch (_evt.skillId)
+    switch (look)
     {
-    case SKILL_FLAMETHROWER:
+    case SKILL_BONFIRE_WAVE:
         for (int s = 1; s <= std::max(1, _evt.range); ++s)
         {
             spawnBurstParticles(ox + step.x * TILE_W * s * 0.75, oy + step.y * TILE_H * s * 0.75,
                 8, {255, 225, 70, 255}, {255, 70, 25, 255}, 45.0, 150.0, 480, 6, true, -45.0);
         }
         break;
-    case SKILL_HYDRO_PUMP:
+    case SKILL_TIDE_SPEAR:
         for (int s = 1; s <= std::max(1, _evt.range); ++s)
         {
             spawnBurstParticles(ox + step.x * TILE_W * s * 0.75, oy + step.y * TILE_H * s * 0.75,
                 8, {120, 235, 255, 255}, {230, 250, 255, 255}, 55.0, 175.0, 440, 5, true, 60.0);
         }
         break;
-    case SKILL_THUNDER_SHOCK:
-    case SKILL_THUNDERBOLT:
+    case SKILL_SPARK_NEEDLE:
+    case SKILL_HEAVEN_DRUM:
         spawnBurstParticles(ox, oy, 22, {255, 250, 120, 255}, {255, 190, 35, 255}, 90.0, 250.0, 460, 5, true, 0.0);
         triggerShake(4, 180);
         break;
-    case SKILL_ICE_BEAM:
+    case SKILL_FROST_RAY:
         for (int s = 1; s <= std::max(1, _evt.range); ++s)
         {
             spawnBurstParticles(ox + step.x * TILE_W * s * 0.75, oy + step.y * TILE_H * s * 0.75,
                 7, {180, 245, 255, 255}, {100, 185, 255, 255}, 40.0, 130.0, 500, 5, true, 20.0);
         }
         break;
-    case SKILL_SLUDGE_BOMB:
+    case SKILL_INK_BOMB:
         spawnBurstParticles(fx, fy, 18, {215, 95, 255, 255}, {125, 45, 190, 255}, 55.0, 170.0, 520, 6, true, 80.0);
         break;
-    case SKILL_DRAGON_BREATH:
+    case SKILL_DUSK_BREATH:
         for (int s = 1; s <= std::max(1, _evt.range); ++s)
         {
             spawnBurstParticles(ox + step.x * TILE_W * s * 0.75, oy + step.y * TILE_H * s * 0.75,
                 8, {185, 115, 255, 255}, {95, 230, 255, 255}, 50.0, 160.0, 480, 6, true, -20.0);
         }
         break;
-    case SKILL_EARTHQUAKE:
+    case SKILL_EARTH_RUMBLE:
         spawnBurstParticles(ox, oy, 36, {215, 160, 85, 255}, {150, 95, 50, 255}, 110.0, 330.0, 620, 7, false, 180.0);
         triggerShake(FX_SHAKE_INTENSITY_BIG_HIT_PX, 360);
         break;
-    case SKILL_SLEEP_POWDER:
+    case SKILL_LULLABY_POLLEN:
         spawnBurstParticles(ox, oy, 26, {185, 175, 255, 255}, {125, 235, 210, 255}, 60.0, 170.0, 640, 5, true, -35.0);
         break;
-    case SKILL_GIGA_DRAIN:
+    case SKILL_ROOT_SIP:
         spawnBurstParticles(fx, fy, 16, {90, 255, 135, 255}, {195, 255, 110, 255}, 45.0, 140.0, 520, 5, true, -40.0);
         break;
-    case SKILL_HEAL_PULSE:
-    case SKILL_HEAL_BELL:
+    case SKILL_WARM_LIGHT:
+    case SKILL_DAWN_BELL:
         spawnBurstParticles(ox, oy, 24, {120, 255, 175, 255}, {255, 245, 145, 255}, 40.0, 140.0, 640, 5, true, -110.0);
         break;
-    case SKILL_AGILITY:
+    case SKILL_TAILWIND:
         spawnBurstParticles(ox, oy, 20, {110, 240, 255, 255}, {235, 255, 255, 255}, 120.0, 260.0, 420, 4, true, 0.0);
         break;
-    case SKILL_DOUBLE_EDGE:
+    case SKILL_SELF_BURN:
         spawnBurstParticles(fx, fy, 24, {255, 235, 120, 255}, {255, 80, 60, 255}, 90.0, 260.0, 460, 6, true, 60.0);
         triggerShake(FX_SHAKE_INTENSITY_CRIT_PX, 220);
         break;
-    case SKILL_SLASH:
-    case SKILL_FURY_SWIPES:
-    case SKILL_TACKLE:
-    case SKILL_IRON_TAIL:
+    case SKILL_MOON_CUT:
+    case SKILL_FEATHER_FLURRY:
+    case SKILL_LANTERN_BASH:
+    case SKILL_BELL_HAMMER:
     default:
         spawnBurstParticles(fx, fy, 14, {255, 250, 210, 255}, {255, 180, 95, 255}, 70.0, 190.0, 380, 5, true, 40.0);
         break;
@@ -821,10 +847,10 @@ void EffectSystem::renderSkillAnim(SDL_Renderer* _renderer, const SkillAnim& _an
 
     switch (_anim.skillId)
     {
-    case SKILL_FLAMETHROWER:
-    case SKILL_HYDRO_PUMP:
-    case SKILL_ICE_BEAM:
-    case SKILL_DRAGON_BREATH:
+    case SKILL_BONFIRE_WAVE:
+    case SKILL_TIDE_SPEAR:
+    case SKILL_FROST_RAY:
+    case SKILL_DUSK_BREATH:
     {
         const double reach = std::min(1.0, progress * 2.4);
         const int ex = ox + static_cast<int>(step.x * TILE_W * _anim.range * reach);
@@ -832,17 +858,17 @@ void EffectSystem::renderSkillAnim(SDL_Renderer* _renderer, const SkillAnim& _an
 
         SDL_Color outer{255, 110, 30, alpha};
         SDL_Color inner{255, 240, 140, alpha};
-        if (_anim.skillId == SKILL_HYDRO_PUMP)
+        if (_anim.skillId == SKILL_TIDE_SPEAR)
         {
             outer = {45, 165, 255, alpha};
             inner = {210, 250, 255, alpha};
         }
-        else if (_anim.skillId == SKILL_ICE_BEAM)
+        else if (_anim.skillId == SKILL_FROST_RAY)
         {
             outer = {95, 210, 255, alpha};
             inner = {235, 252, 255, alpha};
         }
-        else if (_anim.skillId == SKILL_DRAGON_BREATH)
+        else if (_anim.skillId == SKILL_DUSK_BREATH)
         {
             outer = {175, 75, 255, alpha};
             inner = {145, 240, 255, alpha};
@@ -858,7 +884,7 @@ void EffectSystem::renderSkillAnim(SDL_Renderer* _renderer, const SkillAnim& _an
         break;
     }
 
-    case SKILL_THUNDER_SHOCK:
+    case SKILL_SPARK_NEEDLE:
     {
         const int ex = ox + step.x * TILE_W * _anim.range;
         const int ey = oy + step.y * TILE_H * _anim.range;
@@ -869,7 +895,7 @@ void EffectSystem::renderSkillAnim(SDL_Renderer* _renderer, const SkillAnim& _an
         break;
     }
 
-    case SKILL_THUNDERBOLT:
+    case SKILL_HEAVEN_DRUM:
     {
         const int ringR = static_cast<int>(28.0 + progress * (TILE_W * 1.15));
         SDL_SetRenderDrawColor(_renderer, 255, 225, 65, static_cast<Uint8>(alpha * 0.85));
@@ -888,7 +914,7 @@ void EffectSystem::renderSkillAnim(SDL_Renderer* _renderer, const SkillAnim& _an
         break;
     }
 
-    case SKILL_EARTHQUAKE:
+    case SKILL_EARTH_RUMBLE:
     {
         const int r1 = static_cast<int>(24.0 + progress * (TILE_W * 2.25));
         const int r2 = static_cast<int>(12.0 + std::max(0.0, progress - 0.18) * (TILE_W * 2.1));
@@ -903,7 +929,7 @@ void EffectSystem::renderSkillAnim(SDL_Renderer* _renderer, const SkillAnim& _an
         break;
     }
 
-    case SKILL_SLEEP_POWDER:
+    case SKILL_LULLABY_POLLEN:
     {
         const int r = static_cast<int>(26.0 + progress * (TILE_W * 1.1));
         SDL_SetRenderDrawColor(_renderer, 165, 175, 255, static_cast<Uint8>(alpha * 0.7));
@@ -912,7 +938,7 @@ void EffectSystem::renderSkillAnim(SDL_Renderer* _renderer, const SkillAnim& _an
         break;
     }
 
-    case SKILL_SLUDGE_BOMB:
+    case SKILL_INK_BOMB:
     {
         const int px = ox + static_cast<int>(step.x * TILE_W * _anim.range * progress);
         const int py = oy + static_cast<int>(step.y * TILE_H * _anim.range * progress);
@@ -923,7 +949,7 @@ void EffectSystem::renderSkillAnim(SDL_Renderer* _renderer, const SkillAnim& _an
         break;
     }
 
-    case SKILL_GIGA_DRAIN:
+    case SKILL_ROOT_SIP:
     {
         // 敵位置から術者へ戻るエネルギーオーブ
         for (int i = 0; i < 4; ++i)
@@ -937,8 +963,8 @@ void EffectSystem::renderSkillAnim(SDL_Renderer* _renderer, const SkillAnim& _an
         break;
     }
 
-    case SKILL_HEAL_PULSE:
-    case SKILL_HEAL_BELL:
+    case SKILL_WARM_LIGHT:
+    case SKILL_DAWN_BELL:
     {
         const int pillarW = static_cast<int>(56.0 * (1.0 - progress * 0.45));
         const int pillarH = static_cast<int>(110.0 + progress * 45.0);
@@ -947,14 +973,14 @@ void EffectSystem::renderSkillAnim(SDL_Renderer* _renderer, const SkillAnim& _an
         SDL_RenderFillRect(_renderer, &pillar);
         SDL_SetRenderDrawColor(_renderer, 255, 245, 140, alpha);
         drawRingApprox(_renderer, ox, oy, static_cast<int>(18.0 + progress * 64.0), 3);
-        if (_anim.skillId == SKILL_HEAL_BELL)
+        if (_anim.skillId == SKILL_DAWN_BELL)
         {
             drawRingApprox(_renderer, ox, oy, static_cast<int>(12.0 + progress * 125.0), 2);
         }
         break;
     }
 
-    case SKILL_AGILITY:
+    case SKILL_TAILWIND:
     {
         SDL_SetRenderDrawColor(_renderer, 110, 240, 255, alpha);
         drawRingApprox(_renderer, ox, oy, static_cast<int>(20.0 + progress * 72.0), 3);
@@ -967,7 +993,7 @@ void EffectSystem::renderSkillAnim(SDL_Renderer* _renderer, const SkillAnim& _an
         break;
     }
 
-    case SKILL_FURY_SWIPES:
+    case SKILL_FEATHER_FLURRY:
     {
         for (int h = 0; h < 3; ++h)
         {
@@ -981,7 +1007,7 @@ void EffectSystem::renderSkillAnim(SDL_Renderer* _renderer, const SkillAnim& _an
         break;
     }
 
-    case SKILL_SLASH:
+    case SKILL_MOON_CUT:
     {
         SDL_SetRenderDrawColor(_renderer, 255, 110, 90, alpha);
         drawThickLine(_renderer, fx - 42, fy - 38, fx + 42, fy + 38, 7);
@@ -990,13 +1016,13 @@ void EffectSystem::renderSkillAnim(SDL_Renderer* _renderer, const SkillAnim& _an
         break;
     }
 
-    case SKILL_TACKLE:
-    case SKILL_IRON_TAIL:
-    case SKILL_DOUBLE_EDGE:
+    case SKILL_LANTERN_BASH:
+    case SKILL_BELL_HAMMER:
+    case SKILL_SELF_BURN:
     default:
     {
         const int r = static_cast<int>(16.0 + progress * 56.0);
-        const SDL_Color col = (_anim.skillId == SKILL_DOUBLE_EDGE)
+        const SDL_Color col = (_anim.skillId == SKILL_SELF_BURN)
             ? SDL_Color{255, 130, 60, alpha}
             : SDL_Color{255, 230, 145, alpha};
         SDL_SetRenderDrawColor(_renderer, col.r, col.g, col.b, alpha);
@@ -1019,7 +1045,7 @@ void EffectSystem::RenderWorld(SDL_Renderer* _renderer, const SDL_Rect& _camera)
 
     Uint32 now = SDL_GetTicks();
 
-    // 1. 気絶フェードアウト・救助/アイテムスパークル
+    // 1. 気絶フェードアウト・見つけた演出/道具スパークル
     for (const auto& ff : mFaintFades)
     {
         double progress = std::clamp(static_cast<double>(now - ff.startTime) / static_cast<double>(ff.duration), 0.0, 1.0);
@@ -1037,7 +1063,7 @@ void EffectSystem::RenderWorld(SDL_Renderer* _renderer, const SDL_Rect& _camera)
         SDL_SetRenderDrawBlendMode(_renderer, SDL_BLENDMODE_NONE);
     }
 
-    // 2. わざ固有VFXアニメーション
+    // 2. 灯技固有VFXアニメーション
     for (const auto& anim : mSkillAnims)
     {
         renderSkillAnim(_renderer, anim, _camera, now);
@@ -1158,7 +1184,7 @@ void EffectSystem::RenderOverlay(SDL_Renderer* _renderer, bool _noticesOnly)
     }
     SDL_SetRenderDrawBlendMode(_renderer, SDL_BLENDMODE_NONE);
 
-    // 2. 特性発動カットイン（画面右上にスライドイン）
+    // 2. 気質発動カットイン（画面右上にスライドイン）
     if (!mAbilityToasts.empty())
     {
         TTF_Font* toastFont = getEffectFont(16);
@@ -1198,7 +1224,7 @@ void EffectSystem::RenderOverlay(SDL_Renderer* _renderer, bool _noticesOnly)
         }
     }
 
-    // 3. モンスターハウス警告バナー
+    // 3. 闇だまり警告バナー
     if (mBannerAlert.active && mBannerAlert.duration > 0)
     {
         Uint32 elapsed = now - mBannerAlert.startTime;

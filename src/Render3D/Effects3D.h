@@ -7,7 +7,7 @@
 #include "Render3D/Renderer3D.h"
 
 /// @brief 場面全体に漂う粒子の種類
-enum class Weather { NONE, SUNNY, DUST, SPORE, ASH, SNOW, STARS, PETALS, RAIN };
+enum class Weather { NONE, SUNNY, DUST, SPORE, ASH, SNOW, STARS, PETALS, RAIN, SAND, NIGHT };
 
 /// @brief パーティクルと一瞬の光で構成する3D演出
 class Effects3D
@@ -65,7 +65,7 @@ public:
     void ability(const Vec3& _pos, const Vec3& _color);
     void confetti(const Vec3& _pos, float _spread);
 
-    /// @brief わざの演出。_from は使い手の足元、_dir は向き、_tiles は届くマス数
+    /// @brief 灯技の演出。_from は使い手の足元、_dir は向き、_tiles は届くマス数
     void skill(int _skillId, const Vec3& _from, const Vec3& _dir, int _tiles);
     void skillHit(int _skillId, const Vec3& _pos);
 
