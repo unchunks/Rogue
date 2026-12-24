@@ -125,11 +125,11 @@ void SkillHud::render(SDL_Renderer* _renderer, const Player& _player)
         drawText(_renderer, label, slotX, textY, color);
     }
 
-    // 右端に特性ステータスを表示
+    // 右端に気質ステータスを表示
     const ABILITY_TYPE ability = _player.getAbility();
-    std::string abilityText = "特性:" + AbilitySystem::GetAbilityName(ability);
+    std::string abilityText = "気質:" + AbilitySystem::GetAbilityName(ability);
     SDL_Color abilityColor = {210, 215, 230, 255};
-    if (AbilitySystem::IsBlazeActive(_player))
+    if (AbilitySystem::IsFlareUpActive(_player))
     {
         abilityText += "!";
         abilityColor = {255, 165, 70, 255};

@@ -27,11 +27,7 @@ public:
 private:
     void LoadData();
 
-    SDL_Rect cong_back = {10, 10, SCREEN_WIDTH - 20, 140};
-    SDL_Rect cong_text = {15, 15, SCREEN_WIDTH - 30, 130};
     Button to_home, to_dungeonmenu;
-    SDL_Texture* mTextTexture = nullptr;
-    TTF_Font* mDetailFont = nullptr;
     LTexture mBgTexture;
     LTexture mEmblemTexture;
     Uint32 mEnteredAt = 0;

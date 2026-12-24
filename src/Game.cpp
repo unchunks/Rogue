@@ -88,6 +88,11 @@ bool Game::Init()
     }
     gWindow = mWindow;
     gRenderer = mRenderer;
+    if (SDL_Surface* icon = IMG_Load(resource_path("keeper_icon.png").c_str()))
+    {
+        SDL_SetWindowIcon(mWindow, icon);
+        SDL_FreeSurface(icon);
+    }
 
     // Initialize ResourceManager
     if (!mResourceManager.Init())
@@ -142,6 +147,8 @@ bool Game::Init()
     return true;
 }
 
+static const char* const WINDOW_TITLE = "ヨモシビ ― 灯守りたちと 底なしの夜 ―";
+
 bool Game::createWindow()
 {
     SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
@@ -153,7 +160,7 @@ bool Game::createWindow()
     const float scale = std::max(0.6f, std::min(1.5f, fit));
     Renderer3D::SetWindowAttributes();
     mWindow = SDL_CreateWindow(
-        "Rogue",
+        WINDOW_TITLE,
         SDL_WINDOWPOS_CENTERED,
         SDL_WINDOWPOS_CENTERED,
         static_cast<int>(SCREEN_WIDTH * scale),
@@ -178,7 +185,7 @@ bool Game::createWindow()
     {
         SDL_DestroyWindow(mWindow);
     }
-    mWindow = SDL_CreateWindow("Rogue", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, SCREEN_WIDTH, SCREEN_HEIGHT, 0);
+    mWindow = SDL_CreateWindow(WINDOW_TITLE, SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, SCREEN_WIDTH, SCREEN_HEIGHT, 0);
     if (!mWindow)
     {
         SDL_Log("Failed to create window: %s", SDL_GetError());

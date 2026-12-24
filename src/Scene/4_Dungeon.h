@@ -33,8 +33,8 @@
 #include "../Gameplay/Skills/SkillHud.h"
 #include "../Gameplay/Systems/TurnSystem.h"
 #include "../Gameplay/Dungeon/TrapSystem.h"
-#include "../Gameplay/Dungeon/HungerSystem.h"
-#include "../Gameplay/Dungeon/MonsterHouse.h"
+#include "../Gameplay/Dungeon/LampOilSystem.h"
+#include "../Gameplay/Dungeon/ShadowNest.h"
 #include "../Gameplay/Dungeon/HiddenItemSystem.h"
 #include "../Gameplay/Items/ItemInventory.h"
 #include "../Gameplay/Items/ItemSystem.h"
@@ -71,8 +71,8 @@ public:
     void quit();
     void SetResourceManager(ResourceManager* _resources);
 
-    /// @brief プレイヤーの満腹度を回復する（リンゴ等のアイテム用）
-    void restoreBelly(int _amount);
+    /// @brief プレイヤーの油の残量を回復する（灯り油等の道具用）
+    void restoreOil(int _amount);
 
     bool in_dungeon = true;
 
@@ -88,6 +88,8 @@ private:
     // P0 rescue team methods
     void spawnRescueTargets();
     void spawnItems();
+    /// @brief この階の地図を明かす（星図）
+    void revealFloorMap();
     void spawnFloorEnemies();
     ENEMY_TYPE getFloorEnemyType(int _floor);
     bool isAdjacentToRescueTarget();
@@ -102,7 +104,7 @@ private:
     void dropItemFromMenu(ITEM_TYPE _type);
     std::vector<Room> collectFloorRooms() const;
 
-    // P8: ダンジョンギミック処理
+    // ダンジョンギミック処理
     void initFloorGimmicks(const Ivec2& _playerStartPos);
     void onPlayerActionResolved();
     void onTurnCompleted();
@@ -120,7 +122,7 @@ private:
     /// @brief 決着の場面を見せ終えるまで true を返す
     bool holdOutcome();
 
-    // P2: パーティー配置
+    // パーティー配置
     void placePartnersNearLeader(const Ivec2& _leaderPos);
 
     bool go_next_floor = true;
@@ -160,10 +162,10 @@ private:
     // P1 Mission
     Mission mMission;
 
-    // P8: ダンジョンギミックシステム
+    // ダンジョンギミックシステム
     TrapSystem mTrapSystem;
-    HungerSystem mHungerSystem;
-    MonsterHouse mMonsterHouse;
+    LampOilSystem mLampOilSystem;
+    ShadowNest mShadowNest;
     HiddenItemSystem mHiddenItemSystem;
     Ivec2 mLastPlayerPos{0, 0};
     int mNextEnemyId = NUM_ENEMY;

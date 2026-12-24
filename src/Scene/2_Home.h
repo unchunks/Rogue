@@ -13,6 +13,7 @@
 #include "../GenerateDungeon/Const.h"
 #include "../GenerateDungeon/LTexture.h"
 #include "../GenerateDungeon/Enum.h"
+#include "../UI/InnPanels.h"
 #include "Scene.h"
 
 class Home : public Scene
@@ -26,7 +27,7 @@ public:
     void Input(SDL_Event event) override;
     void Update() override;
     void Output() override;
-    bool HandlesEscape() const override { return mPartyMenuOpen || mLoadoutMenuOpen; }
+    bool HandlesEscape() const override { return mPartyMenuOpen || mLoadoutMenuOpen || mPanels.isOpen(); }
 
 private:
     void LoadData();
@@ -35,8 +36,10 @@ private:
     void handlePartyMenuInput(const SDL_Event& _event);
     void renderPartyMenu(TTF_Font* _bodyFont, TTF_Font* _headFont) const;
     void handleLoadoutMenuInput(const SDL_Event& _event);
-    /// @brief 3Dの基地に重ねる細めの表示
-    void renderOver3D();
+    /// @brief 基地の景色（3D/2D共通）に重ねる情報と依頼ボード
+    void renderOverlay();
+    /// @brief 開いている画面（なかま編成・灯技・よろず屋など）
+    void renderMenus();
     void renderLoadoutMenu(TTF_Font* _bodyFont, TTF_Font* _headFont) const;
 
     Button mDungeonButton;
@@ -55,6 +58,7 @@ private:
     int mPartyScroll = 0;
     std::string mPartyMenuMessage;
     bool mLoadoutMenuOpen = false;
-    int mLoadoutCursor = 0; // 0: 特性, 1..4: わざスロット 0..3
+    int mLoadoutCursor = 0; // 0: 気質, 1..4: 灯技スロット 0..3
     std::string mLoadoutMessage;
+    InnPanels mPanels;
 };

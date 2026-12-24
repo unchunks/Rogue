@@ -37,7 +37,7 @@ std::string statusText(const Character& _c)
     if (_c.isPoisoned()) { s += "どく" + std::to_string(_c.getPoisonTurns()) + " "; }
     if (_c.isSleeping()) { s += "ねむり" + std::to_string(_c.getSleepTurns()) + " "; }
     if (_c.isStunned()) { s += "しびれ" + std::to_string(_c.getStunnedTurns()) + " "; }
-    if (_c.isSpeedBoosted()) { s += "ばいそく" + std::to_string(_c.getSpeedBoostTurns()) + " "; }
+    if (_c.isSpeedBoosted()) { s += "追い風" + std::to_string(_c.getSpeedBoostTurns()) + " "; }
     return s;
 }
 } // namespace
@@ -69,17 +69,17 @@ void DungeonHud::renderParty(SDL_Renderer* _renderer, const State& _state) const
     drawGlassPanel(_renderer, {X, Y, W, h});
 
     const float ratio = static_cast<float>(p.getNowHP()) / std::max(1, p.getMaxHP());
-    text.draw(_renderer, "リーダー", X + 10, Y + 7, GOLD);
+    text.draw(_renderer, "灯守", X + 10, Y + 7, GOLD);
     text.draw(_renderer, "Lv." + std::to_string(p.level), X + 74, Y + 7, SUB);
     text.draw(_renderer, std::to_string(std::max(0, p.getNowHP())) + "/" + std::to_string(p.getMaxHP()), X + W - 10, Y + 7, ratio <= 0.25f ? RED : WHITE, 14, true, TextCache::RIGHT);
     drawGauge(_renderer, X + 11, Y + 27, W - 22, 9, ratio, hpColor(ratio));
 
-    const float belly = static_cast<float>(p.getBelly()) / std::max(1, p.getMaxBelly());
-    text.draw(_renderer, "おなか", X + 10, Y + 42, belly <= 0.2f ? RED : SUB);
-    drawGauge(_renderer, X + 61, Y + 48, 70, 5, belly, belly <= 0.2f ? RED : SDL_Color{255, 172, 74, 255});
+    const float oil = static_cast<float>(p.getOil()) / std::max(1, p.getMaxOil());
+    text.draw(_renderer, "油", X + 10, Y + 42, oil <= 0.2f ? RED : SUB);
+    drawGauge(_renderer, X + 61, Y + 48, 70, 5, oil, oil <= 0.2f ? RED : SDL_Color{255, 172, 74, 255});
     const std::string status = statusText(p);
     text.draw(_renderer, status.empty() ? AbilitySystem::GetAbilityName(p.getAbility()) : status, X + W - 10, Y + 42,
-              status.empty() ? (AbilitySystem::IsBlazeActive(p) ? SDL_Color{255, 165, 70, 255} : CYAN) : SDL_Color{255, 190, 250, 255}, 14, false, TextCache::RIGHT);
+              status.empty() ? (AbilitySystem::IsFlareUpActive(p) ? SDL_Color{255, 165, 70, 255} : CYAN) : SDL_Color{255, 190, 250, 255}, 14, false, TextCache::RIGHT);
 
     int y = Y + 64;
     for (const Partner& m : _state.partners)
@@ -109,7 +109,7 @@ void DungeonHud::renderStatus(SDL_Renderer* _renderer, const State& _state, Dung
     drawGlassPanel(_renderer, {X, Y, W, 280});
 
     text.draw(_renderer, _view.themeTitle(), X + 10, Y + 8, WHITE);
-    text.draw(_renderer, std::to_string(_state.floor) + "/" + std::to_string(_state.mission.getFloorCount()) + "F", X + W - 10, Y + 8, GOLD, 14, true, TextCache::RIGHT);
+    text.draw(_renderer, std::to_string(_state.floor) + (_state.mission.isEndless() ? "" : "/" + std::to_string(_state.mission.getFloorCount())) + "階", X + W - 10, Y + 8, GOLD, 14, true, TextCache::RIGHT);
     fillRect(_renderer, X + 10, Y + 30, 160, 160, {6, 9, 20, 120});
     _view.renderMinimap(_renderer, {X + 10, Y + 30, 160, 160}, false);
 
@@ -119,9 +119,9 @@ void DungeonHud::renderStatus(SDL_Renderer* _renderer, const State& _state, Dung
     };
     const int turns = std::max(0, _state.mission.getRemainingTurns());
     row(Y + 196, "残りターン", std::to_string(turns), turns <= 20 ? RED : GOLD);
-    row(Y + 215, "救助", std::to_string(_state.mission.getRescuedCount()) + "/" + std::to_string(_state.mission.getRescueTarget()), {130, 250, 150, 255});
+    row(Y + 215, "迷い子", std::to_string(_state.mission.getRescuedCount()) + (_state.mission.isEndless() ? "人" : "/" + std::to_string(_state.mission.getRescueTarget())), {130, 250, 150, 255});
     row(Y + 234, "もちもの", std::to_string(_state.bagUsed) + "/" + std::to_string(_state.bagMax), WHITE);
-    row(Y + 253, "ポケ", std::to_string(_state.coins), {255, 215, 90, 255});
+    row(Y + 253, "ルク", std::to_string(_state.coins), {255, 215, 90, 255});
 }
 
 void DungeonHud::renderSkills(SDL_Renderer* _renderer, const Player& _player) const
@@ -206,8 +206,8 @@ void DungeonHud::renderBanner(SDL_Renderer* _renderer, const State& _state, cons
     fillRect(_renderer, SCREEN_WIDTH / 2 - half, cy - 10, half * 2, 2, {255, 222, 110, alpha});
     fillRect(_renderer, SCREEN_WIDTH / 2 - half, cy + 96, half * 2, 2, {255, 222, 110, alpha});
     TextCache& text = TextCache::Instance();
-    const bool last = _state.floor >= _state.mission.getFloorCount();
+    const bool last = !_state.mission.isEndless() && _state.floor >= _state.mission.getFloorCount();
     text.draw(_renderer, _state.mission.getName(), SCREEN_WIDTH / 2, cy, CYAN, 14, false, TextCache::CENTER, alpha);
     text.draw(_renderer, _view.themeTitle(), SCREEN_WIDTH / 2, cy + 20, WHITE, 42, true, TextCache::CENTER, alpha);
-    text.draw(_renderer, (last ? "さいしんぶ  " : "地下 ") + std::to_string(_state.floor) + "F", SCREEN_WIDTH / 2, cy + 72, GOLD, 14, true, TextCache::CENTER, alpha);
+    text.draw(_renderer, (last ? "いちばん深く  " : "地下 ") + std::to_string(_state.floor) + "階", SCREEN_WIDTH / 2, cy + 72, GOLD, 14, true, TextCache::CENTER, alpha);
 }

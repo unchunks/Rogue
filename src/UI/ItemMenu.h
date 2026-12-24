@@ -7,7 +7,7 @@
 #include "Gameplay/Items/ItemInventory.h"
 #include "GenerateDungeon/Enum.h"
 
-/// @brief スクロール対応のPMD風アイテムメニューウィンドウ
+/// @brief スクロール対応の本作風道具メニューウィンドウ
 class ItemMenu
 {
 public:
@@ -38,7 +38,7 @@ public:
     /// @brief メニュー表示中の入力処理を行う
     MenuResult handleInput(const SDL_Event& _event, const ItemInventory& _inventory);
 
-    /// @brief アイテムメニューを描画する
+    /// @brief 道具メニューを描画する
     void render(SDL_Renderer* _renderer, const ItemInventory& _inventory);
 
 private:

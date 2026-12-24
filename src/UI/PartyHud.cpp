@@ -158,7 +158,7 @@ void PartyHud::render(SDL_Renderer* _renderer, const Player& _leader, const std:
         _renderer,
         PANEL_X + 8,
         rowY,
-        "★リーダー",
+        "★灯守",
         _leader.level,
         _leader.getNowHP(),
         _leader.getMaxHP(),

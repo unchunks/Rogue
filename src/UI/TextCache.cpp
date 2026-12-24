@@ -106,8 +106,42 @@ int TextCache::draw(SDL_Renderer* _renderer, const std::string& _text, int _x, i
     return drawn;
 }
 
+int TextCache::drawWrapped(SDL_Renderer* _renderer, const std::string& _text, int _x, int _y, SDL_Color _color, int _size, int _maxWidth, int _lineHeight)
+{
+    std::vector<std::string>& lines = mWrapped[std::make_tuple(_text, _size, _maxWidth)];
+    if (lines.empty() && !_text.empty())
+    {
+        std::string line;
+        for (size_t i = 0; i < _text.size();)
+        {
+            const unsigned char head = static_cast<unsigned char>(_text[i]);
+            const size_t bytes = head < 0x80 ? 1 : head < 0xE0 ? 2 : head < 0xF0 ? 3 : 4;
+            const std::string glyph = _text.substr(i, bytes);
+            i += bytes;
+            // 句読点や閉じかっこは行頭に置かない
+            const bool hanging = glyph == "、" || glyph == "。" || glyph == "」" || glyph == "！" || glyph == "？" || glyph == "…";
+            if (glyph == "\n" || (!hanging && width(line + glyph, _size) > _maxWidth))
+            {
+                lines.push_back(line);
+                line.clear();
+            }
+            if (glyph != "\n" && !(line.empty() && glyph == " "))
+            {
+                line += glyph;
+            }
+        }
+        lines.push_back(line);
+    }
+    for (size_t i = 0; i < lines.size(); ++i)
+    {
+        draw(_renderer, lines[i], _x, _y + static_cast<int>(i) * _lineHeight, _color, _size);
+    }
+    return static_cast<int>(lines.size());
+}
+
 void TextCache::clear()
 {
+    mWrapped.clear();
     for (auto& entry : mEntries)
     {
         SDL_DestroyTexture(entry.second.texture);

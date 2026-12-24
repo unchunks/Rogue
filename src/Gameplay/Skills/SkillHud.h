@@ -5,7 +5,7 @@
 
 #include "GenerateDungeon/Player.h"
 
-/// @brief ダンジョン画面下部にわざスロット（4枠）とクールダウンを表示するコンパクトHUD
+/// @brief ダンジョン画面下部に灯技スロット（4枠）とクールダウンを表示するコンパクトHUD
 class SkillHud
 {
 public:
@@ -15,7 +15,7 @@ public:
     SkillHud(const SkillHud&) = delete;
     SkillHud& operator=(const SkillHud&) = delete;
 
-    /// @brief わざスロットバーとプレイヤー特性を描画する
+    /// @brief 灯技スロットバーとプレイヤー気質を描画する
     void render(SDL_Renderer* _renderer, const Player& _player);
 
 private:

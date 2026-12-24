@@ -68,7 +68,7 @@ Start::Start()
         498,
         BUTTON_W,
         BUTTON_H,
-        "S / Enter : ぼうけんを はじめる",
+        "Enter : はじめる",
         gFontN ? gFontN : gFontB,
         Color::SDL_blue,
         Color::SDL_white
@@ -99,7 +99,7 @@ void Start::OnEnter()
 void Start::LoadData()
 {
     mBgTexture.loadFromFile(resource_path("bg_title.png"));
-    mEmblemTexture.loadFromFile(resource_path("rescue_emblem.png"));
+    mEmblemTexture.loadFromFile(resource_path("keeper_emblem.png"));
     mTitleFont = TTF_OpenFont(resource_path("JF-Dot-K14B.ttf").c_str(), 54);
     mSubFont = TTF_OpenFont(resource_path("JF-Dot-K14B.ttf").c_str(), 28);
 }
@@ -135,7 +135,7 @@ void Start::Output()
         // 題字は3Dの立体ロゴが受け持つので、副題と操作だけを重ねる
         TextCache& text = TextCache::Instance();
         const int center = SCREEN_WIDTH / 2;
-        text.draw(gRenderer, "― 時の救助隊 ―", center, 196, {176, 244, 255, 255}, 28, true, TextCache::CENTER);
+        text.draw(gRenderer, "― 灯守りたちと 底なしの夜 ―", center, 196, {176, 244, 255, 255}, 28, true, TextCache::CENTER);
         const Uint8 pulse = static_cast<Uint8>(mStartButton.isPressed ? 255.0 : 178.0 + 77.0 * std::sin(ticks * 0.0042));
         drawGlassPanel(gRenderer, {center - 190, 556, 380, 48}, {255, 220, 120, pulse}, mStartButton.isPressed ? 215 : 150);
         text.draw(gRenderer, "Enter : ぼうけんを はじめる", center, 571, {255, 246, 214, 255}, 14, true, TextCache::CENTER, pulse);
@@ -184,7 +184,7 @@ void Start::Output()
     SDL_RenderDrawRect(gRenderer, &innerPlate);
     SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_NONE);
 
-    // 4. 救助隊エンブレム（ゆっくり上下に揺れる）
+    // 4. 灯守隊エンブレム（ゆっくり上下に揺れる）
     if (mEmblemTexture.getTexture())
     {
         const int bobY = static_cast<int>(std::sin(ticks * 0.0025) * 6.0);
@@ -196,8 +196,8 @@ void Start::Output()
     // 5. タイトル文字
     TTF_Font* mainFont = mTitleFont ? mTitleFont : gFontB;
     TTF_Font* subFont = mSubFont ? mSubFont : gFontN;
-    renderCenteredOutlined(gRenderer, mainFont, "不思議のダンジョン", 244, {255, 235, 115, 255});
-    renderCenteredOutlined(gRenderer, subFont, "— 時の救助隊 —", 322, {165, 242, 255, 255});
+    renderCenteredOutlined(gRenderer, mainFont, "ヨモシビ", 244, {255, 235, 115, 255});
+    renderCenteredOutlined(gRenderer, subFont, "— 灯守りたちと 底なしの夜 —", 322, {165, 242, 255, 255});
 
     // 装飾ライン
     SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_BLEND);

@@ -301,7 +301,7 @@ void ItemMenu::render(SDL_Renderer* _renderer, const ItemInventory& _inventory)
     }
     else
     {
-        drawText(_renderer, "ダンジョンで アイテムを ひろってみよう", WIN_X + 26, descBoxY + 10, dimColor);
+        drawText(_renderer, "ダンジョンで 道具を ひろってみよう", WIN_X + 26, descBoxY + 10, dimColor);
     }
 
     drawText(_renderer, "[↑/↓]えらぶ   [Enter/Z]つかう   [D]すてる   [X/Esc/I]とじる", WIN_X + 26, descBoxY + 40, cyanColor);

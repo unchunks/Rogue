@@ -10,7 +10,7 @@
 #include "GenerateDungeon/Player.h"
 #include "Render3D/DungeonView3D.h"
 
-/// @brief 3D表示のときのダンジョンHUD（パーティー・ミニマップ・わざ・ログ・階層の見出し）
+/// @brief 3D表示のときのダンジョンHUD（パーティー・ミニマップ・灯技・ログ・階層の見出し）
 class DungeonHud
 {
 public:

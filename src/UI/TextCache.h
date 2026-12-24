@@ -3,6 +3,7 @@
 #include <map>
 #include <string>
 #include <tuple>
+#include <vector>
 
 #include <SDL.h>
 #include <SDL_ttf.h>
@@ -22,6 +23,8 @@ public:
     int draw(SDL_Renderer* _renderer, const std::string& _text, int _x, int _y, SDL_Color _color,
              int _size = 14, bool _bold = false, Align _align = LEFT, Uint8 _alpha = 255);
     int width(const std::string& _text, int _size = 14, bool _bold = false);
+    /// @brief 横幅で折り返して描き、行数を返す
+    int drawWrapped(SDL_Renderer* _renderer, const std::string& _text, int _x, int _y, SDL_Color _color, int _size, int _maxWidth, int _lineHeight);
 
     /// @brief レンダラーを破棄する前に呼ぶ
     void clear();
@@ -38,6 +41,7 @@ private:
 
     std::map<int, TTF_Font*> mFonts;
     std::map<Key, Entry> mEntries;
+    std::map<std::tuple<std::string, int, int>, std::vector<std::string>> mWrapped;
     Uint32 mLastSweep = 0;
 };
 

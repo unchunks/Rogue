@@ -29,12 +29,10 @@ public:
 private:
     void LoadData();
     void PlayMusic();
-    void renderOver3D() const;
+    void renderOverlay() const;
 
     Button mAreaDivide;
     Button mRRA;
-    int mSelected = 0; // 3D表示で選んでいる生成方式（0:区域分割 1:RRA）
+    int mSelected = 0; // 選んでいる道（0:石畳の道＝区域分割 1:けもの道＝RRA）
     LTexture mBgTexture;
-    TTF_Font* mTitleFont = nullptr;
-    TTF_Font* mSubFont = nullptr;
 };
