@@ -121,6 +121,11 @@ if(ROGUE_BUILD_GAME)
     rogue_enable_warnings(rogue)
     target_link_libraries(rogue PRIVATE ${ROGUE_SDL2MAIN_TARGET} rogue_core)
 
+    # 3Dモデルから 2D表示用の画像を作り直す道具（普段はビルドしない）
+    add_executable(bake_sprites EXCLUDE_FROM_ALL "${CMAKE_CURRENT_SOURCE_DIR}/tools/bake_sprites.cpp")
+    rogue_enable_warnings(bake_sprites)
+    target_link_libraries(bake_sprites PRIVATE ${ROGUE_SDL2MAIN_TARGET} rogue_core)
+
     if(ROGUE_COPY_ASSETS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets")
         add_custom_command(TARGET rogue POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_directory
