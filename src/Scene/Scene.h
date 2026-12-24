@@ -18,4 +18,7 @@ public:
     virtual void Input(SDL_Event event) = 0;
     virtual void Update() = 0;
     virtual void Output() = 0;
+
+    /// @brief Escキーをシーン側で使う状態か（false ならゲームを終了する）
+    virtual bool HandlesEscape() const { return false; }
 };

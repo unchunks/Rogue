@@ -184,13 +184,17 @@ void Game::Input()
             continue;
         }
 
-        mSceneManager.HandleInput(mEvent);
-    }
+        const Scene* scene = mSceneManager.GetCurrentScene();
+        if (mEvent.key.keysym.sym == SDLK_ESCAPE && (scene == nullptr || !scene->HandlesEscape()))
+        {
+            if (mEvent.type == SDL_KEYDOWN && mEvent.key.repeat == 0)
+            {
+                mIsRunning = false;
+            }
+            continue;
+        }
 
-    const Uint8 *state = SDL_GetKeyboardState(NULL);
-    if (state && state[SDL_SCANCODE_ESCAPE])
-    {
-        mIsRunning = false;
+        mSceneManager.HandleInput(mEvent);
     }
 }
 

@@ -61,6 +61,7 @@ public:
     void Input(SDL_Event event) override;
     void Update() override;
     void Output() override;
+    bool HandlesEscape() const override { return mItemMenu.isOpen(); }
 
     void InitDungeon();
     void quit();
