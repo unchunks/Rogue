@@ -31,7 +31,7 @@
 
 ### Windows 10 / 11（64ビット）
 
-1. `Yomoshibi-2.0.0-win64.zip` をすべて展開します。
+1. `Yomoshibi-2.1.0-win64.zip` をすべて展開します。
 2. `rogue.exe` をダブルクリックします。
 
 署名のないソフトなので、初回にWindowsの警告が出ることがあります。
@@ -41,8 +41,8 @@
 glibc 2.38以降が必要です（Ubuntu 24.04、Debian 13、Fedora 39以降など）。
 
 ```sh
-tar xzf Yomoshibi-2.0.0-linux-x86_64.tar.gz
-./Yomoshibi-2.0.0-linux-x86_64/yomoshibi.sh
+tar xzf Yomoshibi-2.1.0-linux-x86_64.tar.gz
+./Yomoshibi-2.1.0-linux-x86_64/yomoshibi.sh
 ```
 
 WSLのAMD GPUで動かすときは、英数字だけのフォルダーに置いてください。日本語を含むフォルダーでは、WSL用ドライバーの不具合で起動直後に落ちます。
