@@ -60,8 +60,33 @@ void test_player_reset() {
     std::cout << "test_player_reset passed!" << std::endl;
 }
 
+// 4方向それぞれ、1歩で隣のマスの中央まで進むこと
+void test_player_moves_in_four_directions() {
+    std::cout << "Running test_player_moves_in_four_directions..." << std::endl;
+
+    const DIRECTION dirs[] = {UP, DOWN, LEFT, RIGHT};
+    const Ivec2 expected[] = {Ivec2(10, 9), Ivec2(10, 11), Ivec2(9, 10), Ivec2(11, 10)};
+    for (int i = 0; i < 4; ++i) {
+        Player p(0, 0, 100, 20, 20);
+        p.setDataPos(Ivec2(10, 10));
+        p.setDir(dirs[i]);
+
+        int steps = 0;
+        do {
+            p.move({}, {});
+            ++steps;
+        } while (!p.onTileCenter() && steps < 100);
+
+        assert(p.onTileCenter());
+        assert(p.getDataPos() == expected[i]);
+    }
+
+    std::cout << "test_player_moves_in_four_directions passed!" << std::endl;
+}
+
 int main() {
     test_player_reset();
+    test_player_moves_in_four_directions();
     std::cout << "All Player tests passed!" << std::endl;
     return 0;
 }

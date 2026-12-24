@@ -87,7 +87,7 @@ bool Character::move(const std::vector<Tile>& _tiles, const std::vector<Characte
         // if(onTileCenter())
         //     SDL_Log("move: 上に移動");
 
-        mBox.x -= CHAR_VEL;
+        mBox.y -= CHAR_VEL;
         if(mBox.x % TILE_W != TILE_W / 4)
         {
 
@@ -101,7 +101,7 @@ bool Character::move(const std::vector<Tile>& _tiles, const std::vector<Characte
         // if(onTileCenter())
         //     SDL_Log("move: 下に移動");
 
-        mBox.x += CHAR_VEL;
+        mBox.y += CHAR_VEL;
         if(mBox.x % TILE_W != TILE_W / 4)
         {
 
