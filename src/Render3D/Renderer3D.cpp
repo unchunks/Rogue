@@ -1218,7 +1218,7 @@ void Renderer3D::render(SDL_Surface* _ui)
             d.glow.v2("uRes", rw, rh);
             d.glow.i("uDepth", U_E);
             gl::Enable(GL_BLEND);
-            gl::BlendFunc(GL_ONE, GL_ONE);
+            gl::BlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
             gl::Enable(GL_CULL_FACE);
             gl::BindVertexArray(d.cubeVao);
             gl::DrawElementsInstanced(GL_TRIANGLES, 36, GL_UNSIGNED_INT, nullptr, static_cast<GLsizei>(mGlows.size()));
