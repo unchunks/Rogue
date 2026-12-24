@@ -38,6 +38,7 @@
 #include "../Gameplay/Items/ItemInventory.h"
 #include "../Gameplay/Items/ItemSystem.h"
 #include "../UI/ItemMenu.h"
+#include "../UI/SkillGuide.h"
 #include "../UI/PartyHud.h"
 #include "../UI/DungeonHud.h"
 #include "../Render3D/DungeonView3D.h"
@@ -64,7 +65,7 @@ public:
     void Output() override;
     bool Frame3D(float _time, float _dt) override;
     void OnWheel(float _steps) override { mView.zoom(_steps); }
-    bool HandlesEscape() const override { return mItemMenu.isOpen(); }
+    bool HandlesEscape() const override { return mItemMenu.isOpen() || mSkillGuide.isOpen(); }
 
     void InitDungeon();
     void quit();
@@ -120,9 +121,10 @@ private:
     void continueInput();
     /// @brief ターンを使わずに、その場で向きだけを変える
     void turnInPlace(DIRECTION _dir);
-    /// @brief 床に示すマス（Shift を押しているあいだの正面）を返す
+    /// @brief 床に示すマス（灯技の確認中は届くところ、Shift を押しているあいだは正面）を返す
     std::vector<DungeonView3D::Mark> aimedMarks() const;
     Vec3 aimedColor() const;
+    int countAimedFoes() const;
     /// @brief 土地の曲を流し、主に近づいたら戦いの曲へ切り替える
     void updateMusic();
     /// @brief 決着の場面を見せ終えるまで true を返す
@@ -161,6 +163,7 @@ private:
     std::vector<Item> mItems;
     ItemInventory mItemInventory;
     ItemMenu mItemMenu;
+    SkillGuide mSkillGuide;
     int mCollectedCoins = 0;
     bool mTurnWarningShown = false;
 

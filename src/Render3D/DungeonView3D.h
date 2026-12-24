@@ -64,6 +64,8 @@ public:
         bool hit = false; // 当たる敵がいる
     };
     void setMarks(std::vector<Mark> _marks, const Vec3& _color) { mMarks = std::move(_marks); mMarkColor = _color; }
+    /// @brief 灯技を確かめているあいだ、左の説明に隠れないよう引いて右へ寄せる
+    void setInspect(bool _on) { mInspecting = _on; }
     /// @brief 直前の出来事が画面に見えるまでの秒数（音を合わせるのに使う）
     float cue() const { return mWorld ? mCue : 0.0f; }
     void zoom(float _steps) { mZoomTarget = std::min(1.7f, std::max(0.62f, mZoomTarget * std::pow(0.9f, _steps))); }
@@ -178,6 +180,8 @@ private:
     bool mStepSound = false;       // 足音は2歩に1度だけ鳴らす
     std::vector<Mark> mMarks;
     Vec3 mMarkColor{1.0f, 1.0f, 1.0f};
+    bool mInspecting = false;
+    float mInspect = 0.0f;         // 引いて見せている度合い
     Vec3 mFocus;
     int mNextGhost = 100000;
 };

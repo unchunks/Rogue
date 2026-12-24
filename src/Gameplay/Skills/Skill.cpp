@@ -99,3 +99,23 @@ std::string SkillDatabase::GetShapeLabel(SkillShape _shape, int _range)
     default:                          return "-";
     }
 }
+
+std::string SkillDatabase::GetEffectLabel(const SkillData& _skill)
+{
+    const std::string value = std::to_string(_skill.effectValue);
+    switch (_skill.effect)
+    {
+    case SkillEffect::HEAL_SELF:  return "HPを" + value + "%回復";
+    case SkillEffect::HEAL_PARTY: return "全員のHPを" + value + "%回復";
+    case SkillEffect::STUN:       return "しびれ " + value + "ターン";
+    case SkillEffect::KNOCKBACK:  return value + "マス ふきとばす";
+    case SkillEffect::POISON:     return "どく " + value + "ターン";
+    case SkillEffect::SLEEP:      return "ねむり " + value + "ターン";
+    case SkillEffect::DRAIN:      return "与えた" + value + "%を回復";
+    case SkillEffect::SPEED_UP:   return "倍速 " + value + "ターン";
+    case SkillEffect::MULTI_HIT:  return value + "回 続けて当たる";
+    case SkillEffect::HIGH_CRIT:  return "かならず会心";
+    case SkillEffect::RECOIL:     return "与えた" + value + "%が返る";
+    default:                      return "なし";
+    }
+}

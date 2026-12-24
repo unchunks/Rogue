@@ -7,6 +7,7 @@
 #include "Gameplay/Party/RecruitmentSystem.h"
 #include "Gameplay/Systems/CombatSystem.h"
 #include "Meta/MetaSession.h"
+#include "Render3D/Effects3D.h"
 #include "Render3D/Renderer3D.h"
 #include "UI/TextCache.h"
 
@@ -196,6 +197,7 @@ void Dungeon::OnEnter()
     MetaSession::Instance().loadStorageToInventory(mItemInventory);
     mCollectedCoins = 0;
     mItemMenu.close();
+    mSkillGuide.close();
     mFaceOnly = false;
     mBossFight = false;
     mTurnWarningShown = false;
@@ -227,7 +229,7 @@ void Dungeon::Input(SDL_Event event)
     {
         return;
     }
-    if (event.type == SDL_KEYDOWN && event.key.repeat == 0 && keyDirection(pressedKey) != NO_DIRECTION && !mFaceOnly)
+    if (event.type == SDL_KEYDOWN && event.key.repeat == 0 && keyDirection(pressedKey) != NO_DIRECTION && !mFaceOnly && !mSkillGuide.isOpen())
     {
         mHeldKey = pressedKey;
         mHeldSince = SDL_GetTicks();
@@ -254,6 +256,24 @@ void Dungeon::Input(SDL_Event event)
         else if (menuRes.action == ItemMenu::Action::DROP_ITEM)
         {
             dropItemFromMenu(menuRes.itemType);
+        }
+        return;
+    }
+
+    // 灯技の確認（開いているあいだはターンが進まない）
+    if (mSkillGuide.isOpen())
+    {
+        const SkillGuide::Result result = mSkillGuide.handleInput(event, player);
+        if (result.action == SkillGuide::Action::TURN)
+        {
+            turnInPlace(result.dir);
+        }
+        else if (result.action == SkillGuide::Action::USE)
+        {
+            SDL_Event use{};
+            use.type = SDL_KEYDOWN;
+            use.key.keysym.sym = SDLK_1 + mSkillGuide.getSlot();
+            Input(use);
         }
         return;
     }
@@ -299,6 +319,16 @@ void Dungeon::Input(SDL_Event event)
         turnInPlace(keyDirection(pressedKey));
         return;
     }
+    if (pressedKey == SDLK_k)
+    {
+        if (event.key.repeat == 0)
+        {
+            mMapOpen = false;
+            mSkillGuide.open(player);
+        }
+        return;
+    }
+
     if (player.consumeSleep())
     {
         AudioSystem::Instance().Play("sleep_turn");
@@ -415,7 +445,19 @@ void Dungeon::turnInPlace(DIRECTION _dir)
 std::vector<DungeonView3D::Mark> Dungeon::aimedMarks() const
 {
     std::vector<Ivec2> tiles;
-    if (mFaceOnly)
+    if (mSkillGuide.isOpen())
+    {
+        const SkillData& skill = SkillDatabase::Get(player.getSkillSlot(mSkillGuide.getSlot()));
+        tiles = SkillSystem::ReachedTiles(skill, player.getDataPos(), player.getDir(), enemies, floor);
+        if (skill.shape == SkillShape::PARTY_HEAL)
+        {
+            for (const Partner& partner : mPartners)
+            {
+                if (partner.getState() != DEAD) { tiles.push_back(partner.getDataPos()); }
+            }
+        }
+    }
+    else if (mFaceOnly)
     {
         const Ivec2 front = player.getDataPos() + SkillSystem::DirectionOffset(player.getDir());
         if (SkillSystem::IsWalkableTile(floor, front)) { tiles.push_back(front); }
@@ -432,7 +474,13 @@ std::vector<DungeonView3D::Mark> Dungeon::aimedMarks() const
 
 Vec3 Dungeon::aimedColor() const
 {
-    return Vec3(1.0f, 0.82f, 0.42f);
+    return mSkillGuide.isOpen() ? Effects3D::skillColor(player.getSkillSlot(mSkillGuide.getSlot())) : Vec3(1.0f, 0.82f, 0.42f);
+}
+
+int Dungeon::countAimedFoes() const
+{
+    const std::vector<DungeonView3D::Mark> marks = aimedMarks();
+    return static_cast<int>(std::count_if(marks.begin(), marks.end(), [](const DungeonView3D::Mark& m) { return m.hit; }));
 }
 
 void Dungeon::updateMusic()
@@ -654,7 +702,7 @@ void Dungeon::loadView()
 
 void Dungeon::continueInput()
 {
-    if (mOutcomeTimer >= 0.0f || mView.isBusy() || mItemMenu.isOpen() || mTurnSystem.GetPhase() != TurnPhase::PLAYER_INPUT)
+    if (mOutcomeTimer >= 0.0f || mView.isBusy() || mItemMenu.isOpen() || mSkillGuide.isOpen() || mTurnSystem.GetPhase() != TurnPhase::PLAYER_INPUT)
     {
         return;
     }
@@ -735,6 +783,7 @@ bool Dungeon::Frame3D(float _time, float _dt)
     }
     mView.setDescend(playing ? mDescend : 0.0f);
     mView.setMarks(aimedMarks(), aimedColor());
+    mView.setInspect(mSkillGuide.isOpen());
     mView.frame(_time, _dt);
     return true;
 }
@@ -758,6 +807,7 @@ void Dungeon::Output()
             mMapOpen
         };
         mHud.render(gRenderer, state, mView);
+        mSkillGuide.render(gRenderer, player, countAimedFoes());
         mItemMenu.render(gRenderer, mItemInventory);
         mEffectSystem.RenderOverlay(gRenderer, true);
         return;
@@ -767,6 +817,10 @@ void Dungeon::Output()
     const Ivec2 shakeOffset = mEffectSystem.GetShakeOffset();
     renderCamera.x += shakeOffset.x;
     renderCamera.y += shakeOffset.y;
+    if (mSkillGuide.isOpen())
+    {
+        renderCamera.x -= 150; // 左の説明に、届くマスが隠れないようにする
+    }
 
     for (const auto& tile : tileSet)
         tile.render(renderCamera);
@@ -953,11 +1007,12 @@ void Dungeon::Output()
     }
 
     // 操作ガイド（3行目）
-    renderHudText(gRenderer, gFontN, "[WASD]移動  [Shift+方向]向き  [1-4]灯技  [F]さがす  [Space]待機  [I]道具", 12, 56, subColor);
+    renderHudText(gRenderer, gFontN, "[WASD]移動  [Shift+方向]向き  [1-4]灯技  [K]灯技の確認  [F]さがす  [Space]待機  [I]道具", 12, 56, subColor);
 
     mPartyHud.render(gRenderer, player, mPartners);
     mSkillHud.render(gRenderer, player);
     log.render(gRenderer);
+    mSkillGuide.render(gRenderer, player, countAimedFoes());
 
     // 道具選択メニュー（モーダルなのでHUD群より前面に描画）
     mItemMenu.render(gRenderer, mItemInventory);
@@ -1086,6 +1141,7 @@ void Dungeon::InitDungeon()
     initFloorGimmicks(data_pos);
 
     mItemMenu.close();
+    mSkillGuide.close();
     AudioSystem::Instance().SetGround(mMission.getRealmForFloor(floor_num));
 }
 
@@ -1106,6 +1162,7 @@ void Dungeon::quit()
     mLampOilSystem.Reset();
     mItemInventory.clear();
     mItemMenu.close();
+    mSkillGuide.close();
     mBossFight = false;
     mCollectedCoins = 0;
     mTurnWarningShown = false;

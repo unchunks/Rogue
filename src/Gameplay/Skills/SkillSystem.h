@@ -57,6 +57,15 @@ public:
         EventBus* _eventBus = nullptr
     );
 
+    /// @brief 灯技が届くマスを返す（直線は壁で止まり、貫通しないものは最初の敵で止まる）
+    static std::vector<Ivec2> ReachedTiles(
+        const SkillData& _skill,
+        Ivec2 _origin,
+        DIRECTION _dir,
+        const std::vector<Enemy>& _enemies,
+        const CELL_TYPE _floor[FLOOR_H][FLOOR_W]
+    );
+
     /// @brief 指定タイルが歩行可能か判定する
     static bool IsWalkableTile(const CELL_TYPE _floor[FLOOR_H][FLOOR_W], Ivec2 _pos);
 

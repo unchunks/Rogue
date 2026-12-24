@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <iostream>
 #include <cassert>
 #include <vector>
@@ -625,6 +626,63 @@ void test_new_abilities()
     std::cout << "[PASS] New ability tests passed!" << std::endl;
 }
 
+void test_reached_tiles_match_hits()
+{
+    std::cout << "Testing reached tiles preview..." << std::endl;
+
+    // 示したマスと、実際に当たるマスが、どの灯技・どの向きでも一致する
+    CELL_TYPE cells[FLOOR_H][FLOOR_W];
+    for (auto& row : cells) { for (auto& cell : row) { cell = FLOOR; } }
+    const Ivec2 origin(20, 20);
+    cells[20][23] = PILLAR; // 右の3マス先に壁
+    for (int id = SKILL_LANTERN_BASH; id < SKILL_ID_NUMBER; ++id)
+    {
+        const SkillData& skill = SkillDatabase::Get(static_cast<SKILL_ID>(id));
+        const bool attack = skill.shape != SkillShape::SELF && skill.shape != SkillShape::PARTY_HEAL;
+        for (const DIRECTION dir : {LEFT, RIGHT, UP, DOWN})
+        {
+            const auto alone = SkillSystem::ReachedTiles(skill, origin, dir, {}, cells);
+            if (!attack)
+            {
+                assert(alone.size() == 1 && alone.front() == origin);
+                continue;
+            }
+            for (int y = origin.y - 6; y <= origin.y + 6; ++y)
+            {
+                for (int x = origin.x - 6; x <= origin.x + 6; ++x)
+                {
+                    const Ivec2 at(x, y);
+                    if (at == origin || cells[y][x] != FLOOR)
+                    {
+                        continue;
+                    }
+                    Player hero(0, 0, 100, 20, 20);
+                    hero.setDataPos(origin);
+                    hero.setDir(dir);
+                    hero.setSkillSlot(0, skill.id);
+                    std::vector<Enemy> foes{Enemy(YUMMY, 0)};
+                    foes[0].setDataPos(at);
+                    foes[0].setAbility(ABILITY_NONE);
+                    const int before = foes[0].getNowHP();
+                    assert(SkillSystem::ExecutePlayerSkill(0, hero, foes, cells));
+                    const bool hit = foes[0].getNowHP() < before || foes[0].isSleeping() || foes[0].getState() == DEAD;
+                    const bool shown = std::find(alone.begin(), alone.end(), at) != alone.end();
+                    assert(hit == shown);
+                }
+            }
+        }
+    }
+
+    // 貫通しない直線は、手前の敵で止まる
+    std::vector<Enemy> foes{Enemy(YUMMY, 0)};
+    foes[0].setDataPos(origin + Ivec2(-2, 0));
+    assert(SkillSystem::ReachedTiles(SkillDatabase::Get(SKILL_SPARK_NEEDLE), origin, LEFT, foes, cells).size() == 2);
+    assert(SkillSystem::ReachedTiles(SkillDatabase::Get(SKILL_BONFIRE_WAVE), origin, LEFT, foes, cells).size() == 4);
+    assert(SkillSystem::ReachedTiles(SkillDatabase::Get(SKILL_BONFIRE_WAVE), origin, RIGHT, {}, cells).size() == 2);
+
+    std::cout << "[PASS] Reached tiles tests passed!" << std::endl;
+}
+
 int main()
 {
     test_event_bus();
@@ -637,6 +695,7 @@ int main()
     test_enemy_specs_and_threat();
     test_boss_charge_and_sealed_stairs();
     test_new_abilities();
+    test_reached_tiles_match_hits();
 
     std::cout << "\n=== All Architecture tests passed successfully! ===" << std::endl;
     return 0;

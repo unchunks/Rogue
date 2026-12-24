@@ -563,6 +563,7 @@ void DungeonView3D::drawCamera(float _dt)
     const Actor& hero = mActors[HERO_KEY];
     mFocus = mFocus + (hero.pos - mFocus) * damp(length(hero.pos - mFocus) > 90.0f ? 60.0f : 9.0f, _dt);
     mZoom += (mZoomTarget - mZoom) * damp(8.0f, _dt);
+    mInspect += ((mInspecting ? 1.0f : 0.0f) - mInspect) * damp(9.0f, _dt);
     mIntro = std::max(0.0f, mIntro - _dt * 0.75f);
     const float intro = mIntro * mIntro * (3.0f - 2.0f * mIntro), sink = mDescend * mDescend;
 
@@ -570,8 +571,8 @@ void DungeonView3D::drawCamera(float _dt)
     // マップの外側が画面に広く入らないよう、端では注視点を内側にとどめる
     constexpr float MAP = FLOOR_W * 16.0f;
     const Vec3 inside(std::clamp(mFocus.x, 96.0f, MAP - 96.0f), mFocus.y, std::clamp(mFocus.z, 74.0f, MAP - 84.0f));
-    v.target = inside + (mFocus - inside) * sink + Vec3(0.0f, 5.0f - sink * 10.0f, -4.0f);
-    const float dist = 232.0f * mZoom * (1.0f + intro * 0.55f) * (1.0f - sink * 0.6f), pitch = (52.0f + intro * 14.0f) * PI_F / 180.0f;
+    v.target = inside + (mFocus - inside) * sink + Vec3(-34.0f * mInspect, 5.0f - sink * 10.0f, -4.0f);
+    const float dist = 232.0f * (mZoom + (std::max(mZoom, 1.25f) - mZoom) * mInspect) * (1.0f + intro * 0.55f) * (1.0f - sink * 0.6f), pitch = (52.0f + intro * 14.0f) * PI_F / 180.0f;
     v.eye = v.target + Vec3(std::sin(intro * 0.5f) * dist * 0.5f, std::sin(pitch) * dist, std::cos(pitch) * dist);
     const float shake = mFx.getShake();
     if (shake > 0.01f)

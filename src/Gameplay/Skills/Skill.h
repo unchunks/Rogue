@@ -57,4 +57,7 @@ public:
 
     /// @brief 灯技の形状ラベル（日本語）を返す
     static std::string GetShapeLabel(SkillShape _shape, int _range);
+
+    /// @brief 灯技の追加効果のラベル（日本語）を返す
+    static std::string GetEffectLabel(const SkillData& _skill);
 };

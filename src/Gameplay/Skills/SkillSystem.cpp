@@ -355,6 +355,63 @@ Ivec2 SkillSystem::DirectionOffset(DIRECTION _dir)
     }
 }
 
+std::vector<Ivec2> SkillSystem::ReachedTiles(
+    const SkillData& _skill,
+    Ivec2 _origin,
+    DIRECTION _dir,
+    const std::vector<Enemy>& _enemies,
+    const CELL_TYPE _floor[FLOOR_H][FLOOR_W])
+{
+    std::vector<Ivec2> tiles;
+    const Ivec2 step = DirectionOffset(_dir);
+    switch (_skill.shape)
+    {
+    case SkillShape::SELF:
+    case SkillShape::PARTY_HEAL:
+        tiles.push_back(_origin);
+        break;
+    case SkillShape::FRONT_TILE:
+    case SkillShape::LINE:
+    case SkillShape::LINE_PIERCE:
+    {
+        const int range = _skill.shape == SkillShape::FRONT_TILE ? 1 : _skill.range;
+        for (int i = 1; i <= range && _dir != NO_DIRECTION; ++i)
+        {
+            const Ivec2 at = _origin + Ivec2(step.x * i, step.y * i);
+            if (!IsWalkableTile(_floor, at))
+            {
+                break;
+            }
+            tiles.push_back(at);
+            const bool blocked = std::any_of(_enemies.begin(), _enemies.end(), [&](const Enemy& e) { return e.getState() != DEAD && e.getDataPos() == at; });
+            if (blocked && _skill.shape != SkillShape::LINE_PIERCE)
+            {
+                break;
+            }
+        }
+        break;
+    }
+    case SkillShape::ADJACENT_ALL:
+    case SkillShape::TWO_TILE_RADIUS:
+    {
+        const int radius = _skill.shape == SkillShape::TWO_TILE_RADIUS ? 2 : 1;
+        for (int dy = -radius; dy <= radius; ++dy)
+        {
+            for (int dx = -radius; dx <= radius; ++dx)
+            {
+                const Ivec2 at = _origin + Ivec2(dx, dy);
+                if ((dx != 0 || dy != 0) && IsWalkableTile(_floor, at))
+                {
+                    tiles.push_back(at);
+                }
+            }
+        }
+        break;
+    }
+    }
+    return tiles;
+}
+
 bool SkillSystem::ExecutePlayerSkill(
     int _slotIndex,
     Player& _player,
