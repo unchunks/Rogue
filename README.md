@@ -404,7 +404,7 @@ make test_player
 │   ├── Scene/              # 画面・シーン
 │   └── UI/                 # ボタン、ログ、ダンジョン中の情報表示
 ├── tests/                  # テストコードとSDLスタブ
-├── tools/                  # 画像を作り直す道具
+├── tools/                  # 画像・曲・効果音を作り直す道具
 ├── CMakeLists.txt          # CMakeビルド設定
 ├── CMakePresets.json       # CMakeプリセット
 ├── Makefile                # Makefileビルド設定

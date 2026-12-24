@@ -126,6 +126,26 @@ if(ROGUE_BUILD_GAME)
     rogue_enable_warnings(bake_sprites)
     target_link_libraries(bake_sprites PRIVATE ${ROGUE_SDL2MAIN_TARGET} rogue_core)
 
+    # 曲と効果音を合成して assets/music と assets/sound に書き出す道具（普段はビルドしない）
+    find_path(ROGUE_VORBIS_INCLUDE_DIR vorbis/vorbisenc.h)
+    find_library(ROGUE_VORBISENC_LIBRARY vorbisenc)
+    find_library(ROGUE_VORBIS_LIBRARY vorbis)
+    find_library(ROGUE_OGG_LIBRARY ogg)
+    if(ROGUE_VORBIS_INCLUDE_DIR AND ROGUE_VORBISENC_LIBRARY AND ROGUE_VORBIS_LIBRARY AND ROGUE_OGG_LIBRARY)
+        find_package(Threads REQUIRED)
+        add_executable(bake_audio EXCLUDE_FROM_ALL
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/bake_audio.cpp"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/audio/Synth.cpp"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/audio/Score.cpp"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/audio/Songs.cpp"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/audio/Sounds.cpp"
+        )
+        rogue_enable_warnings(bake_audio)
+        target_include_directories(bake_audio PRIVATE "${ROGUE_VORBIS_INCLUDE_DIR}")
+        target_link_libraries(bake_audio PRIVATE
+            "${ROGUE_VORBISENC_LIBRARY}" "${ROGUE_VORBIS_LIBRARY}" "${ROGUE_OGG_LIBRARY}" Threads::Threads)
+    endif()
+
     if(ROGUE_COPY_ASSETS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets")
         add_custom_command(TARGET rogue POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_directory
