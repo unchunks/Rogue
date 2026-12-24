@@ -2,8 +2,7 @@
 
 #include <algorithm>
 
-#include <SDL_mixer.h>
-
+#include "Core/AudioSystem.h"
 #include "Gameplay/Skills/AbilitySystem.h"
 #include "Gameplay/Skills/Skill.h"
 #include "GenerateDungeon/Const.h"
@@ -12,8 +11,6 @@
 #include "GenerateDungeon/Partner.h"
 #include "Meta/MetaSession.h"
 #include "UI/TextCache.h"
-
-extern Mix_Chunk* gClickEffect;
 
 namespace
 {
@@ -35,12 +32,9 @@ constexpr SDL_Color CYAN = {140, 226, 255, 255};
 constexpr SDL_Color GREEN = {140, 250, 165, 255};
 constexpr SDL_Color WARN = {255, 128, 118, 255};
 
-void playClick()
+void playSound(const char* _name)
 {
-    if (gClickEffect)
-    {
-        Mix_PlayChannel(-1, gClickEffect, 0);
-    }
+    AudioSystem::Instance().Play(_name);
 }
 
 std::string num(int _value)
@@ -92,13 +86,13 @@ void InnPanels::open(Page _page)
     mScroll = 0;
     mCount = 1;
     mMessage.clear();
-    playClick();
+    playSound("ui_open");
 }
 
 void InnPanels::close()
 {
     mPage = Page::NONE;
-    playClick();
+    playSound("ui_cancel");
 }
 
 int InnPanels::rowCount() const
@@ -134,7 +128,7 @@ void InnPanels::moveCursor(int _delta)
     mScroll = std::clamp(mScroll, 0, std::max(0, total - VISIBLE_ROWS));
     mCount = 1;
     mMessage.clear();
-    playClick();
+    playSound("ui_cursor");
 }
 
 void InnPanels::buySelectedItem()
@@ -157,7 +151,7 @@ void InnPanels::buySelectedItem()
     {
         mMessage = "ルクが 足りない……";
     }
-    playClick();
+    playSound(mMessageGood ? "ui_buy" : "ui_denied");
 }
 
 void InnPanels::buySelectedUpgrade()
@@ -176,7 +170,7 @@ void InnPanels::buySelectedUpgrade()
     {
         mMessage = maxed ? "これ以上は 鍛えられない。" : "ルクが 足りない……";
     }
-    playClick();
+    playSound(mMessageGood ? "ui_upgrade" : "ui_denied");
 }
 
 void InnPanels::handleKey(SDL_Keycode _key)
@@ -200,14 +194,14 @@ void InnPanels::handleKey(SDL_Keycode _key)
         if (mPage == Page::SHOP)
         {
             mCount = (mCount - 1 + delta + 9) % 9 + 1;
-            playClick();
+            playSound("ui_cursor");
         }
         else if (mPage == Page::JOURNAL)
         {
             mTab = (mTab + delta + TAB_NUMBER) % TAB_NUMBER;
             mCursor = 0;
             mScroll = 0;
-            playClick();
+            playSound("ui_cursor");
         }
         break;
     }

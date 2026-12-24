@@ -1,5 +1,6 @@
 #include "Scene/5_Congratulations.h"
 #include <cmath>
+#include "Core/AudioSystem.h"
 #include "Functions/Util.h"
 #include "Meta/MetaSession.h"
 #include "Render3D/Renderer3D.h"
@@ -7,7 +8,6 @@
 
 extern SDL_Renderer *gRenderer;
 extern TTF_Font *gFontN, *gFontB;
-extern Mix_Chunk* gClickEffect;
 extern SCENE gNowScene;
 extern std::string gLastResult;
 
@@ -19,12 +19,12 @@ Congratulations::Congratulations()
     LoadData();
 
     to_home.setCallback([]() {
-        if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+        AudioSystem::Instance().Play("ui_confirm");
         gNowScene = SCENE::HOME;
     });
 
     to_dungeonmenu.setCallback([]() {
-        if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+        AudioSystem::Instance().Play("ui_confirm");
         gNowScene = SCENE::DUNGEON_MENU;
     });
 

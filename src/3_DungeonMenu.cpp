@@ -1,4 +1,5 @@
 #include "Scene/3_DungeonMenu.h"
+#include "Core/AudioSystem.h"
 #include "GenerateDungeon/Enemy.h"
 #include "Meta/MetaSession.h"
 #include "Render3D/Renderer3D.h"
@@ -8,7 +9,6 @@
 extern SDL_Renderer *gRenderer;
 extern TTF_Font *gFontN;
 extern TTF_Font *gFontB;
-extern Mix_Chunk* gClickEffect;
 extern SCENE gNowScene;
 
 const int BUTTON_W = 280;
@@ -19,12 +19,12 @@ DungeonMenu::DungeonMenu()
     LoadData();
 
     mAreaDivide.setCallback([]() {
-        if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+        AudioSystem::Instance().Play("ui_depart");
         gNowScene = SCENE::DUNGEON_AREA_DIVIDE;
     });
 
     mRRA.setCallback([]() {
-        if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+        AudioSystem::Instance().Play("ui_depart");
         gNowScene = SCENE::DUNGEON_RRA;
     });
 
@@ -84,9 +84,9 @@ void DungeonMenu::Input(SDL_Event event)
     {
         event.key.keysym.sym = SDLK_2; // 選んでいる方で決定する
     }
-    if (mSelected != before && gClickEffect)
+    if (mSelected != before)
     {
-        Mix_PlayChannel(-1, gClickEffect, 0);
+        AudioSystem::Instance().Play("ui_cursor");
     }
     Stages3D::Instance().setSelection(mSelected);
 
@@ -102,7 +102,7 @@ void DungeonMenu::Input(SDL_Event event)
             mRRA.press();
             break;
         case SDLK_ESCAPE:
-            if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+            AudioSystem::Instance().Play("ui_cancel");
             gNowScene = SCENE::HOME;
             break;
         default:

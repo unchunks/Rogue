@@ -1,13 +1,13 @@
 #include "Scene/1_Start.h"
 
 #include <cmath>
+#include "Core/AudioSystem.h"
 #include "Render3D/Renderer3D.h"
 #include "UI/TextCache.h"
 
 extern SDL_Renderer *gRenderer;
 extern TTF_Font *gFontN;
 extern TTF_Font *gFontB;
-extern Mix_Chunk* gClickEffect;
 extern SCENE gNowScene;
 
 const int BUTTON_W = 460;
@@ -58,7 +58,7 @@ Start::Start()
     LoadData();
 
     mStartButton.setCallback([]() {
-        if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+        AudioSystem::Instance().Play("ui_start");
         gNowScene = SCENE::HOME;
     });
 

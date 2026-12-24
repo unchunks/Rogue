@@ -56,6 +56,9 @@ public:
     /// @brief 演出の途中で、次の入力を待つべきか
     bool isBusy() const;
     void setDescend(float _t) { mDescend = _t; }
+
+    /// @brief 直前の出来事が画面に見えるまでの秒数（音を合わせるのに使う）
+    float cue() const { return mWorld ? mCue : 0.0f; }
     void zoom(float _steps) { mZoomTarget = std::min(1.7f, std::max(0.62f, mZoomTarget * std::pow(0.9f, _steps))); }
     bool hasFloor() const { return mWorld != nullptr; }
     const char* themeTitle() const { return dungeon3d::themeName(mTheme); }
@@ -153,6 +156,7 @@ private:
 
     float mTime = 0.0f;
     float mBeat = 0.0f;            // 順番に見せる演出の残り時間
+    float mCue = 0.0f;             // 直前の出来事が見えるまでの時間
     float mSkillLand = -1.0f;      // 灯技の命中時刻（同じ手番のダメージをまとめる）
     std::string mSkillUser;
     float mDescend = 0.0f;
@@ -164,6 +168,7 @@ private:
     bool mSealed = false;          // 主がいて階段が封じられているか
     bool mRevealAll = false;
     float mStepCarry = 0.0f;
+    bool mStepSound = false;       // 足音は2歩に1度だけ鳴らす
     Vec3 mFocus;
     int mNextGhost = 100000;
 };

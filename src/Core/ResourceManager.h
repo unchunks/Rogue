@@ -27,19 +27,10 @@ public:
 
     TTF_Font* GetNormalFont() const { return mFontNormal; }
     TTF_Font* GetBoldFont() const { return mFontBold; }
-    Mix_Chunk* GetClickSound() const { return mClickSound; }
-
-    void PlayClickSound();
-    void PlaySound(const std::string& filename, int volume = MIX_MAX_VOLUME);
-    void PlayMusic(const std::string& filename, int loops = -1);
-    void StopMusic();
 
 private:
     TTF_Font* mFontNormal = nullptr;
     TTF_Font* mFontBold = nullptr;
-    Mix_Chunk* mClickSound = nullptr;
-    Mix_Music* mCurrentMusic = nullptr;
-    std::string mCurrentMusicName;
 
     std::unordered_map<std::string, TTF_Font*> mFonts;
     std::unordered_map<std::string, Mix_Chunk*> mSounds;

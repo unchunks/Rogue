@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "Core/AudioSystem.h"
 #include "Render3D/Creatures.h"
 #include "UI/TextCache.h"
 
@@ -71,6 +72,7 @@ void DungeonView3D::reset()
     mStairs.clear();
     mFx.clear();
     mBeat = 0.0f;
+    mCue = 0.0f;
     mDescend = 0.0f;
     mSealed = false;
     mRevealAll = false;
@@ -279,6 +281,7 @@ void DungeonView3D::SubscribeTo(EventBus& _bus)
         const Vec3 at = e.targetTileX >= 0 ? tileCenter(e.targetTileX, e.targetTileY) : mFocus;
         const int key = findActor(e.targetName, at);
         const int amount = e.amount;
+        mCue = mBeat;
         schedule(mBeat, [this, key, at, amount]() {
             const auto it = mActors.find(key);
             const Vec3 p = it != mActors.end() ? it->second.pos : at;
@@ -289,6 +292,7 @@ void DungeonView3D::SubscribeTo(EventBus& _bus)
     _bus.Subscribe<LevelUpEvent>([this](const LevelUpEvent& e) {
         if (!mWorld) return;
         const int level = e.newLevel;
+        mCue = mBeat + 0.15f;
         schedule(mBeat + 0.15f, [this, level]() {
             const Vec3 p = mActors[HERO_KEY].pos;
             mFx.levelUp(p);
@@ -303,6 +307,7 @@ void DungeonView3D::SubscribeTo(EventBus& _bus)
     _bus.Subscribe<RescueEvent>([this](const RescueEvent& e) {
         if (!mWorld) return;
         const Vec3 at = e.tileX >= 0 ? tileCenter(e.tileX, e.tileY) : mFocus;
+        mCue = 0.12f;
         schedule(0.12f, [this, at]() { mFx.rescue(at); popup(at + Vec3(0, 20, 0), "見つけた！", {255, 235, 120, 255}, true, 1.8f); });
     });
     _bus.Subscribe<ItemPickupEvent>([this](const ItemPickupEvent& e) {
@@ -310,6 +315,7 @@ void DungeonView3D::SubscribeTo(EventBus& _bus)
         const Vec3 at = e.tileX >= 0 ? tileCenter(e.tileX, e.tileY) : mFocus;
         const Vec3 color = models::itemGlow(e.itemType);
         const std::string name = e.itemName;
+        mCue = 0.12f;
         schedule(0.12f, [this, at, color, name]() { mFx.pickup(at, color); popup(at + Vec3(0, 15, 0), name, {255, 255, 255, 255}, false, 1.1f); });
     });
     _bus.Subscribe<TrapTriggeredEvent>([this](const TrapTriggeredEvent& e) {
@@ -317,17 +323,20 @@ void DungeonView3D::SubscribeTo(EventBus& _bus)
         const Vec3 at = e.tileX >= 0 ? tileCenter(e.tileX, e.tileY) : mFocus;
         const TRAP_TYPE type = e.trapType;
         const std::string name = e.trapName;
+        mCue = 0.16f;
         schedule(0.16f, [this, at, type, name]() { mFx.trap(type, at); popup(at + Vec3(0, 18, 0), name, {255, 150, 110, 255}, true, 1.3f); });
     });
     _bus.Subscribe<ShadowNestEvent>([this](const ShadowNestEvent& e) {
         if (!mWorld) return;
         const Vec3 at((e.roomX + e.roomW * 0.5f) * 16.0f, dungeon3d::FLOOR_Y, (e.roomY + e.roomH * 0.5f) * 16.0f);
+        mCue = 0.0f;
         mFx.light(at + Vec3(0, 30, 0), Vec3(14, 1.5f, 1.2f), 200.0f, 1.6f);
         mFx.shake(5.0f);
     });
     _bus.Subscribe<AbilityTriggeredEvent>([this](const AbilityTriggeredEvent& e) {
         if (!mWorld) return;
         const int key = findActor(e.ownerName, mFocus);
+        mCue = mBeat;
         schedule(mBeat, [this, key]() {
             const auto it = mActors.find(key);
             if (it != mActors.end()) { mFx.ability(it->second.pos, Vec3(1.0f, 0.75f, 0.28f)); }
@@ -336,8 +345,10 @@ void DungeonView3D::SubscribeTo(EventBus& _bus)
     _bus.Subscribe<PartnerFaintedEvent>([this](const PartnerFaintedEvent& e) {
         if (!mWorld) return;
         const Vec3 at = e.tileX >= 0 ? tileCenter(e.tileX, e.tileY) : mFocus;
+        mCue = mBeat;
         schedule(mBeat, [this, at]() { mFx.faint(at); });
     });
+    _bus.Subscribe<BossChargeEvent>([this](const BossChargeEvent&) { mCue = mBeat; });
 }
 
 void DungeonView3D::onSkill(const SkillUsedEvent& _evt)
@@ -361,6 +372,7 @@ void DungeonView3D::onSkill(const SkillUsedEvent& _evt)
         const bool hero = key == HERO_KEY;
         popup(from + Vec3(0, hero ? 31.0f : 23.0f, 0), name, {255, 240, 170, 255}, hero, 0.9f);
     });
+    mCue = start;
     mSkillUser = _evt.userName;
     mSkillLand = start + 0.30f;
     mBeat = start + 0.52f;
@@ -386,11 +398,15 @@ void DungeonView3D::onCombat(const CombatEvent& _evt)
             const float yaw = std::atan2(d.x, d.z);
             schedule(mBeat, [this, attacker, yaw]() {
                 const auto it = mActors.find(attacker);
-                if (it != mActors.end()) { it->second.attack = 0.0f; it->second.yawGoal = it->second.yaw = yaw; }
+                if (it == mActors.end()) { return; }
+                it->second.attack = 0.0f;
+                it->second.yawGoal = it->second.yaw = yaw;
+                AudioSystem::Instance().PlayAt("swing", static_cast<int>(it->second.goal.x) / 16, static_cast<int>(it->second.goal.z) / 16);
             });
         }
         mBeat += BEAT;
     }
+    mCue = land;
 
     const bool died = _evt.defenderDied, critical = _evt.isCritical, party = target >= 0 && target < ENEMY_KEY;
     if (died && target >= ENEMY_KEY)
@@ -475,6 +491,8 @@ void DungeonView3D::updateActor(int _key, Actor& _a, float _dt)
             {
                 mStepCarry -= 8.0f;
                 mFx.footstep(_a.pos, floorTint(_a.pos));
+                mStepSound = !mStepSound;
+                if (mStepSound) { AudioSystem::Instance().PlayStep(); }
             }
         }
     }
@@ -590,6 +608,7 @@ void DungeonView3D::frame(float _time, float _dt)
     }
     for (Pending& p : due) { p.action(); }
     mBeat = std::max(0.0f, mBeat - _dt);
+    mCue = std::max(0.0f, mCue - _dt);
     if (mSkillLand >= 0.0f) { mSkillLand -= _dt; }
 
     for (auto it = mActors.begin(); it != mActors.end();)

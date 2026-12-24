@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <vector>
 
+#include "Core/AudioSystem.h"
 #include "Functions/Util.h"
 #include "GenerateDungeon/Const.h"
 #include "GenerateDungeon/Item.h"
@@ -28,6 +29,7 @@ void ItemMenu::open()
     mOpen = true;
     mSelectedIndex = 0;
     mScrollOffset = 0;
+    AudioSystem::Instance().Play("ui_open");
 }
 
 void ItemMenu::close()
@@ -130,6 +132,7 @@ ItemMenu::MenuResult ItemMenu::handleInput(const SDL_Event& _event, const ItemIn
         {
             mSelectedIndex = (mSelectedIndex - 1 + count) % count;
             clampSelection(count);
+            AudioSystem::Instance().Play("ui_cursor");
         }
         break;
 
@@ -139,6 +142,7 @@ ItemMenu::MenuResult ItemMenu::handleInput(const SDL_Event& _event, const ItemIn
         {
             mSelectedIndex = (mSelectedIndex + 1) % count;
             clampSelection(count);
+            AudioSystem::Instance().Play("ui_cursor");
         }
         break;
 
@@ -166,6 +170,7 @@ ItemMenu::MenuResult ItemMenu::handleInput(const SDL_Event& _event, const ItemIn
     case SDLK_ESCAPE:
     case SDLK_i:
         close();
+        AudioSystem::Instance().Play("ui_cancel");
         result.action = Action::CLOSED;
         break;
 

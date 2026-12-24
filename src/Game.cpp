@@ -18,7 +18,6 @@
 extern SDL_Window *gWindow;
 extern SDL_Renderer *gRenderer;
 extern TTF_Font *gFontN, *gFontB;
-extern Mix_Chunk* gClickEffect;
 extern SCENE gNowScene;
 
 namespace
@@ -76,11 +75,13 @@ bool Game::Init()
         return false;
     }
 
-    if (Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 4096) < 0)
+    // 効果音が見た目から遅れないよう、溜める量を小さくする（1024 で約23ミリ秒）
+    if (Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 1024) < 0)
     {
         SDL_Log("Unable to initialize SDL_mixer: %s", Mix_GetError());
         return false;
     }
+    Mix_AllocateChannels(32);
 
     if (!createWindow())
     {
@@ -104,7 +105,7 @@ bool Game::Init()
     // レガシー互換用の同期
     gFontN = mResourceManager.GetNormalFont();
     gFontB = mResourceManager.GetBoldFont();
-    gClickEffect = mResourceManager.GetClickSound();
+    AudioSystem::Instance().SetResources(&mResourceManager);
 
     // Create GameContext
     mContext = std::make_unique<GameContext>(
@@ -138,7 +139,7 @@ bool Game::Init()
     // シーンごとのBGM切替を設定してから初期シーンへ遷移
     mSceneManager.SetOnSceneChanged([this](SCENE nextScene)
     {
-        AudioSystem::OnSceneChanged(mResourceManager, nextScene);
+        AudioSystem::Instance().OnSceneChanged(nextScene);
         Stages3D::Instance().enter(nextScene);
         mLeave = 0.0f;
     });
@@ -222,6 +223,7 @@ void Game::RunLoop()
             Update();
             accumulator -= STEP;
         }
+        AudioSystem::Instance().Update(static_cast<float>(dt));
 
         const bool minimized = (SDL_GetWindowFlags(mWindow) & SDL_WINDOW_MINIMIZED) != 0;
         if (!minimized && (stepped || Renderer3D::Active()))
@@ -441,8 +443,8 @@ void Game::Shutdown()
     Stages3D::Instance().release();
     Renderer3D::Instance().shutdown();
 
+    AudioSystem::Instance().SetResources(nullptr);
     mResourceManager.Shutdown();
-    gClickEffect = nullptr;
     gFontN = nullptr;
     gFontB = nullptr;
 

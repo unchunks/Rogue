@@ -1,6 +1,7 @@
 #include "Scene/4_Dungeon.h"
 #include <algorithm>
 #include <cmath>
+#include "Core/AudioSystem.h"
 #include "Gameplay/Commands/PlayerCommands.h"
 #include "Gameplay/Commands/UseSkillCommand.h"
 #include "Gameplay/Party/RecruitmentSystem.h"
@@ -62,6 +63,8 @@ DIRECTION keyDirection(SDL_Keycode _key)
     default: return NO_DIRECTION;
     }
 }
+
+constexpr int BOSS_MUSIC_TILES = 8;         // 主にこれだけ近づいたら、戦いの曲に変える
 } // namespace
 
 Dungeon::Dungeon()
@@ -83,8 +86,10 @@ Dungeon::Dungeon()
 
     // 演出・音響システムがイベントバスを購読
     mEffectSystem.SubscribeTo(mEventBus);
-    mAudioSystem.SubscribeTo(mEventBus);
     mView.SubscribeTo(mEventBus);
+    // 音は 3D表示が決めた「見える時刻」に合わせるので、mView のあとに購読する
+    AudioSystem::Instance().SubscribeTo(mEventBus);
+    AudioSystem::Instance().SetCue([this]() { return mView.cue(); });
     // 油の残量回復イベントを購読
     mLampOilSystem.SubscribeTo(mEventBus, player);
     // 敵撃破時の道具ドロップを購読
@@ -143,11 +148,12 @@ Dungeon::Dungeon()
 void Dungeon::SetResourceManager(ResourceManager* _resources)
 {
     mEffectSystem.SetResources(_resources);
-    mAudioSystem.SetResources(_resources);
 }
 
 Dungeon::~Dungeon()
 {
+    AudioSystem::Instance().SetCue(nullptr);
+
     tileSet.clear();
     tileSet.shrink_to_fit();
 
@@ -175,6 +181,7 @@ void Dungeon::OnEnter()
     MetaSession::Instance().loadStorageToInventory(mItemInventory);
     mCollectedCoins = 0;
     mItemMenu.close();
+    mBossFight = false;
     mTurnWarningShown = false;
     mEffectSystem.Reset();
     mLampOilSystem.Reset();
@@ -232,6 +239,7 @@ void Dungeon::Input(SDL_Event event)
         if (pressedKey == SDLK_m)
         {
             mMapOpen = !mMapOpen;
+            AudioSystem::Instance().Play(mMapOpen ? "ui_open" : "ui_cancel");
             return;
         }
         // 押しっぱなしの移動は continueInput が続けるので、キーリピートは使わない
@@ -263,6 +271,7 @@ void Dungeon::Input(SDL_Event event)
 
     if (player.consumeSleep())
     {
+        AudioSystem::Instance().Play("sleep_turn");
         mEventBus.Publish(LogMessageEvent{"プレイヤーは ねむっていて 動けない！"});
         if (!player.isSleeping())
         {
@@ -346,6 +355,7 @@ void Dungeon::Input(SDL_Event event)
             if (event.key.keysym.sym == SDLK_f)
             {
                 mEventBus.Publish(LogMessageEvent{"あたりを さぐった…"});
+                AudioSystem::Instance().Play("turn");
                 revealAdjacentGimmicks(SEARCH_REVEAL_CHANCE_PERCENT);
             }
             else if (event.key.keysym.sym == SDLK_SPACE)
@@ -355,7 +365,32 @@ void Dungeon::Input(SDL_Event event)
             mTurnSystem.OnPlayerActionStarted();
             onActionComplete();
         }
+        else
+        {
+            AudioSystem::Instance().Play("ui_denied"); // まだ使えない灯技
+        }
     }
+}
+
+void Dungeon::updateMusic()
+{
+    const Enemy* boss = nullptr;
+    for (const Enemy& e : enemies)
+    {
+        if (e.isBoss() && e.getState() != DEAD) { boss = &e; }
+    }
+    if (boss == nullptr)
+    {
+        mBossFight = false;
+    }
+    else if (!mBossFight)
+    {
+        const Ivec2 at = player.getDataPos(), to = boss->getDataPos();
+        mBossFight = std::max(std::abs(to.x - at.x), std::abs(to.y - at.y)) <= BOSS_MUSIC_TILES;
+        if (mBossFight) { AudioSystem::Instance().PlayAt("boss_appear", to.x, to.y); }
+    }
+    AudioSystem::Instance().PlayMusic(
+        !mBossFight ? AudioSystem::RealmSong(mMission.getRealmForFloor(floor_num)) : boss->getEnemyType() == BOSS_YONAKA ? "yonaka" : "boss");
 }
 
 void Dungeon::Update()
@@ -368,6 +403,7 @@ void Dungeon::Update()
     }
 
     mEffectSystem.Update();
+    AudioSystem::Instance().SetListener(player.getDataPos());
 
     const bool use3D = Renderer3D::Active();
     if (go_next_floor)
@@ -378,6 +414,10 @@ void Dungeon::Update()
             return;
         }
         mDescend = 0.0f;
+        if (!use3D && floor_num > 0)
+        {
+            AudioSystem::Instance().Play("stairs");
+        }
         InitDungeon();
         if (use3D && in_dungeon && !go_next_floor)
         {
@@ -425,11 +465,16 @@ void Dungeon::Update()
     {
         mTurnWarningShown = true;
         log.addText("残りターンが少ない！急ごう！");
+        AudioSystem::Instance().Play("warn");
     }
 
     // 勝利判定: 迷い子を全員見つけ、主がいれば倒した
     if (checkVictory())
     {
+        if (mOutcomeTimer < 0.0f)
+        {
+            AudioSystem::Instance().FadeOutMusic(1400);
+        }
         if (holdOutcome())
         {
             return;
@@ -446,6 +491,7 @@ void Dungeon::Update()
     if ((player.getState() == DEAD || player.getNowHP() <= 0) &&
         ItemSystem::TryConsumeLifeEmber(player, mItemInventory, &mEventBus))
     {
+        AudioSystem::Instance().Play("revive", mView.cue() + 0.3f);
         if (mTurnSystem.GetPhase() == TurnPhase::GAME_OVER)
         {
             mTurnSystem.StartPlayerTurn();
@@ -455,6 +501,11 @@ void Dungeon::Update()
     // 敗北判定: 全滅またはターン制限超過
     if (checkDefeat() || mTurnSystem.GetPhase() == TurnPhase::GAME_OVER)
     {
+        if (mOutcomeTimer < 0.0f)
+        {
+            AudioSystem::Instance().FadeOutMusic(900);
+            AudioSystem::Instance().Play("hero_down", mView.cue() + 0.1f);
+        }
         if (holdOutcome())
         {
             return;
@@ -466,6 +517,8 @@ void Dungeon::Update()
         gNowScene = SCENE::GAME_OVER;
         return;
     }
+
+    updateMusic();
 }
 
 void Dungeon::stepTurn()
@@ -609,6 +662,10 @@ bool Dungeon::Frame3D(float _time, float _dt)
     }
     if (playing && go_next_floor && mView.hasFloor() && !mView.isBusy())
     {
+        if (mDescend <= 0.0f)
+        {
+            AudioSystem::Instance().Play("stairs");
+        }
         mDescend = std::min(1.0f, mDescend + _dt / DESCEND_SECONDS);
     }
     mView.setDescend(playing ? mDescend : 0.0f);
@@ -950,6 +1007,7 @@ void Dungeon::InitDungeon()
     initFloorGimmicks(data_pos);
 
     mItemMenu.close();
+    AudioSystem::Instance().SetGround(mMission.getRealmForFloor(floor_num));
 }
 
 void Dungeon::quit()
@@ -969,6 +1027,7 @@ void Dungeon::quit()
     mLampOilSystem.Reset();
     mItemInventory.clear();
     mItemMenu.close();
+    mBossFight = false;
     mCollectedCoins = 0;
     mTurnWarningShown = false;
 }
@@ -1334,6 +1393,14 @@ bool Dungeon::useItem(ITEM_TYPE _type)
         }
     };
     const ItemUseResult res = ItemSystem::UseItem(_type, ctx);
+    if (res.consumedTurn || res.advanceFloor || res.escapeDungeon)
+    {
+        AudioSystem::Instance().PlayItem(_type);
+    }
+    else
+    {
+        AudioSystem::Instance().Play("ui_denied");
+    }
     if (res.checkFloorPickups)
     {
         mLastPlayerPos = player.getDataPos();
@@ -1394,6 +1461,7 @@ void Dungeon::dropItemFromMenu(ITEM_TYPE _type)
     if (ItemSystem::DropItem(_type, mItemInventory, mItems, player.getDataPos(), &mEventBus))
     {
         mItemMenu.close();
+        AudioSystem::Instance().Play("item_drop");
         mMission.advanceTurn();
         mTurnSystem.OnPlayerActionStarted();
     }
@@ -1514,6 +1582,10 @@ void Dungeon::onPlayerActionResolved()
     }
 
     mLastPlayerPos = currentPos;
+    if (!Renderer3D::Active())
+    {
+        AudioSystem::Instance().PlayStep(); // 3D表示では、見た目の歩みに合わせて鳴る
+    }
     rescueTarget();
     pickUpItem();
 
@@ -1559,7 +1631,17 @@ void Dungeon::onTurnCompleted()
 {
     mLastPlayerPos = player.getDataPos();
     mTrapSystem.TickStatus(player, &mEventBus);
+    const int oil = player.getOil();
     mLampOilSystem.OnTurnEnd(player, &mEventBus);
+    const auto dropped = [&](int _line) { return oil > _line && player.getOil() <= _line; };
+    if (dropped(0))
+    {
+        AudioSystem::Instance().Play("oil_out");
+    }
+    else if (dropped(OIL_WARNING_LOW) || dropped(OIL_WARNING_CRITICAL))
+    {
+        AudioSystem::Instance().Play("oil_low");
+    }
 }
 
 void Dungeon::revealAdjacentGimmicks(int _chancePercent)

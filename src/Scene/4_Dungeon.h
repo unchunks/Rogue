@@ -26,7 +26,6 @@
 #include "Scene.h"
 
 #include "../Core/EventBus.h"
-#include "../Core/AudioSystem.h"
 #include "../UI/EffectSystem.h"
 #include "../Gameplay/Party/PartnerAIController.h"
 #include "../Gameplay/Party/RecruitmentSystem.h"
@@ -119,6 +118,8 @@ private:
     void loadView();
     /// @brief 押しっぱなしの移動と、演出中に受けた入力を処理する
     void continueInput();
+    /// @brief 土地の曲を流し、主に近づいたら戦いの曲へ切り替える
+    void updateMusic();
     /// @brief 決着の場面を見せ終えるまで true を返す
     bool holdOutcome();
 
@@ -146,7 +147,6 @@ private:
     EventBus mEventBus;
     TurnSystem mTurnSystem;
     EffectSystem mEffectSystem;
-    AudioSystem mAudioSystem;
     SkillHud mSkillHud;
     PartyHud mPartyHud;
 
@@ -171,6 +171,7 @@ private:
     int mNextEnemyId = NUM_ENEMY;
 
     int floor_num = 0;
+    bool mBossFight = false;        // 主との戦いが始まっているか
 
     // 3D表示
     DungeonView3D mView;

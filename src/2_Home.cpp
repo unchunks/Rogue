@@ -1,5 +1,6 @@
 #include "Scene/2_Home.h"
 #include <algorithm>
+#include "Core/AudioSystem.h"
 #include "Gameplay/Skills/AbilitySystem.h"
 #include "Gameplay/Skills/Skill.h"
 #include "GenerateDungeon/Partner.h"
@@ -10,7 +11,6 @@
 extern SDL_Renderer *gRenderer;
 extern TTF_Font *gFontN;
 extern TTF_Font *gFontB;
-extern Mix_Chunk* gClickEffect;
 extern SCENE gNowScene;
 
 const int SIDE_BUTTON_W = 250;
@@ -121,18 +121,12 @@ void Home::tryStartSelectedMission()
     {
         const auto& offer = meta.getSelectedOffer();
         mFeedbackMessage = "まだ 受けられない（" + Profile::getRankName(offer.requiredRank) + "の位から）";
-        if (gClickEffect)
-        {
-            Mix_PlayChannel(-1, gClickEffect, 0);
-        }
+        AudioSystem::Instance().Play("ui_denied");
         return;
     }
 
     mFeedbackMessage.clear();
-    if (gClickEffect)
-    {
-        Mix_PlayChannel(-1, gClickEffect, 0);
-    }
+    AudioSystem::Instance().Play("ui_confirm");
     gNowScene = SCENE::DUNGEON_MENU;
 }
 
@@ -173,7 +167,7 @@ void Home::handlePartyMenuInput(const SDL_Event& _event)
                 mPartyScroll = mPartyCursor - MAX_ROWS + 1;
             }
             mPartyMenuMessage.clear();
-            if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+            AudioSystem::Instance().Play("ui_cursor");
         }
         break;
     case SDLK_DOWN:
@@ -190,7 +184,7 @@ void Home::handlePartyMenuInput(const SDL_Event& _event)
                 mPartyScroll = mPartyCursor - MAX_ROWS + 1;
             }
             mPartyMenuMessage.clear();
-            if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+            AudioSystem::Instance().Play("ui_cursor");
         }
         break;
     case SDLK_RETURN:
@@ -205,12 +199,13 @@ void Home::handlePartyMenuInput(const SDL_Event& _event)
                 mPartyMenuMessage = profile.isActivePartner(static_cast<size_t>(mPartyCursor))
                     ? (member.name + "を 同行メンバーに 加えた！")
                     : (member.name + "を 待機にした。");
+                AudioSystem::Instance().Play("ui_set");
             }
             else
             {
                 mPartyMenuMessage = "同行できる仲間は " + std::to_string(MAX_PARTY_PARTNERS) + "体までです！（だれかを待機にしてから選ぶ）";
+                AudioSystem::Instance().Play("ui_denied");
             }
-            if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
         }
         break;
     case SDLK_p:
@@ -219,7 +214,7 @@ void Home::handlePartyMenuInput(const SDL_Event& _event)
         mPartyMenuOpen = false;
         mPartyMenuMessage.clear();
         meta.save();
-        if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+        AudioSystem::Instance().Play("ui_cancel");
         break;
     default:
         break;
@@ -265,7 +260,7 @@ void Home::handleLoadoutMenuInput(const SDL_Event& _event)
             meta.save();
             mLoadoutMessage = "スロット[" + std::to_string(slot + 1) + "]に「" + SkillDatabase::Get(nextSkill).name + "」をセットした！";
         }
-        if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+        AudioSystem::Instance().Play("ui_set");
     };
 
     switch (_event.key.keysym.sym)
@@ -274,13 +269,13 @@ void Home::handleLoadoutMenuInput(const SDL_Event& _event)
     case SDLK_w:
         mLoadoutCursor = (mLoadoutCursor - 1 + ROW_COUNT) % ROW_COUNT;
         mLoadoutMessage.clear();
-        if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+        AudioSystem::Instance().Play("ui_cursor");
         break;
     case SDLK_DOWN:
     case SDLK_s:
         mLoadoutCursor = (mLoadoutCursor + 1) % ROW_COUNT;
         mLoadoutMessage.clear();
-        if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+        AudioSystem::Instance().Play("ui_cursor");
         break;
     case SDLK_LEFT:
     case SDLK_a:
@@ -299,7 +294,7 @@ void Home::handleLoadoutMenuInput(const SDL_Event& _event)
         mLoadoutMenuOpen = false;
         mLoadoutMessage.clear();
         meta.save();
-        if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+        AudioSystem::Instance().Play("ui_cancel");
         break;
     default:
         break;
@@ -336,13 +331,13 @@ void Home::Input(SDL_Event event)
             mPartyMenuMessage.clear();
             mPartyCursor = 0;
             mPartyScroll = 0;
-            if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+            AudioSystem::Instance().Play("ui_open");
             break;
         case SDLK_k:
             mLoadoutMenuOpen = true;
             mLoadoutMessage.clear();
             mLoadoutCursor = 0;
-            if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+            AudioSystem::Instance().Play("ui_open");
             break;
         case SDLK_b:
             mPanels.open(InnPanels::Page::SHOP);
@@ -357,13 +352,13 @@ void Home::Input(SDL_Event event)
         case SDLK_w:
             MetaSession::Instance().selectPrev();
             mFeedbackMessage.clear();
-            if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+            AudioSystem::Instance().Play("ui_cursor");
             break;
         case SDLK_DOWN:
         case SDLK_s:
             MetaSession::Instance().selectNext();
             mFeedbackMessage.clear();
-            if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+            AudioSystem::Instance().Play("ui_cursor");
             break;
         case SDLK_1:
         case SDLK_2:
@@ -379,7 +374,7 @@ void Home::Input(SDL_Event event)
             if (MetaSession::Instance().selectIndex(idx))
             {
                 mFeedbackMessage.clear();
-                if (gClickEffect) Mix_PlayChannel(-1, gClickEffect, 0);
+                AudioSystem::Instance().Play("ui_cursor");
             }
             break;
         }

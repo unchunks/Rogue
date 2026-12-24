@@ -170,6 +170,18 @@ WSLのAMD GPUで動かすときは、英数字だけのフォルダーに置い�
 | `1` | ホーム画面へ戻る |
 | `2` | ダンジョンメニューへ戻る |
 
+## 音
+
+曲17と短い曲2、効果音102は、すべてコードで合成しています。土地ごと、主との戦い、ヨナカとの戦いで曲が変わり、効果音は起きた場所に合わせて左右と大きさが変わります。
+
+作り直すときは、libvorbis と libogg を入れてから次を実行します（全部で約20秒）。
+
+```sh
+cmake --build build --target bake_audio
+build/bake_audio assets          # すべて作り直す
+build/bake_audio assets boss     # 名前に boss を含むものだけ作る
+```
+
 ## ボクセル3D表示
 
 地形・キャラクター・小物はすべてコードで組み立てたボクセルです。外部の3Dモデルは使っていません。
@@ -440,7 +452,8 @@ GoFデザインパターンを意識した設計メモは以下にまとめて�
 
 ## クレジット
 
-- 音楽（`assets/dungeon.ogg`）: [Loop - House In a Forest](https://opengameart.org/content/loop-house-in-a-forest) by HorrorPen（[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)）
+- 曲と効果音（`assets/music/`、`assets/sound/`）: すべてこのゲームのためにコード（`tools/audio/`）で合成したもの
+- v2.0.0 までの音楽（`assets/dungeon.ogg`。今は使っていない）: [Loop - House In a Forest](https://opengameart.org/content/loop-house-in-a-forest) by HorrorPen（[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)）
 - フォント（`assets/JF-Dot-K14.ttf`、`assets/JF-Dot-K14B.ttf`）: JF Dot K14（橘浩志、今村俊幸 / [自家製フォント工房](http://jikasei.me/)、パブリックドメイン）
 
 配布版に同梱しているライブラリとライセンスは、配布ファイルの `CREDITS.txt` と `licenses` フォルダーにあります。
