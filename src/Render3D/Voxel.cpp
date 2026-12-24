@@ -2,10 +2,27 @@
 
 #include <atomic>
 
-Palette& Palette::Models()
+Palette& Palette::Models(int _page)
 {
-    static Palette palette(MODEL_FIRST, MODEL_LAST);
-    return palette;
+    static std::array<Palette, MODEL_PAGES> pages = {
+        Palette(MODEL_FIRST, MODEL_LAST), Palette(MODEL_FIRST, MODEL_LAST), Palette(MODEL_FIRST, MODEL_LAST), Palette(MODEL_FIRST, MODEL_LAST)};
+    return pages[static_cast<size_t>(_page)];
+}
+
+int& Palette::CurrentPage()
+{
+    static int page = 0;
+    return page;
+}
+
+int Palette::ModelCount()
+{
+    int total = 0;
+    for (int i = 0; i < MODEL_PAGES; ++i)
+    {
+        total += Models(i).count();
+    }
+    return total;
 }
 
 namespace
@@ -39,10 +56,14 @@ Mat Palette::add(const VoxelMaterial& _mat)
         mMats[mNext] = _mat;
         return static_cast<Mat>(mNext++);
     }
-    // 満杯のときは最も近い色で代用する
+    return nearest(_mat); // 満杯のときは最も近い色で代用する
+}
+
+Mat Palette::nearest(const VoxelMaterial& _mat) const
+{
     int best = mFirst;
     float bestDist = 1e9f;
-    for (int i = mFirst; i <= mLast; ++i)
+    for (int i = mFirst; i < mNext; ++i)
     {
         const float dist = colorDistance(mMats[i].rgb, _mat.rgb) + ((mMats[i].emissive > 0.0f) != (_mat.emissive > 0.0f) ? 60000.0f : 0.0f);
         if (dist < bestDist)
@@ -80,7 +101,7 @@ Mat modelMat(uint32_t _rgb, float _emissive, float _gloss, int _kind)
     mat.gloss = _gloss;
     mat.grain = 0.05f;
     mat.kind = _kind;
-    return Palette::Models().add(mat);
+    return Palette::Models(Palette::CurrentPage()).add(mat);
 }
 
 Vec3 srgbToLinear(uint32_t _rgb)

@@ -3,7 +3,7 @@ uniform usampler3D uVox;      // 素材番号 (x, z, y)
 uniform usampler3D uCoarse;   // 4x4x4 ごとの占有（空間スキップ用）
 uniform sampler3D uAlb;       // 4x4x4 ごとの平均色 + 充填率
 uniform sampler3D uGI;        // 間接光ボリューム
-uniform sampler2D uPal;       // 256x2 パレット
+uniform sampler2D uPal;       // 256x8 パレット（2行で1ページ）
 uniform usampler2D uTileLights;
 uniform vec3 uGrid;           // 格子の大きさ (x, y, z)
 uniform float uTime;

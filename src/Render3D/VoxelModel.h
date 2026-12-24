@@ -42,7 +42,7 @@ struct ModelPart
     int firstQuad = 0;
     int quadCount = 0;
     // 影・破片用の表面ボクセル（部位ローカル座標・ワールド単位）
-    struct Surface { Vec3 pos; Mat mat; };
+    struct Surface { Vec3 pos; Mat mat; Mat shared; }; // shared: 影や映り込みに使う、最初のページで最も近い色
     std::vector<Surface> surface;
 };
 
@@ -52,6 +52,7 @@ struct VoxelModel
     std::string name;
     float voxelSize = 0.5f;
     float height = 0.0f;
+    int palettePage = 0;
     bool castsShadow = true;
     bool floats = false;
     std::vector<ModelPart> parts;

@@ -135,6 +135,7 @@ ModelBuilder::ModelBuilder(std::string _name, float _voxelSize)
 {
     mModel->name = std::move(_name);
     mModel->voxelSize = _voxelSize;
+    mModel->palettePage = Palette::CurrentPage();
 }
 
 ModelBuilder& ModelBuilder::part(PartRole _role, Vec3 _pivot, float _phase)
@@ -273,6 +274,19 @@ void ModelBuilder::flushPart()
     const float s = mModel->voxelSize;
     const int half = SIZE / 2;
     const Vec3 pivot = mPart.pivot;
+    std::array<Mat, 256> shared{};
+    for (int i = 0; i < 256; ++i)
+    {
+        shared[i] = static_cast<Mat>(i);
+    }
+    if (mModel->palettePage != 0)
+    {
+        const Palette& page = Palette::Models(mModel->palettePage);
+        for (int i = 0; i < page.count(); ++i)
+        {
+            shared[Palette::MODEL_FIRST + i] = Palette::Models().nearest(page.get(Palette::MODEL_FIRST + i));
+        }
+    }
     mPart.firstQuad = static_cast<int>(mModel->vertices.size() / 4);
     meshModelGrid(cut, lo[0] - half, lo[1] - 8, lo[2] - half, mModel->vertices);
     mPart.quadCount = static_cast<int>(mModel->vertices.size() / 4) - mPart.firstQuad;
@@ -293,7 +307,7 @@ void ModelBuilder::flushPart()
                 if (open)
                 {
                     const Vec3 p((x + lo[0] - half + 0.5f) * s, (y + lo[1] - 8 + 0.5f) * s, (z + lo[2] - half + 0.5f) * s);
-                    mPart.surface.push_back({p - pivot, m});
+                    mPart.surface.push_back({p - pivot, m, shared[m]});
                 }
             }
         }

@@ -34,7 +34,8 @@ enum MaterialKind
 using Mat = uint8_t;
 
 /// @brief 世界とモデルが共有する256色のパレット。
-/// 1〜127 は世界（テーマごとに作り直す）、128〜249 はモデル（起動中ずっと共有）、250〜255 は光を遮らない素材
+/// 1〜127 は世界（テーマごとに作り直す）、128〜249 はモデル（起動中ずっと共有）、250〜255 は光を遮らない素材。
+/// モデルの色は数が多いので、組ごとにページを分けて持つ
 class Palette
 {
 public:
@@ -44,12 +45,20 @@ public:
     static constexpr int MODEL_LAST = 249;
     static constexpr int CLEAR_FIRST = 250;
 
-    static Palette& Models();
+    static constexpr int MODEL_PAGES = 4;
+
+    static Palette& Models(int _page = 0);
+    /// @brief いま作っているモデルの色を足すページ
+    static int& CurrentPage();
+    /// @brief 全ページの色数（増えたら描画側へ送り直す）
+    static int ModelCount();
 
     Mat add(const VoxelMaterial& _mat);
     Mat addClear(const VoxelMaterial& _mat);
     const VoxelMaterial& get(int _index) const { return mMats[_index]; }
     int count() const { return mNext - mFirst; }
+    /// @brief 登録済みの中で最も近い色を返す
+    Mat nearest(const VoxelMaterial& _mat) const;
 
     explicit Palette(int _first = WORLD_FIRST, int _last = WORLD_LAST) : mFirst(_first), mLast(_last), mNext(_first) {}
 
@@ -59,6 +68,16 @@ private:
     int mLast;
     int mNext;
     int mNextClear = CLEAR_FIRST;
+};
+
+/// @brief このスコープで作るモデルの色を、指定したページに置く
+struct PalettePage
+{
+    explicit PalettePage(int _page) : previous(Palette::CurrentPage()) { Palette::CurrentPage() = _page; }
+    ~PalettePage() { Palette::CurrentPage() = previous; }
+    PalettePage(const PalettePage&) = delete;
+    PalettePage& operator=(const PalettePage&) = delete;
+    int previous;
 };
 
 /// @brief 色を直接書いてモデル用素材を得る

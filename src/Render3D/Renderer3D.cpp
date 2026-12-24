@@ -403,21 +403,26 @@ struct Renderer3D::Impl
     // ---- 世界のアップロード ----
     void uploadPalette(const VoxelWorld& _w)
     {
-        std::vector<float> px(256 * 2 * 4, 0.0f);
-        for (int i = 0; i < 256; ++i)
+        // 2行で1ページ。0ページ目は世界とモデルで分け合い、残りはモデルだけが使う
+        constexpr int ROWS = Palette::MODEL_PAGES * 2;
+        std::vector<float> px(256 * ROWS * 4, 0.0f);
+        for (int page = 0; page < Palette::MODEL_PAGES; ++page)
         {
-            const bool shared = i >= Palette::MODEL_FIRST && i <= Palette::MODEL_LAST;
-            const VoxelMaterial& m = shared ? Palette::Models().get(i) : _w.palette.get(i);
-            const Vec3 c = srgbToLinear(m.rgb);
-            const float a[4] = {c.x, c.y, c.z, m.emissive};
-            const float b[4] = {m.gloss, m.reflect, m.grain, static_cast<float>(m.kind)};
-            std::copy(a, a + 4, px.begin() + i * 4);
-            std::copy(b, b + 4, px.begin() + (256 + i) * 4);
+            for (int i = 0; i < 256; ++i)
+            {
+                const bool shared = i >= Palette::MODEL_FIRST && i <= Palette::MODEL_LAST;
+                const VoxelMaterial& m = shared ? Palette::Models(page).get(i) : _w.palette.get(i);
+                const Vec3 c = srgbToLinear(m.rgb);
+                const float a[4] = {c.x, c.y, c.z, m.emissive};
+                const float b[4] = {m.gloss, m.reflect, m.grain, static_cast<float>(m.kind)};
+                std::copy(a, a + 4, px.begin() + (page * 512 + i) * 4);
+                std::copy(b, b + 4, px.begin() + (page * 512 + 256 + i) * 4);
+            }
         }
         bindTex(U_PAL, GL_TEXTURE_2D, texPal);
-        gl::TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, 256, 2, 0, GL_RGBA, GL_FLOAT, px.data());
+        gl::TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, 256, ROWS, 0, GL_RGBA, GL_FLOAT, px.data());
         setFilter(GL_TEXTURE_2D, GL_NEAREST);
-        modelPaletteCount = Palette::Models().count();
+        modelPaletteCount = Palette::ModelCount();
     }
 
     void uploadWorld(const VoxelWorld& _w)
@@ -671,7 +676,7 @@ struct Renderer3D::Impl
                     {
                         continue;
                     }
-                    vox[idx] = s.mat;
+                    vox[idx] = s.shared;
                     dynCells.push_back(idx);
                     const size_t ci = static_cast<size_t>(y >> 2) * cw * cd + static_cast<size_t>(z >> 2) * cw + (x >> 2);
                     if (coarse[ci] == 0)
@@ -841,7 +846,8 @@ struct Renderer3D::Impl
                 setupMeshVao(m.vao, m.vbo);
             }
             const Vec3 origin = inst.pose[0].point(Vec3());
-            const Vec3 r(28.0f, 28.0f, 28.0f);
+            const float reach = std::max(28.0f, m.height * 1.3f);
+            const Vec3 r(reach, reach, reach);
             if (!boxVisible(_vp, origin - r, origin + r))
             {
                 continue;
@@ -856,6 +862,7 @@ struct Renderer3D::Impl
                 _program.v4("uTint", inst.tint, inst.glow);
                 _program.v4("uFlash", inst.flashColor, inst.flash);
                 _program.f("uDissolve", inst.dissolve);
+                _program.i("uPage", m.palettePage);
                 _program.f("uObjectId", inst.outline ? 1.0f : 0.0f);
             }
             const size_t parts = std::min<size_t>(m.parts.size(), ModelInstance::MAX_PARTS);
@@ -1068,7 +1075,7 @@ void Renderer3D::render(SDL_Surface* _ui)
         {
             d.uploadWorld(*mWorld);
         }
-        else if (d.modelPaletteCount != Palette::Models().count())
+        else if (d.modelPaletteCount != Palette::ModelCount())
         {
             d.uploadPalette(*mWorld);
         }
