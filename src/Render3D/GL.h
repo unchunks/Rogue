@@ -75,6 +75,7 @@
     X(void, Uniform2f, (GLint, GLfloat, GLfloat)) \
     X(void, Uniform3f, (GLint, GLfloat, GLfloat, GLfloat)) \
     X(void, Uniform4f, (GLint, GLfloat, GLfloat, GLfloat, GLfloat)) \
+    X(void, Uniform4fv, (GLint, GLsizei, const GLfloat*)) \
     X(void, UniformBlockBinding, (GLuint, GLuint, GLuint)) \
     X(void, UniformMatrix4fv, (GLint, GLsizei, GLboolean, const GLfloat*)) \
     X(void, UseProgram, (GLuint)) \

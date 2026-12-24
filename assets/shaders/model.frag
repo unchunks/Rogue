@@ -7,7 +7,7 @@ uniform mat4 uModel;
 uniform vec4 uTint;      // rgb:乗算色 a:発光の足し込み
 uniform vec4 uFlash;     // rgb:上書き色 a:割合
 uniform float uDissolve; // 0:通常 1:完全に消える
-uniform float uObjectId;
+uniform float uObjectId;  // 0:縁取りなし 1:縁取りあり 2以上:役つき（灯守・仲間・敵など）
 uniform int uPage;       // パレットのページ
 layout(location = 0) out vec4 oAlbedo;
 layout(location = 1) out vec4 oNormal;
@@ -32,7 +32,7 @@ void main()
     vec3 snapped = (uModel * vec4(snappedLocal, 1.0)).xyz;
     vec3 n = normalize(mat3(uModel) * vLN);
     oAlbedo = vec4(col, p1.x);
-    oNormal = vec4(n, 0.75 + clamp(uObjectId, 0.0, 1.0) * 0.25);
+    oNormal = vec4(n, 0.75 + clamp(uObjectId, 0.0, 1.0) * 0.25 + max(uObjectId - 1.0, 0.0));
     oOffset = vec4(snapped - vPos, vAO);
     oEmit = vec4(emit, 0.0);
 }

@@ -26,6 +26,29 @@ struct View3D
     float hurt = 0.0f;
     float exposureScale = 1.0f;
     float outline = 0.6f;
+    float separation = 0.0f;    // キャラクターを景色から浮かせる強さ（景色を沈め、輪郭と足元の輪を付ける）
+};
+
+/// @brief キャラクターの役。輪郭と足元の輪の色を決める
+enum class FigureRole
+{
+    NONE = 0,
+    HERO,
+    PARTNER,
+    ENEMY,
+    LOST,   // 迷い子
+    ITEM
+};
+
+/// @brief 役ごとの目印の色（輪郭・足元の輪・小さい地図でそろえる）
+Vec3 roleColor(FigureRole _role);
+
+/// @brief キャラクターの足元に置く、役の色の輪
+struct GroundRing
+{
+    Vec3 pos;
+    float radius = 6.5f;
+    FigureRole role = FigureRole::NONE;
 };
 
 /// @brief モデル1体の描画要求
@@ -43,6 +66,7 @@ struct ModelInstance
     float xray = 0.0f;          // 透かしの濃さ（0なら透かさない）
     bool castShadow = true;
     bool outline = true;
+    FigureRole role = FigureRole::NONE;
 };
 
 /// @brief パーティクル・光の柱などに使う立方体
@@ -91,6 +115,9 @@ public:
     void addLight(const PointLight& _light);
     void addCube(const CubeInstance& _cube) { mCubes.push_back(_cube); }
     void addGlow(const CubeInstance& _cube) { mGlows.push_back(_cube); }
+    void addRing(const GroundRing& _ring) { mRings.push_back(_ring); }
+    /// @brief 灯守の輪に付ける、向きの印
+    void setFacing(const Vec3& _pos, const Vec3& _dir) { mFacingPos = _pos; mFacingDir = _dir; }
     void render(SDL_Surface* _ui);
 
     /// @brief ワールド座標をUI座標へ投影する。カメラの後ろなら false
@@ -133,4 +160,7 @@ private:
     std::vector<PointLight> mLights;
     std::vector<CubeInstance> mCubes;
     std::vector<CubeInstance> mGlows;
+    std::vector<GroundRing> mRings;
+    Vec3 mFacingPos;
+    Vec3 mFacingDir;
 };

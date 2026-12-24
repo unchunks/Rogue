@@ -102,6 +102,7 @@ private:
         int type = -1;
         bool dead = false;
         bool boss = false;
+        float ring = 0.0f;       // 足元の輪の大きさ
         bool charging = false;     // 大技を溜めている
         bool ghost = false;        // 倒れる演出のために残した分身
         bool asleep = false, stunned = false, poisoned = false, fast = false;

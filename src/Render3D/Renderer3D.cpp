@@ -166,6 +166,7 @@ struct Renderer3D::Impl
 
     // 画面サイズに依存するもの
     int rw = 0, rh = 0;
+    static constexpr int MAX_RINGS = 32;
     GLuint gTex[4] = {};
     GLuint depthTex = 0;
     GLuint gFbo = 0;
@@ -795,6 +796,32 @@ struct Renderer3D::Impl
         _p.f("uDistFog", a.distanceFog);
     }
 
+    void uploadRings(std::vector<GroundRing>& _rings, const Vec3& _focus, const Vec3& _facingPos, const Vec3& _facingDir)
+    {
+        constexpr int ROLES = 6;
+        std::array<float, ROLES * 4> colors{};
+        for (int i = 0; i < ROLES; ++i)
+        {
+            const Vec3 c = roleColor(static_cast<FigureRole>(i));
+            colors[i * 4] = c.x; colors[i * 4 + 1] = c.y; colors[i * 4 + 2] = c.z;
+        }
+        gl::Uniform4fv(light.loc("uRoleColor"), ROLES, colors.data());
+
+        // 多すぎるときは、画面の中心に近いものを優先する
+        const size_t count = std::min<size_t>(_rings.size(), MAX_RINGS);
+        std::partial_sort(_rings.begin(), _rings.begin() + static_cast<std::ptrdiff_t>(count), _rings.end(),
+            [&](const GroundRing& _a, const GroundRing& _b) { return length(_a.pos - _focus) < length(_b.pos - _focus); });
+        std::array<float, MAX_RINGS * 4> data{};
+        for (size_t i = 0; i < count; ++i)
+        {
+            data[i * 4] = _rings[i].pos.x; data[i * 4 + 1] = _rings[i].pos.z;
+            data[i * 4 + 2] = _rings[i].radius; data[i * 4 + 3] = static_cast<float>(_rings[i].role);
+        }
+        light.i("uRingCount", static_cast<int>(count));
+        gl::Uniform4fv(light.loc("uRings"), MAX_RINGS, data.data());
+        light.v4("uFacing", Vec3(_facingPos.x, _facingPos.z, _facingDir.x), _facingDir.z);
+    }
+
     void bindWorldTextures()
     {
         bindTex(U_VOX, GL_TEXTURE_3D, texVox);
@@ -863,7 +890,7 @@ struct Renderer3D::Impl
                 _program.v4("uFlash", inst.flashColor, inst.flash);
                 _program.f("uDissolve", inst.dissolve);
                 _program.i("uPage", m.palettePage);
-                _program.f("uObjectId", inst.outline ? 1.0f : 0.0f);
+                _program.f("uObjectId", inst.outline ? 1.0f + static_cast<float>(inst.role) : 0.0f);
             }
             const size_t parts = std::min<size_t>(m.parts.size(), ModelInstance::MAX_PARTS);
             const Mat4 scale = Mat4::scale(Vec3(m.voxelSize, m.voxelSize, m.voxelSize));
@@ -877,6 +904,19 @@ struct Renderer3D::Impl
         }
     }
 };
+
+Vec3 roleColor(FigureRole _role)
+{
+    switch (_role)
+    {
+    case FigureRole::HERO:    return {0.35f, 0.85f, 1.0f};
+    case FigureRole::PARTNER: return {0.25f, 1.0f, 0.38f};
+    case FigureRole::ENEMY:   return {1.0f, 0.16f, 0.10f};
+    case FigureRole::LOST:    return {1.0f, 0.78f, 0.16f};
+    case FigureRole::ITEM:    return {0.85f, 0.92f, 1.0f};
+    default:            return {};
+    }
+}
 
 Renderer3D::Renderer3D() : mImpl(std::make_unique<Impl>()) {}
 Renderer3D::~Renderer3D() = default;
@@ -945,6 +985,8 @@ void Renderer3D::beginFrame(float _time, float _dt)
     mLights.clear();
     mCubes.clear();
     mGlows.clear();
+    mRings.clear();
+    mFacingDir = Vec3();
     mHasView = false;
 }
 
@@ -1151,6 +1193,9 @@ void Renderer3D::render(SDL_Surface* _ui)
         d.light.v3("uEye", mView.eye);
         d.light.v2("uRes", rw, rh);
         d.light.f("uOutline", mView.outline);
+        d.light.f("uSeparate", mView.separation);
+        d.light.f("uGain", 1.0f / std::max(0.05f, atmos.exposure * mView.exposureScale));
+        d.uploadRings(mRings, mView.target, mFacingPos, mFacingDir);
         d.fullscreen();
         int cur = 0;
 
@@ -1181,7 +1226,7 @@ void Renderer3D::render(SDL_Surface* _ui)
         d.fog.i("uDepth", U_E);
         d.fog.m4("uInvVP", invVp);
         d.fog.v3("uEye", mView.eye);
-        d.fog.f("uFogDensity", atmos.fogDensity);
+        d.fog.f("uFogDensity", atmos.fogDensity * (1.0f - 0.45f * mView.separation)); // 手前の霧がキャラクターをかすませないように
         d.fog.f("uFogHeight", atmos.fogHeight);
         d.fog.f("uShafts", atmos.shafts);
         d.fullscreen();
@@ -1285,7 +1330,7 @@ void Renderer3D::render(SDL_Surface* _ui)
         d.post.i("uSrc", U_A);
         d.post.i("uBloomTex", U_B);
         d.post.f("uExposure", atmos.exposure * mView.exposureScale);
-        d.post.f("uBloom", atmos.bloom);
+        d.post.f("uBloom", atmos.bloom * (1.0f - 0.35f * mView.separation));
         d.post.f("uSaturation", atmos.saturation);
         d.post.f("uContrast", atmos.contrast);
         d.post.v3("uTint", atmos.tint);

@@ -864,6 +864,31 @@ void Dungeon::Output()
         SDL_RenderDrawRect(gRenderer, &mark);
     }
 
+    // 床の模様に埋もれないよう、足元に影と役の色の輪を敷く
+    const auto footMark = [&](const Character& _c, FigureRole _role) {
+        if (_c.getState() == DEAD)
+        {
+            return;
+        }
+        const Vec3 tone = roleColor(_role);
+        const Ivec2 at = _c.getImagePos();
+        const int cx = at.x - renderCamera.x + SPRITE_CHAR_WIDTH / 2, cy = at.y - renderCamera.y + SPRITE_CHAR_HEIGHT - 8;
+        SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_BLEND);
+        for (int dy = -18; dy <= 18; dy += 2)
+        {
+            const auto halfWidth = [&](float _rx, float _ry) { return std::abs(dy) >= _ry ? 0 : static_cast<int>(_rx * std::sqrt(1.0f - dy * dy / (_ry * _ry))) / 2 * 2; };
+            const int outer = halfWidth(42.0f, 19.0f), inner = halfWidth(36.0f, 15.0f);
+            const SDL_Rect whole = {cx - outer, cy + dy, outer * 2, 2}, hole = {cx - inner, cy + dy, inner * 2, 2};
+            SDL_SetRenderDrawColor(gRenderer, channel(tone.x), channel(tone.y), channel(tone.z), 235);
+            SDL_RenderFillRect(gRenderer, &whole);
+            SDL_SetRenderDrawColor(gRenderer, 8, 10, 18, 190);
+            SDL_RenderFillRect(gRenderer, &hole);
+        }
+    };
+    footMark(player, FigureRole::HERO);
+    for (const auto& partner : mPartners) { footMark(partner, FigureRole::PARTNER); }
+    for (const auto& e : enemies) { footMark(e, FigureRole::ENEMY); }
+
     player.render(renderCamera);
 
     for (auto& partner : mPartners)

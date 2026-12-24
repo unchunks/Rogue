@@ -38,6 +38,24 @@ Weather themeWeather(DungeonTheme _theme)
     }
 }
 
+/// @brief 足元の輪の大きさ。体が大きいものほど外へ広げて、体に隠れないようにする
+float ringRadius(const VoxelModel& _model, bool _boss)
+{
+    float reach = 0.0f;
+    for (const ModelVertex& vertex : _model.vertices)
+    {
+        reach = std::max(reach, std::fabs(static_cast<float>(vertex.x)) * _model.voxelSize);
+    }
+    return std::clamp(reach + 0.8f, 6.6f, _boss ? 14.0f : 10.5f);
+}
+
+SDL_Color roleTone(FigureRole _role)
+{
+    const Vec3 c = roleColor(_role);
+    const auto channel = [](float _v) { return static_cast<Uint8>(255.0f * std::sqrt(clamp01(_v))); };
+    return {channel(c.x), channel(c.y), channel(c.z), 255};
+}
+
 Vec3 stairsColor(DungeonTheme _theme)
 {
     switch (_theme)
@@ -154,6 +172,7 @@ void DungeonView3D::place(int _key, Kind _kind, const VoxelModel& _model, int _t
     a.kind = _kind;
     a.model = &_model;
     a.type = _type;
+    if (a.ring <= 0.0f) { a.ring = ringRadius(_model, _kind == Kind::ENEMY && _type >= static_cast<int>(ENEMY_NORMAL_NUMBER)); }
     a.name = _c.getName();
     a.goal = goal;
     a.dead = dead;
@@ -554,8 +573,18 @@ void DungeonView3D::drawActor(int _key, const Actor& _a) const
     // 明るい色のキャラクターが日なたや灯りのそばで白く飛ばないよう、少し沈める
     m.tint = _a.poisoned ? Vec3(0.66f, 0.54f, 0.80f) : Vec3(0.74f, 0.74f, 0.74f);
     m.xray = 0.6f;
+    m.role = _a.kind == Kind::HERO ? FigureRole::HERO : _a.kind == Kind::PARTNER ? FigureRole::PARTNER : FigureRole::ENEMY;
     m.xrayColor = _a.kind == Kind::HERO ? Vec3(0.25f, 0.75f, 1.3f) : _a.kind == Kind::PARTNER ? Vec3(0.25f, 1.0f, 0.45f) : Vec3(1.2f, 0.22f, 0.18f);
-    Renderer3D::Instance().drawModel(m);
+    Renderer3D& r = Renderer3D::Instance();
+    r.drawModel(m);
+    if (_a.dissolve <= 0.0f && _a.appear >= 1.0f && !(_a.dead && !_a.ghost && _key >= ENEMY_KEY))
+    {
+        r.addRing({_a.pos, _a.ring, m.role});
+    }
+    if (_key == HERO_KEY)
+    {
+        r.setFacing(_a.pos, Vec3(std::sin(_a.yaw), 0.0f, std::cos(_a.yaw)));
+    }
 }
 
 void DungeonView3D::drawCamera(float _dt)
@@ -582,8 +611,9 @@ void DungeonView3D::drawCamera(float _dt)
         v.target = v.target + s * 0.8f;
     }
     v.fovDeg = 30.0f;
-    v.focusRange = 44.0f;
-    v.maxBlur = 5.5f;
+    v.focusRange = 84.0f;
+    v.maxBlur = 4.0f;
+    v.separation = 1.0f;
     v.hurt = mHurtScreen * 0.55f + (hero.maxHp > 0 && hero.hp > 0 && hero.hp * 4 <= hero.maxHp ? 0.22f + 0.10f * std::sin(mTime * 4.0f) : 0.0f);
     v.fade = mDescend;
     Renderer3D::Instance().setView(v);
@@ -695,7 +725,9 @@ void DungeonView3D::frame(float _time, float _dt)
         AnimState s;
         s.time = mTime + phase;
         const VoxelModel& model = models::item(p.type);
-        r.drawModel(poseModel(model, at + Vec3(0, 2.2f + std::sin(mTime * 2.2f + phase) * 0.9f + pop, 0), mTime * 1.1f + phase, s, 1.12f));
+        ModelInstance item = poseModel(model, at + Vec3(0, 2.2f + std::sin(mTime * 2.2f + phase) * 0.9f + pop, 0), mTime * 1.1f + phase, s, 1.12f);
+        item.role = FigureRole::ITEM;
+        r.drawModel(item);
         const Vec3 glow = models::itemGlow(p.type);
         r.addLight({at + Vec3(0, 7, 3), glow * 1.5f, 32.0f, 0.1f});
         CubeInstance ray;
@@ -709,7 +741,10 @@ void DungeonView3D::frame(float _time, float _dt)
         AnimState s;
         s.time = mTime + t.tile.x; s.seed = static_cast<float>(t.tile.y); s.cheer = 0.35f + 0.35f * std::sin(mTime * 1.3f + t.tile.x);
         const Vec3 d = hero.pos - at;
-        r.drawModel(poseModel(models::partner(t.species), at, length(d) < 90.0f ? std::atan2(d.x, d.z) : 0.0f, s));
+        ModelInstance lost = poseModel(models::partner(t.species), at, length(d) < 90.0f ? std::atan2(d.x, d.z) : 0.0f, s);
+        lost.role = FigureRole::LOST;
+        r.drawModel(lost);
+        r.addRing({at, 6.6f, FigureRole::LOST});
         Effects3D::beam(r, at, Vec3(1.0f, 0.78f, 0.28f), 66.0f, 7.5f, mTime);
         r.addLight({at + Vec3(0, 16, 6), Vec3(3.6f, 2.7f, 1.0f), 58.0f, 0.1f});
     }
@@ -811,7 +846,7 @@ void DungeonView3D::renderMinimap(SDL_Renderer* _renderer, const SDL_Rect& _area
             const int c = mCells[y][x];
             if (c >= FLOOR)
             {
-                dot(x, y, c == AISLE ? SDL_Color{96, 124, 172, alpha} : SDL_Color{132, 168, 220, alpha}, 0);
+                dot(x, y, c == AISLE ? SDL_Color{66, 86, 128, alpha} : SDL_Color{86, 112, 160, alpha}, 0);
                 continue;
             }
             // 床に面した壁だけ輪郭として描く
@@ -824,11 +859,13 @@ void DungeonView3D::renderMinimap(SDL_Renderer* _renderer, const SDL_Rect& _area
             if (edge) { dot(x, y, {42, 56, 92, alpha}, 0); }
         }
     }
+    // 床の色に埋もれないよう、暗い縁を付けた点で示す
+    const auto figure = [&](int tx, int ty, FigureRole role, int grow) { dot(tx, ty, {8, 10, 22, 255}, grow + 1); dot(tx, ty, roleTone(role), grow); };
     const bool blink = std::fmod(mTime, 0.9f) < 0.6f;
     for (const Ivec2& t : mStairs) { if (seen(t.x, t.y)) { dot(t.x, t.y, mSealed ? SDL_Color{255, 90, 90, 255} : SDL_Color{90, 240, 255, 255}, 1); } }
-    for (const Pickup& p : mPickups) { if (seen(p.tile.x, p.tile.y)) { dot(p.tile.x, p.tile.y, {120, 200, 255, 255}, 0); } }
+    for (const Pickup& p : mPickups) { if (seen(p.tile.x, p.tile.y)) { figure(p.tile.x, p.tile.y, FigureRole::ITEM, -1); } }
     for (const Trap& t : mTraps) { dot(t.getPos().x, t.getPos().y, {190, 90, 240, 255}, 0); }
-    for (const Target& t : mTargets) { if (seen(t.tile.x, t.tile.y) && blink) { dot(t.tile.x, t.tile.y, {255, 220, 70, 255}, 1); } }
+    for (const Target& t : mTargets) { if (seen(t.tile.x, t.tile.y) && blink) { figure(t.tile.x, t.tile.y, FigureRole::LOST, 1); } }
     const Vec3 heroPos = mActors[HERO_KEY].goal;
     for (const auto& entry : mActors)
     {
@@ -836,8 +873,9 @@ void DungeonView3D::renderMinimap(SDL_Renderer* _renderer, const SDL_Rect& _area
         if (a.dead || a.ghost) { continue; }
         const int tx = static_cast<int>(a.goal.x) / 16, ty = static_cast<int>(a.goal.z) / 16;
         if (entry.first == HERO_KEY) { continue; }
-        if (entry.first < ENEMY_KEY) { dot(tx, ty, {110, 240, 130, 255}, 0); }
-        else if (seen(tx, ty) && (mRevealAll || length(a.goal - heroPos) < 190.0f)) { dot(tx, ty, {255, 80, 70, 255}, 0); }
+        if (entry.first < ENEMY_KEY) { figure(tx, ty, FigureRole::PARTNER, 0); }
+        else if (seen(tx, ty) && (mRevealAll || length(a.goal - heroPos) < 190.0f)) { figure(tx, ty, FigureRole::ENEMY, 0); }
     }
+    figure(static_cast<int>(heroPos.x) / 16, static_cast<int>(heroPos.z) / 16, FigureRole::HERO, 1);
     dot(static_cast<int>(heroPos.x) / 16, static_cast<int>(heroPos.z) / 16, {255, 255, 255, 255}, blink ? 1 : 0);
 }
