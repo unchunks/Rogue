@@ -279,6 +279,139 @@ void brazier(VoxelWorld& _w, int _x, int _y, int _z, const Vec3& _light, uint32_
     _w.emitters.push_back({AmbientEmitter::FLAME, Vec3(_x + 0.5f, _y + 9.0f, _z + 0.5f), Vec3(1.8f, 0.6f, 1.8f), srgbToLinear(_flame), 14.0f, 0.0f});
 }
 
+void palm(VoxelWorld& _w, Vec3 _base, float _height, float _radius, uint32_t _seed)
+{
+    const Mat bark = _w.palette.add(makeMat(0xA07848)), ring = _w.palette.add(makeMat(0x7C5A34)), nut = _w.palette.add(makeMat(0x6A4424));
+    const Mat leaf[2] = {_w.palette.add(makeMat(0x4E8E3A, 0, 0.2f, 0, 0.12f, MAT_LEAF)), _w.palette.add(makeMat(0x7CB84A, 0, 0.2f, 0, 0.12f, MAT_LEAF))};
+    Rng rng{_seed};
+    const float lean = rng.range(-0.30f, 0.30f), side = rng.range(-0.2f, 0.2f);
+    Vec3 at = _base - Vec3(0, 1, 0);
+    for (int i = 0; i < 6; ++i) // 少しずつ曲がる幹
+    {
+        const float t = (i + 1) / 6.0f;
+        const Vec3 next = _base + Vec3(lean * _height * t * t, _height * t, side * _height * t * t);
+        _w.grid.limb(at, next, 2.0f - t * 0.6f, 1.9f - t * 0.6f, [&](int, int y, int) { return y % 3 == 0 ? ring : bark; });
+        at = next;
+    }
+    const int fronds = 8;
+    for (int i = 0; i < fronds; ++i)
+    {
+        const float a = (i + rng.next() * 0.5f) * 2.0f * PI_F / fronds;
+        const Vec3 dir(std::sin(a), 0, std::cos(a)), across(dir.z, 0, -dir.x);
+        for (float t = 0.0f; t < 1.0f; t += 0.5f / _radius)
+        {
+            const Vec3 c = at + dir * (_radius * t) + Vec3(0, _radius * (0.34f * std::sin(t * PI_F * 0.8f) - 0.62f * t * t), 0);
+            const float half = 2.3f * std::sin(clamp01(t * 0.9f + 0.1f) * PI_F);
+            for (float s = -half; s <= half; s += 0.7f)
+            {
+                const Vec3 p = c + across * s - Vec3(0, std::fabs(s) * 0.45f, 0);
+                _w.grid.setIfEmpty(static_cast<int>(std::floor(p.x)), static_cast<int>(std::floor(p.y)), static_cast<int>(std::floor(p.z)), leaf[std::fabs(s) < 0.6f || t > 0.8f ? 1 : 0]);
+            }
+        }
+    }
+    for (int i = 0; i < 3; ++i) { const float a = i * 2.1f; _w.grid.limb(at + Vec3(std::sin(a) * 1.8f, -1.6f, std::cos(a) * 1.8f), at + Vec3(std::sin(a) * 1.8f, -2.0f, std::cos(a) * 1.8f), 1.1f, 1.1f, [&](int, int, int) { return nut; }); }
+}
+
+void cactus(VoxelWorld& _w, Vec3 _base, float _height, uint32_t _seed)
+{
+    const Mat body = _w.palette.add(makeMat(0x4E8A54)), rib = _w.palette.add(makeMat(0x3A6E46)), bloom = _w.palette.add(makeMat(0xFF7AA0, 0.3f));
+    Rng rng{_seed};
+    const auto mat = [&](int x, int, int z) { return (x + z) % 3 == 0 ? rib : body; };
+    const float r = 1.9f + _height * 0.03f;
+    _w.grid.limb(_base - Vec3(0, 1, 0), _base + Vec3(0, _height, 0), r, r * 0.9f, mat);
+    for (const float s : {-1.0f, 1.0f})
+    {
+        const float y = _height * rng.range(0.35f, 0.60f), up = _height * rng.range(0.25f, 0.42f);
+        const Vec3 elbow = _base + Vec3(s * (r + 3.0f), y, 0);
+        _w.grid.limb(_base + Vec3(0, y, 0), elbow, r * 0.62f, r * 0.62f, mat);
+        _w.grid.limb(elbow, elbow + Vec3(0, up, 0), r * 0.66f, r * 0.58f, mat);
+        if (rng.next() > 0.4f) { _w.grid.box(static_cast<int>(elbow.x), static_cast<int>(elbow.y + up + r * 0.6f), static_cast<int>(elbow.z), static_cast<int>(elbow.x) + 1, static_cast<int>(elbow.y + up + r * 0.6f) + 1, static_cast<int>(elbow.z) + 1, bloom); }
+    }
+}
+
+void deadTree(VoxelWorld& _w, Vec3 _base, float _height, uint32_t _bark, uint32_t _star, uint32_t _seed)
+{
+    const Mat bark = _w.palette.add(makeMat(_bark, 0, 0.3f)), star = _w.palette.add(makeMat(_star, 4.2f, 0, 0, 0.05f, MAT_CRYSTAL));
+    Rng rng{_seed};
+    const auto mat = [&](int, int, int) { return bark; };
+    const Vec3 fork = _base + Vec3(rng.range(-2, 2), _height * 0.45f, rng.range(-2, 2));
+    _w.grid.limb(_base - Vec3(0, 1, 0), fork, 2.2f, 1.6f, mat);
+    const int arms = 4 + rng.pick(2);
+    for (int i = 0; i < arms; ++i)
+    {
+        const float a = (i + rng.next() * 0.6f) * 2.0f * PI_F / arms, reach = _height * rng.range(0.24f, 0.40f);
+        const Vec3 mid = fork + Vec3(std::sin(a) * reach, _height * rng.range(0.16f, 0.30f), std::cos(a) * reach);
+        _w.grid.limb(fork, mid, 1.3f, 0.9f, mat);
+        for (int k = 0; k < 2; ++k)
+        {
+            const float b = a + (k == 0 ? -0.7f : 0.7f);
+            const Vec3 tip = mid + Vec3(std::sin(b) * reach * 0.6f, _height * rng.range(0.10f, 0.28f), std::cos(b) * reach * 0.6f);
+            _w.grid.limb(mid, tip, 0.8f, 0.5f, mat);
+            if (rng.next() > 0.35f) { _w.grid.set(static_cast<int>(tip.x), static_cast<int>(tip.y) + 1, static_cast<int>(tip.z), star); }
+        }
+    }
+}
+
+void obelisk(VoxelWorld& _w, int _x, int _y, int _z, int _height, uint32_t _stone, uint32_t _glyph)
+{
+    const Mat stone = _w.palette.add(makeMat(_stone)), gold = _w.palette.add(makeMat(0xF0C050, 0.4f, 0.9f)), glyph = _w.palette.add(makeMat(_glyph, 1.8f, 0.4f, 0, 0.05f, MAT_RUNE));
+    _w.grid.box(_x - 4, _y - 1, _z - 4, _x + 4, _y + 1, _z + 4, stone);
+    for (int y = 2; y < _height; ++y)
+    {
+        const int cap = _height - 1 - y, r = cap < 3 ? cap : 3 - (y * 2) / _height;
+        for (int z = -r; z <= r; ++z)
+        {
+            for (int x = -r; x <= r; ++x)
+            {
+                const bool mark = z == r && cap >= 4 && std::abs(x) <= 1 && y % 4 != 0 && rand01(x, y / 2, _x, _height) > 0.45f;
+                _w.grid.set(_x + x, _y + y, _z + z, cap < 3 ? gold : mark ? glyph : stone);
+            }
+        }
+    }
+}
+
+void gear(VoxelWorld& _w, int _x, int _y, int _z, float _radius, bool _flat, uint32_t _color, uint32_t _seed)
+{
+    const Mat body = _w.palette.add(makeMat(_color, 0.0f, 0.85f, 0.1f)), hub = _w.palette.add(makeMat(0xF4D080, 0.15f, 0.9f, 0.1f));
+    const int r = static_cast<int>(_radius) + 2, teeth = std::max(8, static_cast<int>(_radius * 1.3f));
+    const float turn = static_cast<float>(_seed % 64) * 0.1f;
+    for (int v = -r; v <= r; ++v)
+    {
+        for (int u = -r; u <= r; ++u)
+        {
+            const float d = std::sqrt(static_cast<float>(u * u + v * v)), a = std::atan2(static_cast<float>(v), static_cast<float>(u)) + turn;
+            const bool rim = d < _radius + (std::sin(a * teeth) > 0.0f ? 1.6f : 0.0f) && d > _radius * 0.72f;
+            const bool spoke = d <= _radius * 0.8f && std::fabs(std::remainder(a, PI_F * 0.4f)) * d < 1.0f, center = d < _radius * 0.26f + 0.6f;
+            if (!rim && !spoke && !center) { continue; }
+            for (int k = 0; k < (center ? 3 : 2); ++k)
+            {
+                if (_flat) { _w.grid.set(_x + u, _y + k, _z + v, center ? hub : body); }
+                else { _w.grid.set(_x + u, _y + v, _z + k, center ? hub : body); }
+            }
+        }
+    }
+}
+
+void wallClock(VoxelWorld& _w, int _x, int _y, int _z, float _radius, uint32_t _seed)
+{
+    const Mat face = _w.palette.add(makeMat(0xFFE8B4, 1.5f, 0.3f)), rim = _w.palette.add(makeMat(0xD8A040, 0.05f, 0.9f, 0.1f)), ink = _w.palette.add(makeMat(0x2A1C1C));
+    const int r = static_cast<int>(_radius) + 1;
+    const float hour = static_cast<float>(_seed % 12) * PI_F / 6.0f, minute = static_cast<float>((_seed >> 4) % 12) * PI_F / 6.0f; // どの時計もちがう時刻で止まっている
+    const auto hand = [](float u, float v, float a, float len) { const float t = u * std::sin(a) + v * std::cos(a); return t > -0.5f && t < len && std::fabs(u * std::cos(a) - v * std::sin(a)) < 0.62f; };
+    for (int v = -r; v <= r; ++v)
+    {
+        for (int u = -r; u <= r; ++u)
+        {
+            const float d = std::sqrt(static_cast<float>(u * u + v * v)), a = std::atan2(static_cast<float>(u), static_cast<float>(v));
+            if (d > _radius + 0.5f) { continue; }
+            const bool edge = d > _radius - 1.0f, tick = d > _radius - 2.4f && std::fabs(std::remainder(a, PI_F / 2.0f)) * d < 0.6f;
+            const float fu = static_cast<float>(u), fv = static_cast<float>(v);
+            _w.grid.set(_x + u, _y + v, _z, edge ? rim : tick || hand(fu, fv, hour, _radius * 0.45f) || hand(fu, fv, minute, _radius * 0.72f) ? ink : face);
+            if (edge) { _w.grid.set(_x + u, _y + v, _z + 1, rim); }
+        }
+    }
+}
+
 void banner(VoxelWorld& _w, int _x, int _yTop, int _z, int _width, int _length, uint32_t _cloth, uint32_t _emblem)
 {
     const Mat cloth = _w.palette.add(makeMat(_cloth, 0, 0.05f, 0, 0.14f)), trim = _w.palette.add(makeMat(_emblem, 0.1f, 0.4f)), wood = _w.palette.add(makeMat(0x6B4A2E));

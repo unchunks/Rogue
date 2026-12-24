@@ -124,6 +124,54 @@ Look makeLook(DungeonTheme _theme, Palette& _p)
         l.wallHeight = 23.0f; l.wallRough = 14.0f; l.basin = 0.53f;
         l.torch = Vec3(1.2f, 3.2f, 6.6f); l.flame = 0x7AC8FF; l.glass = 0xA0E0FF; l.lamp = Vec3(1.4f, 2.8f, 4.8f); l.stairs = Vec3(7.0f, 4.6f, 2.2f);
         break;
+    case DungeonTheme::DESERT:
+        three(l.rock, 0xB48A58, 0x9E764A, 0xC89E68);
+        three(l.brick, 0xB8926A, 0xA47E5A, 0xCAA680);
+        three(l.cap, 0xE2BE84, 0xD4AE72, 0xEECE98);
+        three(l.tile, 0xB89A78, 0xA68A6C, 0xC8AC8A, 0.15f);
+        three(l.path, 0xDCC096, 0xCCAE82, 0xE8D0AA);
+        l.groove = _p.add(mat(0x8C6A40)); l.trim = _p.add(mat(0x3E8E94, 0, 0.6f, 0.05f)); l.inlay = _p.add(mat(0xE8B048, 0.12f, 0.9f, 0.15f));
+        l.bed = _p.add(mat(0xC8AA70));
+        deck(0xC09A64, 0xAC8652, 0xD8B47C);
+        l.bricks = true; l.wallHeight = 22.0f; l.wallRough = 6.0f; l.basin = 0.60f;
+        l.torch = Vec3(4.4f, 2.4f, 1.0f); l.flame = 0xFFA83A; l.lamp = Vec3(2.8f, 1.9f, 0.9f); l.stairs = Vec3(2.0f, 5.6f, 7.0f);
+        break;
+    case DungeonTheme::FUNGAL:
+        three(l.rock, 0x5C3E54, 0x4A3046, 0x704C64);
+        three(l.brick, 0x7A5468, 0x68465A, 0x8E6478);
+        three(l.cap, 0x8A4A78, 0x9E5C6A, 0x743C6C);
+        three(l.tile, 0x77596A, 0x674A5C, 0x886A78, 0.2f);
+        three(l.path, 0x8E6E62, 0x7C5E54, 0xA07E70);
+        l.groove = _p.add(mat(0xA8D86A, 0.55f, 0.2f, 0, 0.3f)); l.trim = _p.add(mat(0xD8B49C, 0, 0.3f)); l.inlay = _p.add(mat(0xD8FF7A, 1.5f, 0.5f, 0, 0.05f, MAT_RUNE));
+        l.bed = _p.add(mat(0x5A4A30));
+        deck(0xB08868, 0x9A7456, 0xD0A884);
+        l.wallHeight = 21.0f; l.wallRough = 15.0f; l.basin = 0.53f;
+        l.torch = Vec3(6.2f, 2.2f, 3.2f); l.flame = 0xFF8AC0; l.glass = 0xFFB46A; l.lamp = Vec3(4.4f, 2.0f, 2.0f); l.stairs = Vec3(2.8f, 5.8f, 4.0f);
+        break;
+    case DungeonTheme::CLOCKWORK:
+        three(l.rock, 0x4A3430, 0x3C2A28, 0x5A403A, 0.2f);
+        three(l.brick, 0x6E4A38, 0x5C3C30, 0x805844, 0.4f);
+        three(l.cap, 0x54443E, 0x463834, 0x64524A, 0.3f);
+        three(l.tile, 0x8A6A3E, 0x765A36, 0x9E7C4A, 0.88f, 0.16f);
+        three(l.path, 0x5E4034, 0x4E342C, 0x6E4C3E, 0.6f, 0.06f);
+        l.groove = _p.add(mat(0x2E2220, 0, 0.3f)); l.trim = _p.add(mat(0xC8963E, 0.03f, 0.95f, 0.25f)); l.inlay = _p.add(mat(0xFFD88A, 0.9f, 0.8f, 0.1f, 0.05f));
+        l.bed = _p.add(mat(0x3A2818));
+        deck(0x9A7440, 0x826034, 0xD0A04C);
+        l.bricks = true; l.wallHeight = 27.0f; l.wallRough = 5.0f; l.basin = 0.56f;
+        l.torch = Vec3(6.6f, 4.0f, 1.5f); l.flame = 0xFFC860; l.glass = 0xFFE0A0; l.lamp = Vec3(4.6f, 3.0f, 1.4f); l.stairs = Vec3(1.8f, 5.4f, 6.4f);
+        break;
+    case DungeonTheme::ABYSS:
+        three(l.rock, 0x1C1C34, 0x14142A, 0x282846, 0.5f, 0.05f);
+        three(l.brick, 0x2A2A4C, 0x222240, 0x36365A, 0.5f, 0.05f);
+        three(l.cap, 0x34345C, 0x2A2A50, 0x44446E, 0.4f);
+        three(l.tile, 0x4E5478, 0x424868, 0x5C6288, 0.65f, 0.14f);
+        three(l.path, 0x6A7296, 0x5A6284, 0x7A82A6, 0.6f, 0.10f);
+        l.groove = _p.add(mat(0x15152C, 0, 0.8f, 0.2f)); l.trim = _p.add(mat(0xB8C0DC, 0.04f, 0.8f, 0.2f)); l.inlay = _p.add(mat(0xFFF0C0, 1.7f, 0.6f, 0, 0.05f, MAT_RUNE));
+        l.bed = _p.add(mat(0x06060F, 0, 0.8f)); l.speck = _p.add(mat(0xFFF6DC, 4.4f, 0, 0, 0.3f, MAT_CRYSTAL));
+        deck(0x747CA0, 0x626A8E, 0xB8C0DC);
+        l.fluid = Liquid::MIRROR; l.wallHeight = 20.0f; l.wallRough = 15.0f; l.basin = 0.45f;
+        l.torch = Vec3(6.0f, 4.6f, 2.4f); l.flame = 0xFFE0A0; l.glass = 0xFFE8B8; l.lamp = Vec3(4.0f, 3.2f, 1.9f); l.stairs = Vec3(8.4f, 5.4f, 2.0f);
+        break;
     default:
         three(l.rock, 0x3C4070, 0x32365F, 0x484C80, 0.4f);
         three(l.brick, 0x7E82AE, 0x6E729E, 0x9094BE, 0.5f, 0.05f);
@@ -355,6 +403,12 @@ private:
                     const float seg = std::fabs(std::remainder(a, 2.0f * PI_F / points)) / (PI_F / points);
                     const float star = lerp(R * 0.86f, R * 0.36f, seg);
                     if (std::fabs(d - R) < 1.6f) return {l.trim, false};
+                    if (is(DungeonTheme::CLOCKWORK)) return {clockFloor(dx, dz, d, R, room), false};
+                    if (is(DungeonTheme::ABYSS)) // 欠けた月
+                    {
+                        const bool moon = d < R * 0.80f && std::sqrt((dx - R * 0.32f) * (dx - R * 0.32f) + (dz + R * 0.12f) * (dz + R * 0.12f)) > R * 0.66f;
+                        return {moon ? l.trim : std::fabs(d - R * 0.88f) < 0.8f || speck % 97 == 0 ? l.inlay : l.groove, false};
+                    }
                     if (std::fabs(d - R * 0.90f) < 0.9f || std::fabs(d - star) < 1.1f || std::fabs(d - R * 0.22f) < 0.9f) return {l.inlay, false};
                     if (d < R * 0.22f) return {l.trim, false};
                     const bool in = d < star;
@@ -438,6 +492,49 @@ private:
             const CellPattern c = cobble(static_cast<float>(_x), static_cast<float>(_z), 23.0f, mSeed);
             return {c.edge < 0.8f ? l.groove : l.tile[c.id % 3], false};
         }
+        if (is(DungeonTheme::DESERT))
+        {
+            const float ripple = std::sin((_x * 0.35f + _z * 0.9f) * 0.62f + patch * 14.0f); // 風紋
+            const Mat sand = l.path[ripple > 0.62f ? 2 : ripple < -0.55f ? 1 : 0];
+            if (aisle || patch > 0.53f) return {sand, false};
+            const int row = _z / 12, ox = _x + (row % 2) * 6;
+            const bool gap = ox % 12 == 0 || _z % 12 == 0;
+            if (patch > 0.47f && (gap || speck % 3 == 0)) return {sand, false};
+            return {l.tile[hash3(ox / 12, 0, row, mSeed) % 3], gap};
+        }
+        if (is(DungeonTheme::FUNGAL))
+        {
+            const CellPattern c = cobble(static_cast<float>(_x), static_cast<float>(_z), 11.0f, mSeed);
+            if (c.edge < 1.0f) return {patch < 0.40f && c.edge < 0.7f ? l.groove : l.rock[1], patch >= 0.40f || c.edge >= 0.7f}; // 菌糸が光る割れ目
+            if (patch > 0.57f && speck % 4 != 0) return {l.cap[speck % 3], false};
+            return {(aisle ? l.path : l.tile)[c.id % 3], false};
+        }
+        if (is(DungeonTheme::CLOCKWORK))
+        {
+            const int lx = _x % T, lz = _z % T;
+            if (aisle)
+            {
+                const bool alongX = walkTile(tx - 1, tz) || walkTile(tx + 1, tz);
+                const int u = alongX ? _z : _x, v = alongX ? _x : _z;
+                return {u % T == 2 || u % T == T - 3 ? l.trim : l.path[hash3(u / 4, 1, v / 14 + u / 4, mSeed) % 3], u % 4 == 0 && u % T != 0};
+            }
+            const uint32_t id = hash3(tx, 5, tz, mSeed);
+            if (lx == 0 || lz == 0) return {l.groove, true};
+            if ((lx == 2 || lx == T - 2) && (lz == 2 || lz == T - 2)) return {l.trim, false}; // びょう
+            if (id % 5 == 0 && lx > 3 && lx < T - 3 && lz > 3 && lz < T - 3) return {(lx + lz) % 3 == 0 ? l.trim : l.groove, (lx + lz) % 3 != 0}; // 格子の床
+            if (id % 5 == 1) // 床に埋まった歯車
+            {
+                const float gx = lx - 8.0f, gz = lz - 8.0f, gd = std::sqrt(gx * gx + gz * gz);
+                if (gd < 5.2f + (std::sin(std::atan2(gz, gx) * 8.0f) > 0 ? 1.2f : 0.0f) && gd > 2.0f) return {l.trim, false};
+            }
+            return {l.tile[id % 3], false};
+        }
+        if (is(DungeonTheme::ABYSS))
+        {
+            const CellPattern c = cobble(static_cast<float>(_x), static_cast<float>(_z), 15.0f, mSeed);
+            if (c.edge < 1.1f) return {speck % 41 == 0 ? l.speck : l.groove, speck % 41 != 0}; // 割れ目の奥に星
+            return {patch > 0.56f ? l.cap[c.id % 3] : (aisle ? l.path : l.tile)[c.id % 3], false};
+        }
         const CellPattern c = cobble(static_cast<float>(_x), static_cast<float>(_z), is(DungeonTheme::VOLCANO) ? 13.0f : 9.0f, mSeed);
         if (is(DungeonTheme::MIST) && patch > 0.58f && speck % 3 != 0) return {l.cap[speck % 2], false};
         const bool crack = c.edge < 1.0f; // 溶岩の割れ目が光るのは一部だけ
@@ -446,6 +543,23 @@ private:
             return patch < 0.40f && c.edge < 0.75f ? FloorPick{l.tile[0], true} : FloorPick{l.rock[1], false};
         }
         return {(aisle ? l.path : l.tile)[c.id % 3], crack};
+    }
+
+    /// @brief 大時計の床の文字盤。針は止まったまま
+    Mat clockFloor(float _dx, float _dz, float _d, float _radius, int _room) const
+    {
+        const Look& l = mLook;
+        const float a = std::atan2(_dx, -_dz);
+        const auto hand = [&](float _angle, float _length, float _width) {
+            const float t = _dx * std::sin(_angle) - _dz * std::cos(_angle), s = _dx * std::cos(_angle) + _dz * std::sin(_angle);
+            return t > -3.0f && t < _length && std::fabs(s) < _width * (1.0f - 0.5f * t / _length);
+        };
+        const uint32_t h = hash3(_room, 6, 0, mSeed);
+        if (_d < 2.4f || hand((h % 12) * PI_F / 6.0f, _radius * 0.50f, 1.9f) || hand(((h >> 5) % 12) * PI_F / 6.0f, _radius * 0.76f, 1.3f)) return l.trim;
+        const float tick = std::fabs(std::remainder(a, PI_F / 6.0f)) * _d;
+        if (_d > _radius * 0.80f && _d < _radius * 0.93f && tick < 1.1f) return l.inlay;
+        if (std::fabs(_d - _radius * 0.72f) < 0.6f) return l.inlay;
+        return _d < _radius * 0.72f ? l.path[1] : l.path[0];
     }
 
     // ---- 壁 ----
@@ -465,7 +579,7 @@ private:
             const float step = is(DungeonTheme::VOLCANO) ? 6.0f : 4.0f;
             const float jag = valueNoise(_x * 0.13f, 1.0f, _z * 0.13f, mSeed + 22) * step;
             h = std::floor((h + jag) / step) * step;
-            if (is(DungeonTheme::VOLCANO) || is(DungeonTheme::ICE))
+            if (is(DungeonTheme::VOLCANO) || is(DungeonTheme::ICE) || is(DungeonTheme::ABYSS))
             {
                 const CellPattern c = cobble(static_cast<float>(_x), static_cast<float>(_z), 8.0f, mSeed + 5); // 柱状節理・氷柱
                 h += static_cast<float>(c.id % 9) - 3.0f - (c.edge < 0.8f ? 1.0f : 0.0f);
@@ -815,11 +929,21 @@ private:
         switch (_h % 4)
         {
         case 0:
-            props::statue(*mWorld, _cx, FLOOR, zc, is(DungeonTheme::VOLCANO) ? 0x5A4644 : 0x9AA0B0, mLook.glass);
+            props::statue(*mWorld, _cx, FLOOR, zc, is(DungeonTheme::VOLCANO) ? 0x5A4644 : is(DungeonTheme::DESERT) ? 0xC8A46A : is(DungeonTheme::CLOCKWORK) ? 0xB08848 : is(DungeonTheme::ABYSS) ? 0x4A4E78 : 0x9AA0B0, mLook.glass);
             break;
         case 1:
-            props::crystals(*mWorld, Vec3(_cx + 0.5f, FLOOR, zc + 0.5f), 15.0f, is(DungeonTheme::VOLCANO) ? 0xFF6A2A : is(DungeonTheme::FOREST) ? 0x8AF06A : 0x50C8FF, 2.2f, 5, _h);
-            mWorld->lights.push_back({Vec3(_cx + 0.5f, FLOOR + 10.0f, _z0 + 1.0f), is(DungeonTheme::VOLCANO) ? Vec3(4.6f, 1.6f, 0.6f) : is(DungeonTheme::FOREST) ? Vec3(1.6f, 3.8f, 1.0f) : Vec3(0.9f, 3.0f, 4.8f), 60.0f, 0.1f});
+            if (is(DungeonTheme::CLOCKWORK))
+            {
+                props::wallClock(*mWorld, _cx, FLOOR + 11, _z0 - depth + 1, 6.6f, _h);
+                break;
+            }
+            if (is(DungeonTheme::DESERT))
+            {
+                props::obelisk(*mWorld, _cx, FLOOR, zc, 18, 0xC8A46A, 0x4AE0D0);
+                break;
+            }
+            props::crystals(*mWorld, Vec3(_cx + 0.5f, FLOOR, zc + 0.5f), 15.0f, is(DungeonTheme::VOLCANO) ? 0xFF6A2A : is(DungeonTheme::FOREST) ? 0x8AF06A : is(DungeonTheme::FUNGAL) ? 0xFF7AC0 : is(DungeonTheme::ABYSS) ? 0xFFE6A8 : 0x50C8FF, 2.2f, 5, _h);
+            mWorld->lights.push_back({Vec3(_cx + 0.5f, FLOOR + 10.0f, _z0 + 1.0f), is(DungeonTheme::VOLCANO) ? Vec3(4.6f, 1.6f, 0.6f) : is(DungeonTheme::FOREST) ? Vec3(1.6f, 3.8f, 1.0f) : is(DungeonTheme::FUNGAL) || is(DungeonTheme::ABYSS) ? mLook.torch * 0.8f : Vec3(0.9f, 3.0f, 4.8f), 60.0f, 0.1f});
             return;
         case 2:
             props::pot(*mWorld, _cx - 3, FLOOR, zc, 2.8f, 0xB4643C);
@@ -876,6 +1000,18 @@ private:
                         const Vec3 lc = ice ? l.torch : (h & 64) ? Vec3(4.0f, 2.4f, 6.6f) : l.torch;
                         mWorld->lights.push_back({Vec3(cx + 0.5f, FLOOR + 14.0f, z0 + 4.0f), lc, 82.0f, 0.12f});
                     }
+                    else if (is(DungeonTheme::FUNGAL)) // 壁から生えた光るきのこ
+                    {
+                        const uint32_t hue = (h & 64) ? 0xFF9A4A : 0xFF6AB4;
+                        props::mushroom(*mWorld, Vec3(cx + 0.5f, FLOOR + 9.0f, z0 - 0.5f), 4.0f, 4.6f, hue, 1.7f, h);
+                        props::mushroom(*mWorld, Vec3(cx + 5.5f, FLOOR + 5.0f, z0 - 0.5f), 2.4f, 2.6f, hue, 1.7f, h + 3);
+                        mWorld->lights.push_back({Vec3(cx + 0.5f, FLOOR + 14.0f, z0 + 5.0f), (h & 64) ? Vec3(6.4f, 3.0f, 1.2f) : l.torch, 82.0f, 0.1f});
+                    }
+                    else if (is(DungeonTheme::ABYSS)) // 壁に刺さった流れ星
+                    {
+                        props::crystals(*mWorld, Vec3(cx + 0.5f, FLOOR + 10.0f, z0 - 2.0f), 7.0f, 0xFFE6A8, 3.0f, 5, h);
+                        mWorld->lights.push_back({Vec3(cx + 0.5f, FLOOR + 14.0f, z0 + 4.0f), l.torch, 84.0f, 0.2f});
+                    }
                     else
                     {
                         props::wallTorch(*mWorld, cx, FLOOR + 13, z0, l.torch, l.flame);
@@ -885,14 +1021,23 @@ private:
                 {
                     alcove(cx, z0, h >> 4);
                 }
+                else if (is(DungeonTheme::CLOCKWORK) && h % 3 != 0 && solidWall(cx, FLOOR + 20, z0 - 2))
+                {
+                    if (h % 3 == 1) { props::wallClock(*mWorld, cx, FLOOR + 12, z0, 5.2f, h >> 6); }
+                    else
+                    {
+                        props::gear(*mWorld, cx - 3, FLOOR + 14, z0, 5.4f, false, 0xB08038, h >> 6);
+                        props::gear(*mWorld, cx + 5, FLOOR + 8, z0, 3.0f, false, 0x8A8E9C, h >> 9);
+                    }
+                }
                 else if (l.bricks && h % 3 != 0 && solidWall(cx, FLOOR + 20, z0 - 2))
                 {
                     const uint32_t cloths[3] = {0x9A2E3A, 0x2A4A8C, 0x3C6A4A};
-                    props::banner(*mWorld, cx, FLOOR + 20, z0, 9, 16, is(DungeonTheme::SANCTUM) ? 0x3A3F86 : cloths[(mSeed + tz) % 3], 0xE0B050);
+                    props::banner(*mWorld, cx, FLOOR + 20, z0, 9, 16, is(DungeonTheme::SANCTUM) ? 0x3A3F86 : is(DungeonTheme::DESERT) ? ((h >> 7) % 2 ? 0x1E7E86 : 0xB4482C) : cloths[(mSeed + tz) % 3], 0xE0B050);
                 }
-                if (!is(DungeonTheme::SANCTUM) && !is(DungeonTheme::VOLCANO) && !is(DungeonTheme::ICE))
+                if (is(DungeonTheme::FOREST) || is(DungeonTheme::RUINS) || is(DungeonTheme::MIST) || is(DungeonTheme::FUNGAL))
                 {
-                    const uint32_t green = is(DungeonTheme::MIST) ? 0x2F8A74 : 0x5A8A3A;
+                    const uint32_t green = is(DungeonTheme::MIST) ? 0x2F8A74 : is(DungeonTheme::FUNGAL) ? 0xB4587E : 0x5A8A3A;
                     for (int i = 0; i < 4; ++i)
                     {
                         const uint32_t k = hash3(tx, i, tz, mSeed + 61);
@@ -932,7 +1077,7 @@ private:
     {
         VoxelGrid& g = grid();
         const Look& l = mLook;
-        const Mat pad = is(DungeonTheme::FOREST) || is(DungeonTheme::MIST) ? mWorld->palette.add(mat(is(DungeonTheme::MIST) ? 0x3CA08C : 0x5AA84A, 0, 0.3f, 0, 0.1f, MAT_LEAF)) : static_cast<Mat>(0);
+        const Mat pad = is(DungeonTheme::FOREST) || is(DungeonTheme::MIST) || is(DungeonTheme::DESERT) ? mWorld->palette.add(mat(is(DungeonTheme::MIST) ? 0x3CA08C : 0x5AA84A, 0, 0.3f, 0, 0.1f, MAT_LEAF)) : static_cast<Mat>(0);
         const Mat lotus = pad != 0 ? mWorld->palette.add(mat(is(DungeonTheme::MIST) ? 0x9AF4FF : 0xFFC0DC, is(DungeonTheme::MIST) ? 1.8f : 0.2f)) : static_cast<Mat>(0);
         int lamps = 0;
         for (int z = 8; z < SIZE - 8; z += 7)
@@ -987,7 +1132,19 @@ private:
                         mWorld->lights.push_back({Vec3(px + 0.5f, 16.0f, pz + 0.5f), ice ? Vec3(0.9f, 1.8f, 3.2f) : (h & 1024) ? Vec3(2.6f, 1.5f, 4.4f) : Vec3(0.7f, 3.4f, 3.2f), 62.0f, 0.1f});
                     }
                 }
-                if (is(DungeonTheme::SANCTUM) && h % 17 == 0 && mDist[c] > 9 && limitAt(px, pz) > FLOOR + 16)
+                if (is(DungeonTheme::FUNGAL) && h % 13 == 0 && mDist[c] > 7 && limitAt(px, pz) > FLOOR + 14)
+                {
+                    props::mushroom(*mWorld, Vec3(px + 0.5f, 3.0f, pz + 0.5f), 13.0f + (h >> 7) % 5, 6.0f, (h & 1024) ? 0xFF8A3C : 0xE85AA8, 1.2f, h);
+                    if (lightsNear(px, pz, 44.0f) == 0)
+                    {
+                        mWorld->lights.push_back({Vec3(px + 0.5f, 14.0f, pz + 4.5f), (h & 1024) ? Vec3(4.2f, 2.0f, 0.7f) : Vec3(3.8f, 1.2f, 2.6f), 60.0f, 0.1f});
+                    }
+                }
+                if (is(DungeonTheme::CLOCKWORK) && h % 19 == 0 && mDist[c] > 8 && limitAt(px, pz) > FLOOR + 12) // 油に沈みかけた歯車
+                {
+                    props::gear(*mWorld, px, LIQUID + 2, pz, 5.0f + (h >> 7) % 4, (h & 256) != 0, (h & 512) ? 0xB08038 : 0x7E8494, h >> 9);
+                }
+                if ((is(DungeonTheme::SANCTUM) || is(DungeonTheme::ABYSS)) && h % 17 == 0 && mDist[c] > 9 && limitAt(px, pz) > FLOOR + 16)
                 {
                     floatingIsle(px, 20 + static_cast<int>((h >> 7) % 12), pz, 4.0f + (h >> 12) % 4, h);
                 }
@@ -1025,7 +1182,7 @@ private:
                         for (int d = 1; d < 8; ++d) { g.set(x + i, y, z - d, y < top - (i >= 0 && i < 8 ? 1 : -1) ? (d == 1 ? rockAt(x + i, y, z) : l.rock[1]) : 0); }
                     }
                 }
-                props::waterfall(*mWorld, x, top - 1, LIQUID, z, 8, lava ? 0xFF7A1C : is(DungeonTheme::SANCTUM) ? 0xC8B8FF : 0x8AD0F0, lava ? 3.0f : is(DungeonTheme::SANCTUM) ? 1.2f : 0.25f);
+                props::waterfall(*mWorld, x, top - 1, LIQUID, z, 8, fallColor(), lava ? 3.0f : is(DungeonTheme::SANCTUM) ? 1.2f : is(DungeonTheme::ABYSS) ? 1.8f : is(DungeonTheme::FUNGAL) || is(DungeonTheme::CLOCKWORK) ? 0.6f : 0.25f);
                 if (lava)
                 {
                     mWorld->lights.push_back({Vec3(x + 4.0f, 22.0f, z + 7.0f), Vec3(7.5f, 2.6f, 0.6f), 84.0f, 0.3f});
@@ -1033,6 +1190,19 @@ private:
                 ++falls;
                 x += 60;
             }
+        }
+    }
+
+    uint32_t fallColor() const
+    {
+        switch (mPlan.theme)
+        {
+        case DungeonTheme::VOLCANO: return 0xFF7A1C;
+        case DungeonTheme::SANCTUM: return 0xC8B8FF;
+        case DungeonTheme::FUNGAL: return 0xC8F07A;
+        case DungeonTheme::CLOCKWORK: return 0xE8A848; // 機械油
+        case DungeonTheme::ABYSS: return 0xD0DCFF;     // 落ちつづける星の光
+        default: return 0x8AD0F0;
         }
     }
 
@@ -1086,7 +1256,19 @@ private:
             if (is(DungeonTheme::FOREST) && i == 4) { st.dark = 0xB05A7C; st.mid = 0xE48AAA; st.light = 0xFFC4D8; } // 桜
             if (is(DungeonTheme::FOREST) && i == 5) { st.dark = 0xA8622A; st.mid = 0xDC9A3A; st.light = 0xF6C85A; } // 紅葉
             const float r = 9.0f + (i % 3) * 2.4f, h = 20.0f + (i % 4) * 4.0f;
-            if (ice || (is(DungeonTheme::FOREST) && i == 3)) { props::pine(tmp, Vec3(28, 2, 28), h + 6.0f, r * 0.85f, s, st, ice); }
+            if (is(DungeonTheme::DESERT))
+            {
+                if (i < 4) { props::palm(tmp, Vec3(28, 2, 28), h - 1.0f, r + 1.0f, s); }
+                else { props::cactus(tmp, Vec3(28, 2, 28), 12.0f + i * 1.5f, s); }
+            }
+            else if (is(DungeonTheme::FUNGAL)) // 木のかわりに大きなきのこ
+            {
+                const uint32_t caps[6] = {0xE85AA8, 0xFF8A3C, 0xB04AC8, 0xE85AA8, 0xD8485A, 0xFF8A3C};
+                props::mushroom(tmp, Vec3(28, 2, 28), h * 0.86f, r + 2.0f, caps[i], 0.55f, s);
+                props::mushroom(tmp, Vec3(35, 2, 32), h * 0.42f, r * 0.5f, caps[(i + 1) % 6], 0.9f, s + 5);
+            }
+            else if (is(DungeonTheme::ABYSS)) { props::deadTree(tmp, Vec3(28, 2, 28), h + 3.0f, 0x3A3A60, 0xFFF0C0, s); }
+            else if (ice || (is(DungeonTheme::FOREST) && i == 3)) { props::pine(tmp, Vec3(28, 2, 28), h + 6.0f, r * 0.85f, s, st, ice); }
             else { props::tree(tmp, Vec3(28, 2, 28), h, r, s, st); }
             mWorld->palette = tmp.palette;
             Stamp stamp;
@@ -1114,9 +1296,9 @@ private:
     {
         VoxelGrid& g = grid();
         const DungeonTheme theme = mPlan.theme;
-        const bool trees = theme != DungeonTheme::VOLCANO && theme != DungeonTheme::SANCTUM;
+        const bool trees = theme != DungeonTheme::VOLCANO && theme != DungeonTheme::SANCTUM && theme != DungeonTheme::CLOCKWORK;
         const std::vector<Stamp> stamps = trees ? makeTrees() : std::vector<Stamp>();
-        const float density = theme == DungeonTheme::FOREST ? 0.86f : theme == DungeonTheme::RUINS ? 0.30f : 0.42f;
+        const float density = theme == DungeonTheme::FOREST ? 0.86f : theme == DungeonTheme::RUINS ? 0.30f : theme == DungeonTheme::FUNGAL ? 0.66f : 0.42f;
         const int step = 15;
         for (int z = 10; z < SIZE - 10; z += step)
         {
@@ -1181,6 +1363,35 @@ private:
                     if (h % 4 == 0) { brokenColumn(px, top, pz, h); }
                     else { props::bush(*mWorld, at, 3.0f + (h >> 3) % 2, h, {0x2C5240, 0x3E6E4A, 0x6A9A5A}); }
                     break;
+                case DungeonTheme::DESERT:
+                    if (h % 5 == 0) { props::obelisk(*mWorld, px, top, pz, 16 + static_cast<int>((h >> 3) % 8), 0xC8A46A, 0x4AE0D0); }
+                    else if (h % 5 == 1) { brokenColumn(px, top, pz, h); }
+                    else if (h % 5 == 2) { props::cactus(*mWorld, at, 7.0f + (h >> 3) % 5, h); }
+                    else { props::rock(*mWorld, at, 3.0f + (h >> 3) % 4, 0xB48A58, h); }
+                    break;
+                case DungeonTheme::FUNGAL:
+                    props::mushroom(*mWorld, at, 5.0f + (h >> 3) % 6, 3.0f + (h >> 6) % 4, (h & 4) ? 0xFFB05A : 0xE85AA8, 1.3f, h);
+                    if (h % 3 == 0 && lightsNear(px, pz, 40.0f) == 0)
+                    {
+                        mWorld->lights.push_back({at + Vec3(0, 8, 4), (h & 4) ? Vec3(3.4f, 1.9f, 0.7f) : Vec3(3.2f, 1.0f, 2.2f), 54.0f, 0.1f});
+                    }
+                    break;
+                case DungeonTheme::CLOCKWORK:
+                    if (h % 4 == 0) { props::gear(*mWorld, px, top + 8, pz, 7.0f + (h >> 3) % 3, false, 0xB08038, h >> 5); }
+                    else if (h % 4 == 1) { props::gear(*mWorld, px, top, pz, 6.0f + (h >> 3) % 5, true, (h & 64) ? 0x7E8494 : 0xB08038, h >> 5); }
+                    else if (h % 4 == 2) { props::crate(*mWorld, px, top, pz, 6 + static_cast<int>((h >> 3) % 3), 0x7A5438); }
+                    else // 蒸気のぬける煙突
+                    {
+                        const int height = 9 + static_cast<int>((h >> 3) % 8);
+                        g.limb(at, at + Vec3(0, static_cast<float>(height), 0), 2.0f, 2.0f, [&](int, int y, int) { return (y - top) % 5 == 0 ? mLook.trim : mLook.brick[1]; });
+                        mWorld->emitters.push_back({AmbientEmitter::SMOKE, at + Vec3(0, height + 2.0f, 0), Vec3(1.2f, 0.5f, 1.2f), Vec3(0.8f, 0.76f, 0.7f), 3.0f});
+                    }
+                    break;
+                case DungeonTheme::ABYSS:
+                    if (h % 3 == 0) { props::crystals(*mWorld, at, 8.0f + (h >> 3) % 5, 0xFFE6A8, 1.8f, 4, h); }
+                    else if (h % 3 == 1) { props::rock(*mWorld, at, 3.0f + (h >> 3) % 4, 0x2A2A4C, h); }
+                    else { brokenColumn(px, top, pz, h); }
+                    break;
                 default:
                     if (h % 2 == 0) { props::crystals(*mWorld, at, 9.0f + (h >> 3) % 6, 0xB88AFF, 1.6f, 4, h); }
                     else { brokenColumn(px, top, pz, h); }
@@ -1190,7 +1401,7 @@ private:
         }
 
         // 床のすみの小さな草・花・石（ゲームの邪魔にならない高さだけ）
-        const uint32_t tufts[6] = {0x6CB048, 0x5E8A46, 0x3CA88C, 0, 0, 0};
+        const uint32_t tufts[DUNGEON_THEME_COUNT] = {0x6CB048, 0x5E8A46, 0x3CA88C, 0, 0, 0, 0xB49A4E, 0xC4648E, 0, 0};
         const uint32_t petals[4] = {0xFFFFFF, 0xFFC83C, 0xFF8AB4, 0xA890FF};
         const uint32_t tuft = tufts[static_cast<int>(theme)];
         for (int z = 2; z < SIZE - 2; z += 4)
@@ -1216,9 +1427,13 @@ private:
                     if (theme == DungeonTheme::FOREST && (h >> 10) % 3 == 0) { props::flower(*mWorld, x + 2, FLOOR, z + 1, petals[(h >> 14) % 4], h); }
                     if (theme == DungeonTheme::MIST && (h >> 10) % 5 == 0) { props::mushroom(*mWorld, Vec3(x + 0.5f, FLOOR, z + 0.5f), 3.0f, 1.8f, 0x3CC8E8, 1.5f, h); }
                 }
-                else if (nearWall && theme != DungeonTheme::SANCTUM)
+                else if (nearWall && theme == DungeonTheme::CLOCKWORK)
                 {
-                    g.box(x, FLOOR, z, x + static_cast<int>((h >> 9) % 2), FLOOR + static_cast<int>((h >> 11) % 2), z + 1, theme == DungeonTheme::ICE ? mLook.cap[0] : mLook.rock[(h >> 13) % 3]);
+                    if (h % 3 == 0) { props::gear(*mWorld, x, FLOOR, z, 1.6f, true, 0xC8963E, h >> 5); }
+                }
+                else if (nearWall && theme != DungeonTheme::SANCTUM && theme != DungeonTheme::ABYSS)
+                {
+                    g.box(x, FLOOR, z, x + static_cast<int>((h >> 9) % 2), FLOOR + static_cast<int>((h >> 11) % 2), z + 1, theme == DungeonTheme::ICE || theme == DungeonTheme::DESERT ? mLook.cap[0] : mLook.rock[(h >> 13) % 3]);
                 }
             }
         }
@@ -1249,37 +1464,25 @@ private:
 
 namespace dungeon3d
 {
-DungeonTheme chooseTheme(const std::string& _missionName, int _floor, int _floorCount)
+DungeonTheme themeForRealm(REALM_TYPE _realm)
 {
-    const bool last = _floorCount > 1 && _floor >= _floorCount;
-    if (_missionName.find("森") != std::string::npos)
-    {
-        return last ? DungeonTheme::RUINS : DungeonTheme::FOREST;
-    }
-    if (last)
-    {
-        return DungeonTheme::SANCTUM; // 最深部は星の聖域
-    }
-    if (_missionName.find("霧") != std::string::npos)
-    {
-        return _floor % 4 == 0 ? DungeonTheme::ICE : _floor % 4 == 3 ? DungeonTheme::FOREST : DungeonTheme::MIST;
-    }
-    if (_missionName.find("炎") != std::string::npos)
-    {
-        return _floor % 4 == 0 ? DungeonTheme::RUINS : DungeonTheme::VOLCANO;
-    }
-    return _floor <= 2 ? DungeonTheme::RUINS : (_floor % 2 == 1 ? DungeonTheme::ICE : DungeonTheme::MIST);
+    static_assert(static_cast<int>(REALM_TYPE_NUMBER) == DUNGEON_THEME_COUNT, "土地の種別と地形の並びをそろえる");
+    return static_cast<DungeonTheme>(std::clamp(static_cast<int>(_realm), 0, DUNGEON_THEME_COUNT - 1));
 }
 
 const char* themeName(DungeonTheme _theme)
 {
     switch (_theme)
     {
-    case DungeonTheme::FOREST: return "こもれびの小径";
+    case DungeonTheme::FOREST: return "木もれ日の森";
     case DungeonTheme::RUINS: return "月影の遺跡";
-    case DungeonTheme::MIST: return "霧と結晶の谷";
-    case DungeonTheme::VOLCANO: return "灼熱の岩窟";
+    case DungeonTheme::MIST: return "霧灯りの湿原";
+    case DungeonTheme::VOLCANO: return "炎の炉心";
     case DungeonTheme::ICE: return "氷晶の回廊";
+    case DungeonTheme::DESERT: return "砂に眠る都";
+    case DungeonTheme::FUNGAL: return "胞子の谷";
+    case DungeonTheme::CLOCKWORK: return "止まった大時計";
+    case DungeonTheme::ABYSS: return "夜の底";
     default: return "星の聖域";
     }
 }
@@ -1316,6 +1519,26 @@ Atmosphere themeAtmosphere(DungeonTheme _theme)
         a.skyTop = Vec3(0.25f, 0.45f, 0.80f); a.skyBottom = Vec3(0.04f, 0.08f, 0.15f);
         a.fogColor = Vec3(0.025f, 0.045f, 0.085f); a.fogDensity = 0.0022f; a.shafts = 0.5f; a.exposure = 0.86f; a.contrast = 1.14f; a.bloom = 0.85f;
         break;
+    case DungeonTheme::DESERT:
+        a.sunDir = Vec3(-0.70f, 0.52f, 0.34f); a.sunColor = Vec3(2.1f, 1.50f, 0.92f); a.ambient = Vec3(0.090f, 0.105f, 0.200f);
+        a.skyTop = Vec3(0.28f, 0.42f, 0.72f); a.skyBottom = Vec3(0.36f, 0.19f, 0.10f);
+        a.fogColor = Vec3(0.150f, 0.085f, 0.040f); a.fogDensity = 0.0024f; a.fogHeight = 26.0f; a.shafts = 0.35f; a.exposure = 0.80f; a.contrast = 1.12f; a.bloom = 0.9f;
+        break;
+    case DungeonTheme::FUNGAL:
+        a.sunColor = Vec3(0.62f, 0.44f, 0.52f); a.ambient = Vec3(0.075f, 0.055f, 0.100f);
+        a.skyTop = Vec3(0.16f, 0.07f, 0.18f); a.skyBottom = Vec3(0.050f, 0.026f, 0.030f);
+        a.fogColor = Vec3(0.045f, 0.022f, 0.036f); a.fogDensity = 0.0036f; a.fogHeight = 24.0f; a.shafts = 0.9f; a.exposure = 1.12f; a.bloom = 1.15f;
+        break;
+    case DungeonTheme::CLOCKWORK:
+        a.sunColor = Vec3(0.62f, 0.60f, 0.66f); a.ambient = Vec3(0.060f, 0.062f, 0.090f);
+        a.skyTop = Vec3(0.12f, 0.20f, 0.26f); a.skyBottom = Vec3(0.040f, 0.030f, 0.022f);
+        a.fogColor = Vec3(0.026f, 0.020f, 0.016f); a.fogDensity = 0.0022f; a.shafts = 1.0f; a.exposure = 1.12f; a.contrast = 1.08f;
+        break;
+    case DungeonTheme::ABYSS:
+        a.sunColor = Vec3(0.40f, 0.46f, 0.78f); a.ambient = Vec3(0.040f, 0.044f, 0.090f);
+        a.skyTop = Vec3(0.04f, 0.05f, 0.16f); a.skyBottom = Vec3(0.004f, 0.004f, 0.014f); a.skyKind = 3;
+        a.fogColor = Vec3(0.006f, 0.006f, 0.018f); a.fogDensity = 0.0024f; a.shafts = 0.7f; a.exposure = 1.16f; a.bloom = 1.2f; a.contrast = 1.10f;
+        break;
     default:
         a.sunColor = Vec3(0.44f, 0.42f, 0.80f); a.ambient = Vec3(0.050f, 0.050f, 0.110f);
         a.skyTop = Vec3(0.14f, 0.10f, 0.32f); a.skyBottom = Vec3(0.014f, 0.013f, 0.045f); a.skyKind = 3;
@@ -1334,6 +1557,10 @@ std::shared_ptr<VoxelWorld> build(const DungeonPlan& _plan)
     case DungeonTheme::ICE: world->waterTint = Vec3(0.22f, 0.60f, 0.86f); break;
     case DungeonTheme::RUINS: world->waterTint = Vec3(0.14f, 0.42f, 0.58f); break;
     case DungeonTheme::SANCTUM: world->waterTint = Vec3(0.26f, 0.22f, 0.62f); break;
+    case DungeonTheme::DESERT: world->waterTint = Vec3(0.08f, 0.66f, 0.62f); break;
+    case DungeonTheme::FUNGAL: world->waterTint = Vec3(0.44f, 0.56f, 0.16f); break;
+    case DungeonTheme::CLOCKWORK: world->waterTint = Vec3(0.58f, 0.32f, 0.08f); break;
+    case DungeonTheme::ABYSS: world->waterTint = Vec3(0.12f, 0.12f, 0.34f); break;
     default: world->waterTint = Vec3(0.16f, 0.58f, 0.62f); break;
     }
     return world;

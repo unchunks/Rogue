@@ -5,17 +5,24 @@
 #include <string>
 #include <vector>
 
+#include "GenerateDungeon/Enum.h"
 #include "Render3D/Voxel.h"
 
+/// @brief 地形の種類（REALM_TYPE と同じ並び）
 enum class DungeonTheme
 {
-    FOREST,   // こもれびの森
-    RUINS,    // 月夜の遺跡
-    MIST,     // 霧と結晶の谷
-    VOLCANO,  // 溶岩の山
-    ICE,      // 氷晶の洞
-    SANCTUM   // 星の聖域
+    FOREST,     // 木もれ日の森
+    RUINS,      // 月影の遺跡
+    MIST,       // 霧灯りの湿原
+    VOLCANO,    // 炎の炉心
+    ICE,        // 氷晶の回廊
+    SANCTUM,    // 星の聖域
+    DESERT,     // 砂に眠る都
+    FUNGAL,     // 胞子の谷
+    CLOCKWORK,  // 止まった大時計
+    ABYSS       // 夜の底
 };
+constexpr int DUNGEON_THEME_COUNT = 10;
 
 /// @brief ゲーム側のマップから見た目を作るための入力
 struct DungeonPlan
@@ -36,7 +43,8 @@ namespace dungeon3d
 constexpr int TILE = 16;            // 1マスのボクセル数
 constexpr float FLOOR_Y = 14.0f;    // 床の高さ
 
-DungeonTheme chooseTheme(const std::string& _missionName, int _floor, int _floorCount);
+/// @brief 土地の種別に対応する地形を返す
+DungeonTheme themeForRealm(REALM_TYPE _realm);
 const char* themeName(DungeonTheme _theme);
 Atmosphere themeAtmosphere(DungeonTheme _theme);
 std::shared_ptr<VoxelWorld> build(const DungeonPlan& _plan);

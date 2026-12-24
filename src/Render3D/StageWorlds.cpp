@@ -335,7 +335,7 @@ std::shared_ptr<VoxelWorld> buildTitle()
     return world;
 }
 
-// ======================================================================= 救助基地
+// ======================================================================= 灯守の宿
 Atmosphere homeDay()
 {
     Atmosphere a;
@@ -479,15 +479,17 @@ std::shared_ptr<VoxelWorld> buildHome()
     g.box(hx + 14, base + wall + 10, hz - 9, hx + 20, base + wall + 36, hz - 3, stone.m[0]); // 煙突
     g.box(hx + 15, base + wall + 34, hz - 8, hx + 19, base + wall + 36, hz - 4, 0);
     w.emitters.push_back({AmbientEmitter::SMOKE, Vec3(hx + 17.5f, base + wall + 38.0f, hz - 5.5f), Vec3(1.5f, 0.5f, 1.5f), Vec3(0.75f, 0.75f, 0.8f), 5.0f});
-    // 救助隊の旗と看板の星
+    // 灯守の宿の旗。朝日の輪の中に灯籠
     g.box(hx + half + 7, base, fz - 2, hx + half + 8, base + 50, fz - 1, wood.m[2]);
     for (int x = 0; x < 20; ++x)
     {
         for (int y = 0; y < 13; ++y)
         {
             const int wave = static_cast<int>(std::sin(x * 0.42f) * 1.6f);
-            const float dx = x - 9.0f, dy = y - 6.0f, r = std::sqrt(dx * dx + dy * dy), seg = std::fabs(std::remainder(std::atan2(dx, dy), 2.0f * PI_F / 5.0f)) / (PI_F / 5.0f);
-            g.set(hx + half + 9 + x, base + 36 + y, fz - 1 + wave, r < lerp(5.4f, 2.4f, seg) ? gold : y == 0 || y == 12 ? white : blue);
+            const float dx = x - 9.0f, dy = y - 6.0f, r = std::sqrt(dx * dx + dy * dy), ax = std::fabs(dx);
+            const bool roof = dy >= 1.5f && dy < 4.0f && ax < 4.2f - dy, body = dy > -2.5f && dy < 1.5f && ax < 1.6f, foot = dy >= -3.5f && dy <= -2.5f && ax < 2.6f;
+            const bool sun = r > 4.4f && r < 5.6f;
+            g.set(hx + half + 9 + x, base + 36 + y, fz - 1 + wave, body ? white : roof || foot || sun ? gold : y == 0 || y == 12 ? white : blue);
         }
     }
 

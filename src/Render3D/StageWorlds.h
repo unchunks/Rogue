@@ -15,7 +15,7 @@ struct TitleStage
 };
 std::shared_ptr<VoxelWorld> buildTitle();
 
-/// @brief 大樹の根元の救助基地
+/// @brief 大樹の根元の灯守の宿
 struct HomeStage
 {
     static constexpr float GROUND = 24.0f;

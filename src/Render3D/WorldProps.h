@@ -25,6 +25,10 @@ void crystals(VoxelWorld& _w, Vec3 _base, float _size, uint32_t _color, float _g
 void grassTuft(VoxelWorld& _w, int _x, int _y, int _z, uint32_t _color, uint32_t _seed);
 void flower(VoxelWorld& _w, int _x, int _y, int _z, uint32_t _petal, uint32_t _seed);
 void rock(VoxelWorld& _w, Vec3 _base, float _radius, uint32_t _color, uint32_t _seed);
+void palm(VoxelWorld& _w, Vec3 _base, float _height, float _radius, uint32_t _seed);
+void cactus(VoxelWorld& _w, Vec3 _base, float _height, uint32_t _seed);
+/// @brief 枯れ木。枝先に小さな星がともる
+void deadTree(VoxelWorld& _w, Vec3 _base, float _height, uint32_t _bark, uint32_t _star, uint32_t _seed);
 
 /// @brief 北側の壁（手前を向いた面）に取り付ける松明。_z は壁の手前1ボクセル目
 void wallTorch(VoxelWorld& _w, int _x, int _y, int _z, const Vec3& _light, uint32_t _flame = 0xFFB040);
@@ -33,6 +37,10 @@ void hangingLantern(VoxelWorld& _w, int _x, int _yTop, int _z, int _drop, const 
 void brazier(VoxelWorld& _w, int _x, int _y, int _z, const Vec3& _light, uint32_t _flame = 0xFFA030);
 void banner(VoxelWorld& _w, int _x, int _yTop, int _z, int _width, int _length, uint32_t _cloth, uint32_t _emblem);
 void statue(VoxelWorld& _w, int _x, int _y, int _z, uint32_t _stone, uint32_t _eye);
+void obelisk(VoxelWorld& _w, int _x, int _y, int _z, int _height, uint32_t _stone, uint32_t _glyph);
+/// @brief 歯車。_flat なら床に寝かせ、そうでなければ南向きの壁に掛ける
+void gear(VoxelWorld& _w, int _x, int _y, int _z, float _radius, bool _flat, uint32_t _color, uint32_t _seed);
+void wallClock(VoxelWorld& _w, int _x, int _y, int _z, float _radius, uint32_t _seed);
 void pot(VoxelWorld& _w, int _x, int _y, int _z, float _r, uint32_t _color);
 void crate(VoxelWorld& _w, int _x, int _y, int _z, int _size, uint32_t _color);
 void bookshelf(VoxelWorld& _w, int _x, int _y, int _z, int _width, int _height, uint32_t _seed);

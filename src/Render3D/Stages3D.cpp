@@ -91,7 +91,7 @@ void Stages3D::buildLogo()
     {
         return;
     }
-    const char* letters[] = {"不", "思", "議", "の", "ダ", "ン", "ジ", "ョ", "ン"};
+    const char* letters[] = {"ヨ", "モ", "シ", "ビ"};
     const Mat face[4] = {modelMat(0xFFF2B0, 0.55f, 0.6f), modelMat(0xFFD452, 0.45f, 0.6f), modelMat(0xF7A22E, 0.40f, 0.6f), modelMat(0xD9641E, 0.35f, 0.6f)};
     const Mat side = modelMat(0x9A3A1C, 0.10f, 0.4f), rim = modelMat(0x1E2148, 0.05f, 0.3f);
     float x = 0.0f;
@@ -136,21 +136,22 @@ void Stages3D::buildLogo()
         });
         const float width = static_cast<float>(right - left + 1);
         mLogo.push_back({b.build(), x + width * 0.5f});
-        x += width + 2.4f;
+        x += width + 5.0f;
     }
     TTF_CloseFont(font);
-    for (Letter& l : mLogo) { l.x -= (x - 2.4f) * 0.5f; }
+    for (Letter& l : mLogo) { l.x -= (x - 5.0f) * 0.5f; }
 }
 
 /// @brief 2つの生成方式の実際の結果を、机に載る大きさの立体地図にする
 void Stages3D::buildMiniatures()
 {
     const auto& offer = MetaSession::Instance().getSelectedOffer();
-    const DungeonTheme theme = dungeon3d::chooseTheme(offer.mission.getName(), 1, offer.mission.getFloorCount());
+    const DungeonTheme theme = dungeon3d::themeForRealm(offer.mission.getRealmForFloor(1));
     struct Colors { uint32_t floorA, floorB, wall, top, path; };
     static const Colors table[] = {
         {0x67A045, 0x5A8E3C, 0x7E6A50, 0x4C8436, 0xB4946A}, {0x8A8E9E, 0x787C8C, 0x5C6274, 0x4E6A4E, 0x9CA0AE}, {0x55808A, 0x476E78, 0x2F4852, 0x2F8A74, 0x6A98A2},
-        {0x5A5462, 0x4C4854, 0x3A3440, 0x57525E, 0xE0602A}, {0x4E8CC8, 0x427CB6, 0x6C98CC, 0xD4E4F6, 0xAAC6E4}, {0x3A3F86, 0x8488B2, 0x6E729E, 0xD0A048, 0xA2A6CE}};
+        {0x5A5462, 0x4C4854, 0x3A3440, 0x57525E, 0xE0602A}, {0x4E8CC8, 0x427CB6, 0x6C98CC, 0xD4E4F6, 0xAAC6E4}, {0x3A3F86, 0x8488B2, 0x6E729E, 0xD0A048, 0xA2A6CE},
+        {0xCBA46C, 0xBC945C, 0xB48850, 0xE2BE84, 0xECCC96}, {0x77596A, 0x674A5C, 0x5C3E54, 0xB04A88, 0xA07E70}, {0x8A6A3E, 0x765A36, 0x5C3C30, 0xC8963E, 0x5E4034}, {0x8088A8, 0x6C7494, 0x1C1C34, 0x34345C, 0x565C80}};
     const Colors& c = table[static_cast<int>(theme)];
     const Mat floorA = modelMat(c.floorA, 0.10f), floorB = modelMat(c.floorB, 0.10f), wall = modelMat(c.wall), top = modelMat(c.top), path = modelMat(c.path, 0.15f);
     const Mat rock = modelMat(0x4A5068), under = modelMat(0x3C4258), glow = modelMat(0x5AF0F0, 2.2f);
@@ -229,7 +230,7 @@ void Stages3D::title(float _dt)
     r.addLight({Vec3(heroX + 6.0f, S::GROUND + 13.0f, heroZ + 7.0f), Vec3(5.0f, 3.0f, 1.2f), 62.0f, 0.5f});
     std::vector<PARTNER_SPECIES> party;
     for (const RosterMember& m : MetaSession::Instance().getProfile().getActivePartners()) { party.push_back(m.species); }
-    for (PARTNER_SPECIES s : {SPECIES_PIKACHU, SPECIES_EEVEE, SPECIES_CHARMANDER})
+    for (PARTNER_SPECIES s : {SPECIES_THUNDER_OWL, SPECIES_COTTON_HARE, SPECIES_EMBER_PANDA})
     {
         if (party.size() < 3 && std::find(party.begin(), party.end(), s) == party.end()) { party.push_back(s); }
     }
@@ -252,7 +253,7 @@ void Stages3D::title(float _dt)
             continue;
         }
         const float drop = (1.0f - easeOutBack(t)) * 46.0f, bob = std::sin(mTime * 1.5f + i * 0.55f) * 0.45f;
-        const float scale = 0.74f;
+        const float scale = 1.32f;
         ModelInstance inst;
         inst.model = mLogo[i].model.get();
         const Vec3 at = anchor + right * (mLogo[i].x * scale) + up * (drop + bob);
@@ -396,7 +397,7 @@ void Stages3D::depart(float _dt)
         }
     }
 
-    // 階段の前に並ぶ救助隊
+    // 階段の前に並ぶ灯守隊
     const float run = leave * 34.0f;
     std::vector<PARTNER_SPECIES> party;
     for (const RosterMember& m : MetaSession::Instance().getProfile().getActivePartners()) { party.push_back(m.species); }
