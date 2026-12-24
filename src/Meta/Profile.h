@@ -38,12 +38,17 @@ struct MissionResult
     int expEarned = 0;
 
     bool rankedUp = false;
-    RESCUE_RANK oldRank = RANK_NORMAL;
-    RESCUE_RANK newRank = RANK_NORMAL;
+    KEEPER_RANK oldRank = RANK_SPARK;
+    KEEPER_RANK newRank = RANK_SPARK;
 
     bool leveledUp = false;
     int oldLevel = 1;
     int newLevel = 1;
+
+    std::string clearText;      // 依頼を果たしたあとの言葉
+    bool endless = false;       // 底なしの夜の記録か
+    bool newBestDepth = false;  // 最深記録を更新したか
+    int bestDepth = 0;
 
     std::vector<PartnerLevelUpInfo> partnerLevelUps;
     std::vector<std::string> recruitedNames;
@@ -66,25 +71,25 @@ public:
         int _floors,
         int _bonusMultiplierPercent = 100);
 
-    /// @brief ポイントに応じた救助隊ランクを返す
-    static RESCUE_RANK computeRankForPoints(int _points);
+    /// @brief ポイントに応じた灯守ランクを返す
+    static KEEPER_RANK computeRankForPoints(int _points);
 
     /// @brief ランクの日本語名称を返す
-    static std::string getRankName(RESCUE_RANK _rank);
+    static std::string getRankName(KEEPER_RANK _rank);
 
     /// @brief ランク到達に必要な累計ポイントを返す
-    static int getRankThreshold(RESCUE_RANK _rank);
+    static int getRankThreshold(KEEPER_RANK _rank);
 
     /// @brief 勝利結果を適用し、報酬・ランク・レベルを計算する
     void applyMissionVictory(MissionResult& _result, int _bonusMultiplierPercent = 100);
 
-    /// @brief 敗北結果を適用する（所持ポケを半分失う）
+    /// @brief 敗北結果を適用する（所持ルクを半分失う）
     void applyMissionDefeat(MissionResult& _result);
 
     /// @brief 経験値を加算し、レベルアップしたらtrueを返す
     bool addExp(int _exp);
 
-    RESCUE_RANK getRank() const { return mRank; }
+    KEEPER_RANK getRank() const { return mRank; }
     int getRankPoints() const { return mRankPoints; }
     int getNextRankThreshold() const;
     int getCoins() const { return mCoins; }
@@ -103,7 +108,7 @@ public:
     void addStorageItem(ITEM_TYPE _type, int _delta);
     const std::array<int, ITEM_TYPE_NUMBER>& getStorageItems() const { return mStorageItems; }
 
-    void setRank(RESCUE_RANK _rank);
+    void setRank(KEEPER_RANK _rank);
     void setRankPoints(int _points);
     void setCoins(int _coins);
     void setMissionsCleared(int _count);
@@ -111,14 +116,41 @@ public:
     void setPlayerLevel(int _level);
     void setPlayerExp(int _exp);
 
-    // リーダーのわざ・特性カスタマイズ
+    /// @brief 灯火の工房の強化
+    int getUpgradeLevel(UPGRADE_TYPE _type) const;
+    void setUpgradeLevel(UPGRADE_TYPE _type, int _level);
+    static int getUpgradeMaxLevel(UPGRADE_TYPE _type);
+    static std::string getUpgradeName(UPGRADE_TYPE _type);
+    static std::string getUpgradeDescription(UPGRADE_TYPE _type);
+    /// @brief 次の段階へ強化するのに必要なルクを返す（上限なら 0）
+    int getUpgradeCost(UPGRADE_TYPE _type) const;
+    /// @brief ルクを払って1段階強化する。足りないか上限なら false
+    bool buyUpgrade(UPGRADE_TYPE _type);
+    int getMaxOil() const;
+    int getBagCapacity() const;
+    int getBondPercent() const;
+
+    /// @brief よろず屋で道具を買い、倉庫へ入れる。ルクが足りなければ false
+    bool buyItem(ITEM_TYPE _type, int _count = 1);
+    /// @brief 灯守ランクに応じた、よろず屋の品ぞろえを返す
+    static std::vector<ITEM_TYPE> getShopItems(KEEPER_RANK _rank);
+
+    /// @brief 灯守の手帳（果たした依頼・倒した影・底なしの夜の最深記録）
+    int getMissionClearCount(size_t _missionIndex) const;
+    void setMissionClearCount(size_t _missionIndex, int _count);
+    int getEnemyDefeatCount(ENEMY_TYPE _type) const;
+    void setEnemyDefeatCount(ENEMY_TYPE _type, int _count);
+    int getBestDepth() const { return mBestDepth; }
+    void setBestDepth(int _depth);
+
+    // 灯守の灯技・気質カスタマイズ
     ABILITY_TYPE getPlayerAbility() const { return mPlayerAbility; }
     void setPlayerAbility(ABILITY_TYPE _ability);
     SKILL_ID getPlayerSkill(int _slot) const;
     void setPlayerSkill(int _slot, SKILL_ID _skillId);
     const std::array<SKILL_ID, SKILL_SLOT_COUNT>& getPlayerSkills() const { return mPlayerSkills; }
 
-    // P2: 仲間ロスター・アクティブパーティー管理
+    // 仲間ロスター・アクティブパーティー管理
     const std::vector<RosterMember>& getRoster() const { return mRoster; }
     const std::vector<int>& getActivePartnerIndices() const { return mActivePartnerIndices; }
     std::vector<RosterMember> getActivePartners() const;
@@ -132,18 +164,22 @@ public:
     static int getPartnerExpToNextLevel(int _level) { return std::max(1, _level) * PARTNER_EXP_PER_LEVEL; }
 
 private:
-    RESCUE_RANK mRank = RANK_NORMAL;
+    KEEPER_RANK mRank = RANK_SPARK;
     int mRankPoints = 0;
     int mCoins = 0;
     int mMissionsCleared = 0;
     int mMissionsFailed = 0;
     int mPlayerLevel = 1;
     int mPlayerExp = 0;
-    ABILITY_TYPE mPlayerAbility = ABILITY_BLAZE;
+    ABILITY_TYPE mPlayerAbility = ABILITY_FLARE_UP;
     std::array<SKILL_ID, SKILL_SLOT_COUNT> mPlayerSkills{
-        SKILL_TACKLE, SKILL_THUNDER_SHOCK, SKILL_THUNDERBOLT, SKILL_HEAL_PULSE
+        SKILL_LANTERN_BASH, SKILL_SPARK_NEEDLE, SKILL_HEAVEN_DRUM, SKILL_WARM_LIGHT
     };
     std::array<int, ITEM_TYPE_NUMBER> mStorageItems{};
+    std::array<int, UPGRADE_TYPE_NUMBER> mUpgrades{};
+    std::array<int, MAX_MISSION_KINDS> mMissionClears{};
+    std::array<int, ENEMY_TYPE_NUMBER> mEnemyDefeats{};
+    int mBestDepth = 0;
     std::vector<RosterMember> mRoster;
     std::vector<int> mActivePartnerIndices;
 };

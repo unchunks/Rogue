@@ -19,6 +19,8 @@
 
 namespace
 {
+constexpr int SAVE_VERSION = 3;
+
 std::string trim(const std::string& _str)
 {
     const size_t first = _str.find_first_not_of(" \t\r\n");
@@ -83,7 +85,7 @@ bool SaveManager::save(const Profile& _profile, const std::string& _filePath)
         return false;
     }
 
-    file << "version=2\n";
+    file << "version=" << SAVE_VERSION << "\n";
     file << "rank=" << static_cast<int>(_profile.getRank()) << "\n";
     file << "rank_points=" << _profile.getRankPoints() << "\n";
     file << "coins=" << _profile.getCoins() << "\n";
@@ -102,6 +104,28 @@ bool SaveManager::save(const Profile& _profile, const std::string& _filePath)
         const auto type = static_cast<ITEM_TYPE>(i);
         file << "item_" << i << "=" << _profile.getStorageCount(type) << "\n";
     }
+
+    for (int i = 0; i < static_cast<int>(UPGRADE_TYPE_NUMBER); ++i)
+    {
+        file << "upgrade_" << i << "=" << _profile.getUpgradeLevel(static_cast<UPGRADE_TYPE>(i)) << "\n";
+    }
+    for (int i = 0; i < MAX_MISSION_KINDS; ++i)
+    {
+        const int count = _profile.getMissionClearCount(static_cast<size_t>(i));
+        if (count > 0)
+        {
+            file << "cleared_" << i << "=" << count << "\n";
+        }
+    }
+    for (int i = 0; i < static_cast<int>(ENEMY_TYPE_NUMBER); ++i)
+    {
+        const int count = _profile.getEnemyDefeatCount(static_cast<ENEMY_TYPE>(i));
+        if (count > 0)
+        {
+            file << "defeated_" << i << "=" << count << "\n";
+        }
+    }
+    file << "best_depth=" << _profile.getBestDepth() << "\n";
 
     const auto& roster = _profile.getRoster();
     file << "roster_count=" << roster.size() << "\n";
@@ -142,6 +166,7 @@ bool SaveManager::load(Profile& _profile, const std::string& _filePath)
 
     int validKeys = 0;
     bool sawVersion = false;
+    int version = SAVE_VERSION;
     bool sawRoster = false;
     bool sawParty = false;
     std::vector<RosterMember> loadedRoster;
@@ -178,7 +203,10 @@ bool SaveManager::load(Profile& _profile, const std::string& _filePath)
                 _profile.reset();
                 return false;
             }
-            loadedRoster[idx].name = valStr;
+            // 旧版（version 2 以前）の仲間は、種族の新しい名前で迎えなおす
+            loadedRoster[idx].name = (version < 3)
+                ? Partner::GetSpeciesInfo(loadedRoster[idx].species).name
+                : valStr;
             validKeys++;
             continue;
         }
@@ -192,12 +220,13 @@ bool SaveManager::load(Profile& _profile, const std::string& _filePath)
 
         if (key == "version")
         {
-            if (val != 1 && val != 2)
+            if (val < 1 || val > SAVE_VERSION)
             {
                 _profile.reset();
                 return false;
             }
             sawVersion = true;
+            version = val;
             validKeys++;
         }
         else if (key == "rank")
@@ -207,7 +236,7 @@ bool SaveManager::load(Profile& _profile, const std::string& _filePath)
                 _profile.reset();
                 return false;
             }
-            temp.setRank(static_cast<RESCUE_RANK>(val));
+            temp.setRank(static_cast<KEEPER_RANK>(val));
             validKeys++;
         }
         else if (key == "rank_points")
@@ -304,6 +333,43 @@ bool SaveManager::load(Profile& _profile, const std::string& _filePath)
             temp.setStorageCount(static_cast<ITEM_TYPE>(itemIdx), val);
             validKeys++;
         }
+        else if (key.rfind("upgrade_", 0) == 0 || key.rfind("cleared_", 0) == 0 || key.rfind("defeated_", 0) == 0)
+        {
+            const size_t underscore = key.find('_');
+            const std::string kind = key.substr(0, underscore);
+            const int limit = (kind == "upgrade") ? static_cast<int>(UPGRADE_TYPE_NUMBER)
+                : (kind == "cleared") ? MAX_MISSION_KINDS
+                : static_cast<int>(ENEMY_TYPE_NUMBER);
+            int idx = -1;
+            if (!parseStrictInt(key.substr(underscore + 1), idx) || idx < 0 || idx >= limit || val < 0)
+            {
+                _profile.reset();
+                return false;
+            }
+            if (kind == "upgrade")
+            {
+                temp.setUpgradeLevel(static_cast<UPGRADE_TYPE>(idx), val);
+            }
+            else if (kind == "cleared")
+            {
+                temp.setMissionClearCount(static_cast<size_t>(idx), val);
+            }
+            else
+            {
+                temp.setEnemyDefeatCount(static_cast<ENEMY_TYPE>(idx), val);
+            }
+            validKeys++;
+        }
+        else if (key == "best_depth")
+        {
+            if (val < 0)
+            {
+                _profile.reset();
+                return false;
+            }
+            temp.setBestDepth(val);
+            validKeys++;
+        }
         else if (key == "roster_count")
         {
             if (val < 0 || val > MAX_ROSTER_SIZE)
@@ -341,12 +407,8 @@ bool SaveManager::load(Profile& _profile, const std::string& _filePath)
                     return false;
                 }
                 const auto species = static_cast<PARTNER_SPECIES>(val);
-                const PartnerSpeciesInfo info = Partner::GetSpeciesInfo(species);
                 member.species = species;
-                if (member.name == "ピカチュウ" && species != SPECIES_PIKACHU)
-                {
-                    member.name = info.name;
-                }
+                member.name = Partner::GetSpeciesInfo(species).name;
             }
             else if (field == "level")
             {
@@ -453,7 +515,7 @@ bool SaveManager::load(Profile& _profile, const std::string& _filePath)
     }
 
     // ポイントに対してランクが低ければ整合させる
-    const RESCUE_RANK computed = Profile::computeRankForPoints(temp.getRankPoints());
+    const KEEPER_RANK computed = Profile::computeRankForPoints(temp.getRankPoints());
     if (computed > temp.getRank())
     {
         temp.setRank(computed);

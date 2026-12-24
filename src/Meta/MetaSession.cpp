@@ -91,6 +91,7 @@ Mission MetaSession::getSelectedMission() const
 
 void MetaSession::applyProfileToPlayer(Player& _player) const
 {
+    _player.setMaxOil(mProfile.getMaxOil());
     _player.applyMetaStats(
         mProfile.getPlayerLevel(),
         mProfile.getPlayerExp(),
@@ -105,7 +106,7 @@ void MetaSession::applyProfileToPlayer(Player& _player) const
     }
 }
 
-std::vector<Partner> MetaSession::createActivePartners(const std::vector<SDL_Rect>& _spriteClips) const
+std::vector<Partner> MetaSession::createActivePartners() const
 {
     std::vector<Partner> partners;
     const auto& roster = mProfile.getRoster();
@@ -118,10 +119,7 @@ std::vector<Partner> MetaSession::createActivePartners(const std::vector<SDL_Rec
             continue;
         }
         Partner p(roster[idx], idx);
-        if (!_spriteClips.empty())
-        {
-            p.sprile_clips = _spriteClips;
-        }
+        p.applyBond(mProfile.getBondPercent());
         partners.push_back(std::move(p));
         if (static_cast<int>(partners.size()) >= MAX_PARTY_PARTNERS)
         {
@@ -140,6 +138,7 @@ void MetaSession::loadStorageToInventory(int _inventory[ITEM_TYPE_NUMBER]) const
     }
 
     ItemInventory bag;
+    bag.setCapacity(mProfile.getBagCapacity());
     for (int i = 0; i < static_cast<int>(ITEM_TYPE_NUMBER); ++i)
     {
         const ITEM_TYPE type = static_cast<ITEM_TYPE>(i);
@@ -149,7 +148,7 @@ void MetaSession::loadStorageToInventory(int _inventory[ITEM_TYPE_NUMBER]) const
         {
             if (Item::isStackable(type))
             {
-                const int want = std::min(stored, IRON_THORN_MAX_STACK);
+                const int want = std::min(stored, FEATHER_DART_MAX_STACK);
                 if (bag.add(type, want))
                 {
                     taken = want;
@@ -176,6 +175,7 @@ void MetaSession::loadStorageToInventory(ItemInventory& _inventory) const
 {
     int arr[ITEM_TYPE_NUMBER] = {0};
     loadStorageToInventory(arr);
+    _inventory.setCapacity(mProfile.getBagCapacity());
     _inventory.loadFromArray(arr);
 }
 
@@ -188,10 +188,22 @@ void MetaSession::recordVictory(const Mission& _mission, int _floorReached, cons
     result.turnsUsed = _mission.getTurnCount();
     result.turnLimit = _mission.getTurnLimit();
     result.floorReached = std::max(1, std::min(_floorReached, _mission.getFloorCount()));
-    result.totalFloors = _mission.getFloorCount();
+    result.totalFloors = _mission.isEndless() ? result.floorReached : _mission.getFloorCount();
 
     const int bonusMult = mOffers.empty() ? 100 : mOffers[mSelectedIndex].bonusMultiplierPercent;
     mProfile.applyMissionVictory(result, bonusMult);
+    if (!mOffers.empty())
+    {
+        result.clearText = mOffers[mSelectedIndex].clearText;
+        mProfile.setMissionClearCount(mSelectedIndex, mProfile.getMissionClearCount(mSelectedIndex) + 1);
+    }
+    result.endless = _mission.isEndless();
+    if (result.endless)
+    {
+        result.newBestDepth = result.floorReached > mProfile.getBestDepth();
+        mProfile.setBestDepth(std::max(mProfile.getBestDepth(), result.floorReached));
+        result.bestDepth = mProfile.getBestDepth();
+    }
 
     for (PARTNER_SPECIES species : _pendingRecruits)
     {
@@ -263,9 +275,38 @@ void MetaSession::recordDefeat(const Mission& _mission, int _floorReached, const
     result.floorReached = std::max(1, _floorReached);
     result.totalFloors = _mission.getFloorCount();
     result.defeatReason = _reason;
+    result.endless = _mission.isEndless();
+    if (result.endless)
+    {
+        // 力つきても、どこまで降りたかは手帳に残る
+        result.newBestDepth = result.floorReached > mProfile.getBestDepth();
+        mProfile.setBestDepth(std::max(mProfile.getBestDepth(), result.floorReached));
+        result.bestDepth = mProfile.getBestDepth();
+    }
 
     mStoredOverflow.fill(0);
     mProfile.applyMissionDefeat(result);
     mLastResult = result;
     save();
+}
+
+void MetaSession::recordEndlessReturn(const Mission& _mission, int _floorReached, const ItemInventory& _inventory, int _collectedCoins, const std::vector<PARTNER_SPECIES>& _pendingRecruits)
+{
+    // 報酬は「見つけた人数」と「降りた階数」だけで決め、残りターンは数えない
+    Mission settled = _mission;
+    settled.getTurnCountRef() = settled.getTurnLimit();
+    recordVictory(settled, _floorReached, _inventory, _collectedCoins, _pendingRecruits);
+}
+
+void MetaSession::noteEnemyDefeated(ENEMY_TYPE _type)
+{
+    mProfile.setEnemyDefeatCount(_type, mProfile.getEnemyDefeatCount(_type) + 1);
+}
+
+bool MetaSession::isSpeciesOnRoster(PARTNER_SPECIES _species) const
+{
+    const auto& roster = mProfile.getRoster();
+    return std::any_of(roster.begin(), roster.end(), [_species](const RosterMember& _member) {
+        return _member.species == _species;
+    });
 }

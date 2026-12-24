@@ -42,9 +42,9 @@ public:
     void applyProfileToPlayer(Player& _player) const;
 
     /// @brief 出撃中のパートナーインスタンスを生成する
-    std::vector<Partner> createActivePartners(const std::vector<SDL_Rect>& _spriteClips) const;
+    std::vector<Partner> createActivePartners() const;
 
-    /// @brief 倉庫のアイテムをダンジョン所持品へ読み込む
+    /// @brief 倉庫の道具をダンジョン所持品へ読み込む
     void loadStorageToInventory(int _inventory[ITEM_TYPE_NUMBER]) const;
     void loadStorageToInventory(ItemInventory& _inventory) const;
 
@@ -52,10 +52,19 @@ public:
     void recordVictory(const Mission& _mission, int _floorReached, const int _inventory[ITEM_TYPE_NUMBER], int _collectedCoins = 0, const std::vector<PARTNER_SPECIES>& _pendingRecruits = {});
     void recordVictory(const Mission& _mission, int _floorReached, const ItemInventory& _inventory, int _collectedCoins = 0, const std::vector<PARTNER_SPECIES>& _pendingRecruits = {});
 
-    /// @brief あなぬけのだま等で途中脱出した際、所持品と拾得ポケを倉庫へ保存する
+    /// @brief 帰り糸等で途中脱出した際、所持品と拾得ルクを倉庫へ保存する
     void recordEscape(const ItemInventory& _inventory, int _collectedCoins = 0);
 
-    /// @brief 敗北を記録し、所持ポケ半減・自動セーブを行う
+    /// @brief 底なしの夜からの帰還を記録する（見つけた人数と深さに応じて報酬を得る）
+    void recordEndlessReturn(const Mission& _mission, int _floorReached, const ItemInventory& _inventory, int _collectedCoins = 0, const std::vector<PARTNER_SPECIES>& _pendingRecruits = {});
+
+    /// @brief 倒した影を手帳に書きとめる（保存は冒険の終わりに行う）
+    void noteEnemyDefeated(ENEMY_TYPE _type);
+
+    /// @brief その種族がもう宿にいるか
+    bool isSpeciesOnRoster(PARTNER_SPECIES _species) const;
+
+    /// @brief 敗北を記録し、所持ルク半減・自動セーブを行う
     void recordDefeat(const Mission& _mission, int _floorReached, const std::string& _reason);
 
     const MissionResult& getLastResult() const { return mLastResult; }

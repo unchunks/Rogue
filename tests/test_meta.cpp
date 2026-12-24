@@ -8,7 +8,9 @@
 
 #include "SDL2/SDL.h"
 #include "GenerateDungeon/Const.h"
+#include "GenerateDungeon/Enemy.h"
 #include "GenerateDungeon/Enum.h"
+#include "GenerateDungeon/Item.h"
 #include "GenerateDungeon/Mission.h"
 #include "GenerateDungeon/Player.h"
 #include "Meta/MetaSession.h"
@@ -36,7 +38,7 @@ void test_reward_calculation()
 {
     std::cout << "Testing reward calculation..." << std::endl;
 
-    // 救助3体, 使用80/200ターン(残り120), 5フロア, 倍率100%
+    // 迷い子の発見3体, 使用80/200ターン(残り120), 5フロア, 倍率100%
     const RewardCalculation r1 = Profile::calculateVictoryReward(3, 80, 200, 5, 100);
     const int expectedCoins1 =
         3 * REWARD_COINS_PER_RESCUE +
@@ -74,13 +76,13 @@ void test_profile_progression_and_defeat()
     std::cout << "Testing profile progression and defeat..." << std::endl;
 
     Profile profile;
-    assert(profile.getRank() == RANK_NORMAL);
+    assert(profile.getRank() == RANK_SPARK);
     assert(profile.getCoins() == 0);
     assert(profile.getPlayerLevel() == 1);
     assert(profile.getPlayerMaxHP() == PLAYER_HP);
 
     MissionResult res;
-    res.missionName = "こもれびの森";
+    res.missionName = "木もれ日の森";
     res.rescueTarget = 2;
     res.rescuedCount = 2;
     res.turnsUsed = 50;
@@ -91,11 +93,11 @@ void test_profile_progression_and_defeat()
     profile.applyMissionVictory(res, 100);
     assert(res.victory);
     assert(res.coinsEarned > 0);
-    assert(res.rankPointsEarned >= RANK_THRESHOLD_BRONZE);
+    assert(res.rankPointsEarned >= RANK_THRESHOLD_WICK);
     assert(res.rankedUp);
-    assert(res.oldRank == RANK_NORMAL);
-    assert(res.newRank == RANK_BRONZE);
-    assert(profile.getRank() == RANK_BRONZE);
+    assert(res.oldRank == RANK_SPARK);
+    assert(res.newRank == RANK_WICK);
+    assert(profile.getRank() == RANK_WICK);
     assert(profile.getMissionsCleared() == 1);
     assert(res.leveledUp);
     assert(profile.getPlayerLevel() >= 2);
@@ -103,7 +105,7 @@ void test_profile_progression_and_defeat()
     assert(profile.getPlayerSTR() == PLAYER_STR + (profile.getPlayerLevel() - 1) * LEVEL_UP_STR_BONUS);
     assert(profile.getPlayerVIT() == PLAYER_VIT + (profile.getPlayerLevel() - 1) * LEVEL_UP_VIT_BONUS);
 
-    // 敗北で所持ポケ半減
+    // 敗北で所持ルク半減
     profile.setCoins(101);
     MissionResult failRes;
     failRes.missionName = "試練";
@@ -130,12 +132,12 @@ void test_save_load_roundtrip_and_corruption()
     missing.setCoins(999);
     assert(!SaveManager::load(missing, savePath.string()));
     assert(missing.getCoins() == 0);
-    assert(missing.getRank() == RANK_NORMAL);
+    assert(missing.getRank() == RANK_SPARK);
     assert(missing.getPlayerLevel() == 1);
 
     // 2. 正常セーブ＆ロードのラウンドトリップ
     Profile original;
-    original.setRank(RANK_SILVER);
+    original.setRank(RANK_CANDLE);
     original.setRankPoints(345);
     original.setCoins(1234);
     original.setMissionsCleared(7);
@@ -150,7 +152,7 @@ void test_save_load_roundtrip_and_corruption()
 
     Profile loaded;
     assert(SaveManager::load(loaded, savePath.string()));
-    assert(loaded.getRank() == RANK_SILVER);
+    assert(loaded.getRank() == RANK_CANDLE);
     assert(loaded.getRankPoints() == 345);
     assert(loaded.getCoins() == 1234);
     assert(loaded.getMissionsCleared() == 7);
@@ -215,15 +217,15 @@ void test_mission_board_and_meta_session()
 
     assert(session.getProfile().getStorageCount(ITEM_HEAL_SMALL) == 2);
     assert(session.getProfile().getStorageCount(ITEM_HEAL_MEDIUM) == 1);
-    assert(session.getProfile().getRank() >= RANK_BRONZE);
+    assert(session.getProfile().getRank() >= RANK_WICK);
     assert(session.isMissionUnlocked(2));
 
-    // プレイヤーへのステータス・倉庫・わざ/特性カスタマイズ適用＆永続化確認
-    session.getProfile().setPlayerAbility(ABILITY_TECHNICIAN);
-    session.getProfile().setPlayerSkill(0, SKILL_FURY_SWIPES);
-    session.getProfile().setPlayerSkill(1, SKILL_FLAMETHROWER);
-    session.getProfile().setPlayerSkill(2, SKILL_EARTHQUAKE);
-    session.getProfile().setPlayerSkill(3, SKILL_HEAL_BELL);
+    // プレイヤーへのステータス・倉庫・灯技/気質カスタマイズ適用＆永続化確認
+    session.getProfile().setPlayerAbility(ABILITY_FINE_HANDS);
+    session.getProfile().setPlayerSkill(0, SKILL_FEATHER_FLURRY);
+    session.getProfile().setPlayerSkill(1, SKILL_BONFIRE_WAVE);
+    session.getProfile().setPlayerSkill(2, SKILL_EARTH_RUMBLE);
+    session.getProfile().setPlayerSkill(3, SKILL_DAWN_BELL);
     assert(session.save());
 
     Player p(0, 0, PLAYER_HP, PLAYER_STR, PLAYER_VIT);
@@ -231,11 +233,11 @@ void test_mission_board_and_meta_session()
     assert(p.level == session.getProfile().getPlayerLevel());
     assert(p.getMaxHP() == session.getProfile().getPlayerMaxHP());
     assert(p.getSTR() == session.getProfile().getPlayerSTR());
-    assert(p.getAbility() == ABILITY_TECHNICIAN);
-    assert(p.getSkillSlot(0) == SKILL_FURY_SWIPES);
-    assert(p.getSkillSlot(1) == SKILL_FLAMETHROWER);
-    assert(p.getSkillSlot(2) == SKILL_EARTHQUAKE);
-    assert(p.getSkillSlot(3) == SKILL_HEAL_BELL);
+    assert(p.getAbility() == ABILITY_FINE_HANDS);
+    assert(p.getSkillSlot(0) == SKILL_FEATHER_FLURRY);
+    assert(p.getSkillSlot(1) == SKILL_BONFIRE_WAVE);
+    assert(p.getSkillSlot(2) == SKILL_EARTH_RUMBLE);
+    assert(p.getSkillSlot(3) == SKILL_DAWN_BELL);
 
     int loadedInv[ITEM_TYPE_NUMBER] = {0};
     session.loadStorageToInventory(loadedInv);
@@ -246,13 +248,138 @@ void test_mission_board_and_meta_session()
     session.getProfile().reset();
     assert(session.load());
     assert(session.getProfile().getStorageCount(ITEM_HEAL_SMALL) == 2);
-    assert(session.getProfile().getRank() >= RANK_BRONZE);
-    assert(session.getProfile().getPlayerAbility() == ABILITY_TECHNICIAN);
-    assert(session.getProfile().getPlayerSkill(0) == SKILL_FURY_SWIPES);
-    assert(session.getProfile().getPlayerSkill(3) == SKILL_HEAL_BELL);
+    assert(session.getProfile().getRank() >= RANK_WICK);
+    assert(session.getProfile().getPlayerAbility() == ABILITY_FINE_HANDS);
+    assert(session.getProfile().getPlayerSkill(0) == SKILL_FEATHER_FLURRY);
+    assert(session.getProfile().getPlayerSkill(3) == SKILL_DAWN_BELL);
 
     std::filesystem::remove(sessionPath, ec);
     std::cout << "[PASS] MissionBoard and MetaSession tests passed!" << std::endl;
+}
+
+void test_mission_structure()
+{
+    std::cout << "Testing mission structure..." << std::endl;
+
+    const auto offers = MissionBoard::getAvailableMissions();
+    assert(offers.size() >= 12 && offers.size() <= static_cast<size_t>(MAX_MISSION_KINDS));
+    for (const auto& offer : offers)
+    {
+        assert(!offer.title.empty() && !offer.client.empty() && !offer.story.empty() && !offer.clearText.empty());
+
+        Mission mission = offer.mission;
+        if (mission.isEndless())
+        {
+            continue;
+        }
+        // 各階で現れた迷い子を全員見つけて降りると、最後の階でちょうど全員になる
+        for (int floor = 1; floor <= mission.getFloorCount(); ++floor)
+        {
+            assert(!mission.isComplete());
+            const int lost = mission.getLostOnesForFloor(floor);
+            assert(floor < mission.getFloorCount() || lost >= 1);
+            for (int i = 0; i < lost; ++i)
+            {
+                mission.addRescue();
+            }
+            if (mission.getBossForFloor(floor) != ENEMY_TYPE_NUMBER)
+            {
+                assert(!mission.isComplete());
+                mission.markBossDefeated();
+            }
+        }
+        assert(mission.getRescuedCount() == mission.getRescueTarget());
+        assert(mission.isComplete());
+
+        // 途中の迷い子を見のがしても、最後の階に全員が残っている
+        const Mission untouched = offer.mission;
+        assert(untouched.getLostOnesForFloor(untouched.getFloorCount()) == untouched.getRescueTarget());
+    }
+
+    // 底なしの夜: 終わりがなく、土地が移り変わり、5階ごとに主が出る
+    const Mission endless = offers.back().mission;
+    assert(endless.isEndless() && !endless.isComplete());
+    assert(endless.getRealmForFloor(1) != endless.getRealmForFloor(4));
+    assert(endless.getBossForFloor(4) == ENEMY_TYPE_NUMBER);
+    assert(Enemy::IsBossType(endless.getBossForFloor(5)));
+    assert(Enemy::IsBossType(endless.getBossForFloor(40)));
+    assert(endless.getThreatForFloor(21) > endless.getThreatForFloor(1));
+
+    std::cout << "[PASS] Mission structure tests passed!" << std::endl;
+}
+
+void test_inn_facilities()
+{
+    std::cout << "Testing shop, workshop and handbook..." << std::endl;
+
+    Profile profile;
+    assert(!profile.buyItem(ITEM_HEAL_SMALL));
+    profile.setCoins(1000);
+    assert(profile.buyItem(ITEM_HEAL_SMALL, 2));
+    assert(profile.getCoins() == 1000 - Item::getPriceForType(ITEM_HEAL_SMALL) * 2);
+    assert(profile.getStorageCount(ITEM_HEAL_SMALL) == 2);
+    assert(!profile.buyItem(ITEM_LUK_COIN));
+
+    // 品ぞろえはランクで増え、売り物には必ず値段がある
+    size_t previous = 0;
+    for (int r = 0; r < static_cast<int>(RANK_COUNT); ++r)
+    {
+        const auto items = Profile::getShopItems(static_cast<KEEPER_RANK>(r));
+        assert(items.size() >= previous);
+        previous = items.size();
+        for (ITEM_TYPE type : items)
+        {
+            assert(Item::getPriceForType(type) > 0);
+        }
+    }
+
+    // 強化は値段が上がっていき、上限で止まる
+    const int baseHp = profile.getPlayerMaxHP();
+    const int firstCost = profile.getUpgradeCost(UPGRADE_HP);
+    profile.setCoins(firstCost);
+    assert(profile.buyUpgrade(UPGRADE_HP));
+    assert(profile.getCoins() == 0);
+    assert(profile.getPlayerMaxHP() == baseHp + UPGRADE_HP_PER_LEVEL);
+    assert(profile.getUpgradeCost(UPGRADE_HP) > firstCost);
+    assert(!profile.buyUpgrade(UPGRADE_HP));
+    profile.setUpgradeLevel(UPGRADE_HP, 999);
+    assert(profile.getUpgradeLevel(UPGRADE_HP) == Profile::getUpgradeMaxLevel(UPGRADE_HP));
+    assert(profile.getUpgradeCost(UPGRADE_HP) == 0);
+
+    // 保存して読みなおしても、手帳・強化・最深記録が残る
+    const std::string path = "test_inn_save.dat";
+    profile.setUpgradeLevel(UPGRADE_OIL, 2);
+    profile.setMissionClearCount(3, 4);
+    profile.setEnemyDefeatCount(BOSS_YONAKA, 2);
+    profile.setBestDepth(17);
+    assert(SaveManager::save(profile, path));
+    Profile loaded;
+    assert(SaveManager::load(loaded, path));
+    assert(loaded.getMaxOil() == OIL_MAX + 2 * UPGRADE_OIL_PER_LEVEL);
+    assert(loaded.getMissionClearCount(3) == 4);
+    assert(loaded.getEnemyDefeatCount(BOSS_YONAKA) == 2);
+    assert(loaded.getBestDepth() == 17);
+
+    // 旧版のセーブ（道具16種・仲間の名前が古い）も読め、仲間は新しい名前になる
+    {
+        std::ofstream old(path, std::ios::trunc);
+        old << "version=2\nrank=2\nrank_points=310\ncoins=77\nitem_0=3\nitem_15=0\n"
+            << "roster_count=2\n"
+            << "roster_0_species=3\nroster_0_level=4\nroster_0_exp=5\nroster_0_ability=8\nroster_0_skill1=2\nroster_0_skill2=3\nroster_0_name=OLD\n"
+            << "roster_1_species=0\nroster_1_level=1\nroster_1_exp=0\nroster_1_ability=11\nroster_1_skill1=9\nroster_1_skill2=10\nroster_1_name=OLD\n"
+            << "party_count=1\nparty_0=1\n";
+    }
+    assert(SaveManager::load(loaded, path));
+    assert(loaded.getCoins() == 77 && loaded.getStorageCount(ITEM_HEAL_SMALL) == 3);
+    assert(loaded.getRank() == RANK_CANDLE);
+    assert(loaded.getRoster().size() == 2 && loaded.getRoster()[0].level == 4);
+    assert(loaded.getRoster()[0].name == Partner::GetSpeciesInfo(SPECIES_THUNDER_OWL).name);
+    assert(loaded.getRoster()[1].name == Partner::GetSpeciesInfo(SPECIES_LEAF_FAWN).name);
+    assert(loaded.getUpgradeLevel(UPGRADE_HP) == 0 && loaded.getBestDepth() == 0);
+
+    std::error_code ec;
+    std::filesystem::remove(path, ec);
+    std::cout << "[PASS] Inn facility tests passed!" << std::endl;
 }
 
 int main()
@@ -261,6 +388,8 @@ int main()
     test_profile_progression_and_defeat();
     test_save_load_roundtrip_and_corruption();
     test_mission_board_and_meta_session();
+    test_mission_structure();
+    test_inn_facilities();
 
     std::cout << "\n=== All Meta tests passed successfully! ===" << std::endl;
     return 0;
