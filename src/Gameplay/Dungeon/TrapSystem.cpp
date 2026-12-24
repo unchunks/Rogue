@@ -44,7 +44,10 @@ void drawTrapIcon(SDL_Renderer* _renderer, const Trap& _trap, int _tileScreenX, 
     case TRAP_SLEEP:   frameColor = {80, 175, 255, 255}; break;
     case TRAP_WARP:    frameColor = {245, 215, 65, 255}; break;
     case TRAP_BLAST:   frameColor = {255, 85, 45, 255};  break;
-    case TRAP_MONSTER: frameColor = _trap.isActive() ? SDL_Color{225, 40, 70, 255} : SDL_Color{110, 110, 120, 255}; break;
+    case TRAP_OIL_LEAK:   frameColor = {225, 160, 60, 255}; break;
+    case TRAP_SKILL_SEAL: frameColor = {110, 225, 200, 255}; break;
+    case TRAP_WEB:        frameColor = {215, 215, 230, 255}; break;
+    case TRAP_SHADOW: frameColor = _trap.isActive() ? SDL_Color{225, 40, 70, 255} : SDL_Color{110, 110, 120, 255}; break;
     default: break;
     }
 
@@ -82,12 +85,36 @@ void drawTrapIcon(SDL_Renderer* _renderer, const Trap& _trap, int _tileScreenX, 
         }
         drawRectFilled(_renderer, ox + 23, oy + 23, 10, 10, {255, 230, 90, 255});
         break;
-    case TRAP_MONSTER:
-        // モンスターの牙・警告マーク
+    case TRAP_SHADOW:
+        // 影の牙・警告マーク
         drawRectFilled(_renderer, ox + 16, oy + 16, 6, 18, frameColor);
         drawRectFilled(_renderer, ox + 25, oy + 14, 6, 20, frameColor);
         drawRectFilled(_renderer, ox + 34, oy + 16, 6, 18, frameColor);
         drawRectFilled(_renderer, ox + 18, oy + 38, 20, 4, frameColor);
+        break;
+    case TRAP_OIL_LEAK:
+        // こぼれた油のしずく
+        drawRectFilled(_renderer, ox + 25, oy + 14, 6, 8, frameColor);
+        drawRectFilled(_renderer, ox + 21, oy + 22, 14, 10, frameColor);
+        drawRectFilled(_renderer, ox + 15, oy + 34, 26, 6, frameColor);
+        break;
+    case TRAP_SKILL_SEAL:
+        // 封をするかんぬき
+        drawRectFilled(_renderer, ox + 14, oy + 25, 28, 6, frameColor);
+        drawRectFilled(_renderer, ox + 18, oy + 15, 6, 26, frameColor);
+        drawRectFilled(_renderer, ox + 32, oy + 15, 6, 26, frameColor);
+        break;
+    case TRAP_WEB:
+        // 十字と輪の巣
+        drawRectFilled(_renderer, ox + 27, oy + 13, 2, 30, frameColor);
+        drawRectFilled(_renderer, ox + 13, oy + 27, 30, 2, frameColor);
+        for (int r = 6; r <= 12; r += 6)
+        {
+            drawRectFilled(_renderer, ox + 28 - r, oy + 28 - r, r * 2, 2, frameColor);
+            drawRectFilled(_renderer, ox + 28 - r, oy + 26 + r, r * 2, 2, frameColor);
+            drawRectFilled(_renderer, ox + 28 - r, oy + 28 - r, 2, r * 2, frameColor);
+            drawRectFilled(_renderer, ox + 26 + r, oy + 28 - r, 2, r * 2, frameColor);
+        }
         break;
     default:
         break;
@@ -201,18 +228,18 @@ void TrapSystem::triggerTrapEffect(
     const Ivec2 pos = _trap.getPos();
     if (_eventBus)
     {
-        _eventBus->Publish(LogMessageEvent{_player.getName() + "は " + _trap.getName() + " を ふんでしまった！"});
+        _eventBus->Publish(LogMessageEvent{_player.getName() + "は " + _trap.getName() + "を 踏んでしまった！"});
         _eventBus->Publish(TrapTriggeredEvent{_trap.getType(), _trap.getName(), pos.x, pos.y});
     }
 
     switch (_trap.getType())
     {
     case TRAP_POISON:
-        if (_player.getAbility() == ABILITY_IMMUNITY)
+        if (_player.getAbility() == ABILITY_CLEAN_BLOOD)
         {
             if (_eventBus)
             {
-                _eventBus->Publish(LogMessageEvent{"しかし めんえきで どくを防いだ！"});
+                _eventBus->Publish(LogMessageEvent{"しかし 清めの血が どくを防いだ！"});
             }
         }
         else
@@ -220,18 +247,18 @@ void TrapSystem::triggerTrapEffect(
             _player.applyPoison(TRAP_POISON_TURNS);
             if (_eventBus)
             {
-                _eventBus->Publish(LogMessageEvent{"どくを うけてしまった！"});
+                _eventBus->Publish(LogMessageEvent{"毒けむりを 吸いこんでしまった！"});
             }
         }
         break;
 
     case TRAP_SLEEP:
     {
-        if (_player.getAbility() == ABILITY_VITAL_SPIRIT)
+        if (_player.getAbility() == ABILITY_NIGHT_WATCH)
         {
             if (_eventBus)
             {
-                _eventBus->Publish(LogMessageEvent{"しかし やるきで ねむりを防いだ！"});
+                _eventBus->Publish(LogMessageEvent{"しかし 寝ずの番で ねむらなかった！"});
             }
         }
         else
@@ -241,7 +268,7 @@ void TrapSystem::triggerTrapEffect(
             _player.applySleep(turns);
             if (_eventBus)
             {
-                _eventBus->Publish(LogMessageEvent{"ねむくなって しまった！"});
+                _eventBus->Publish(LogMessageEvent{"まぶたが 重くなってきた…"});
             }
         }
         break;
@@ -271,7 +298,7 @@ void TrapSystem::triggerTrapEffect(
         }
         if (_eventBus)
         {
-            _eventBus->Publish(LogMessageEvent{"どこかへ ワープしてしまった！"});
+            _eventBus->Publish(LogMessageEvent{"風に さらわれて 別の場所へ 飛ばされた！"});
         }
         break;
     }
@@ -280,7 +307,7 @@ void TrapSystem::triggerTrapEffect(
     {
         if (_eventBus)
         {
-            _eventBus->Publish(LogMessageEvent{"大ばくはつが おきた！"});
+            _eventBus->Publish(LogMessageEvent{"火薬が 爆発した！"});
         }
 
         const int playerDmg = _player.applyDirectDamage(TRAP_BLAST_DAMAGE, true);
@@ -296,7 +323,7 @@ void TrapSystem::triggerTrapEffect(
                 pos.x,
                 pos.y
             });
-            _eventBus->Publish(LogMessageEvent{_player.getName() + "は " + std::to_string(playerDmg) + "の ダメージを うけた！"});
+            _eventBus->Publish(LogMessageEvent{_player.getName() + "は " + std::to_string(playerDmg) + "の ダメージを 受けた！"});
         }
 
         // 隣接8マスの敵にも爆風ダメージ
@@ -323,11 +350,11 @@ void TrapSystem::triggerTrapEffect(
                         ePos.x,
                         ePos.y
                     });
-                    _eventBus->Publish(LogMessageEvent{enemy.getName() + "は ばくふうで " + std::to_string(eDmg) + "の ダメージ！"});
+                    _eventBus->Publish(LogMessageEvent{enemy.getName() + "は 爆風で " + std::to_string(eDmg) + "の ダメージ！"});
                     if (died)
                     {
-                        _eventBus->Publish(LogMessageEvent{enemy.getName() + "を たおした！"});
-                        _eventBus->Publish(EnemyDefeatedEvent{enemy.ID, enemy.getName(), enemy.EXP});
+                        _eventBus->Publish(LogMessageEvent{enemy.getName() + "を 倒した！"});
+                        _eventBus->Publish(EnemyDefeatedEvent{enemy.ID, enemy.getName(), enemy.EXP, ePos.x, ePos.y, enemy.getEnemyType()});
                     }
                 }
             }
@@ -335,7 +362,7 @@ void TrapSystem::triggerTrapEffect(
         break;
     }
 
-    case TRAP_MONSTER:
+    case TRAP_SHADOW:
     {
         _trap.deactivate();
         std::vector<Ivec2> candidates;
@@ -368,8 +395,8 @@ void TrapSystem::triggerTrapEffect(
         }
 
         std::shuffle(candidates.begin(), candidates.end(), random_engine);
-        const int span = std::max(1, TRAP_MONSTER_MAX_SPAWN - TRAP_MONSTER_MIN_SPAWN + 1);
-        const int desired = TRAP_MONSTER_MIN_SPAWN + (random_num(random_engine) % span);
+        const int span = std::max(1, TRAP_SHADOW_MAX_SPAWN - TRAP_SHADOW_MIN_SPAWN + 1);
+        const int desired = TRAP_SHADOW_MIN_SPAWN + (random_num(random_engine) % span);
         const int spawnCount = std::min(desired, static_cast<int>(candidates.size()));
         for (int i = 0; i < spawnCount; ++i)
         {
@@ -380,7 +407,44 @@ void TrapSystem::triggerTrapEffect(
         }
         if (_eventBus)
         {
-            _eventBus->Publish(LogMessageEvent{"モンスターが あらわれた！"});
+            _eventBus->Publish(LogMessageEvent{"足もとから 影が わきだした！"});
+        }
+        break;
+    }
+
+    case TRAP_OIL_LEAK:
+    {
+        const int before = _player.getOil();
+        _player.setOil(before - TRAP_OIL_LEAK_AMOUNT);
+        if (_eventBus)
+        {
+            _eventBus->Publish(LogMessageEvent{"ランタンの油が " + std::to_string(before - _player.getOil()) + " こぼれた！"});
+        }
+        break;
+    }
+
+    case TRAP_SKILL_SEAL:
+    {
+        for (int slot = 0; slot < SKILL_SLOT_COUNT; ++slot)
+        {
+            if (_player.getSkillSlot(slot) != SKILL_NONE)
+            {
+                _player.setSkillCooldown(slot, _player.getSkillCooldown(slot) + TRAP_SKILL_SEAL_TURNS);
+            }
+        }
+        if (_eventBus)
+        {
+            _eventBus->Publish(LogMessageEvent{"灯技が しばらく 使えなくなった！"});
+        }
+        break;
+    }
+
+    case TRAP_WEB:
+    {
+        _player.applyStun(TRAP_WEB_TURNS);
+        if (_eventBus)
+        {
+            _eventBus->Publish(LogMessageEvent{"くもの巣に からめとられた！"});
         }
         break;
     }
@@ -402,11 +466,11 @@ void TrapSystem::TickStatus(Player& _player, EventBus* _eventBus)
         const int dmg = _player.applyDirectDamage(TRAP_POISON_DAMAGE, false);
         if (_eventBus && dmg > 0)
         {
-            _eventBus->Publish(LogMessageEvent{"どくで " + std::to_string(dmg) + "の ダメージを うけた！"});
+            _eventBus->Publish(LogMessageEvent{"どくで " + std::to_string(dmg) + "の ダメージを 受けた！"});
         }
         if (_player.getState() != DEAD && !_player.isPoisoned() && _eventBus)
         {
-            _eventBus->Publish(LogMessageEvent{"どくが なおった！"});
+            _eventBus->Publish(LogMessageEvent{"どくが 消えた！"});
         }
     }
 }
@@ -429,7 +493,7 @@ int TrapSystem::TryRevealAdjacent(Ivec2 _centerPos, int _chancePercent, EventBus
                 ++revealedCount;
                 if (_eventBus)
                 {
-                    _eventBus->Publish(LogMessageEvent{"ワナ「" + trap.getName() + "」を みつけた！"});
+                    _eventBus->Publish(LogMessageEvent{trap.getName() + "を 見つけた！"});
                 }
             }
         }

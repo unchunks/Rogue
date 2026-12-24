@@ -51,9 +51,18 @@ bool RecruitmentSystem::TryQueueRecruitOnRescue(
     if (_eventBus)
     {
         _eventBus->Publish(LogMessageEvent{
-            _rescuedName + "「ありがとう！ よかったら ぼくも 救助隊に いれてよ！」"
+            _rescuedName + "「見つけてくれて ありがとう。いっしょに 灯を ともしてもいい？」"
         });
         _eventBus->Publish(PartnerRecruitedEvent{species, _rescuedName});
     }
     return true;
+}
+
+ITEM_TYPE RecruitmentSystem::PickThanksGift(int _roll)
+{
+    static const ITEM_TYPE gifts[] = {
+        ITEM_FIREFLY_BERRY, ITEM_HEAL_SMALL, ITEM_LAMP_OIL, ITEM_CLEAR_WATER, ITEM_AMBER_PLUM, ITEM_HEAL_MEDIUM,
+        ITEM_FIRECRACKER, ITEM_ICE_BALL, ITEM_STAR_CHART, ITEM_WIND_SPRING, ITEM_POWER_TEA, ITEM_GUARD_TEA, ITEM_PARTY_STEW};
+    const int count = static_cast<int>(sizeof(gifts) / sizeof(gifts[0]));
+    return gifts[((_roll % count) + count) % count];
 }

@@ -13,18 +13,20 @@
 /// @brief 種族ごとの基本パラメータ定義
 struct PartnerSpeciesInfo
 {
-    PARTNER_SPECIES species = SPECIES_PIKACHU;
+    PARTNER_SPECIES species = SPECIES_THUNDER_OWL;
     std::string name;
     int baseHP = 90;
     int baseSTR = 18;
     int baseVIT = 16;
     ABILITY_TYPE ability = ABILITY_NONE;
-    SKILL_ID skill1 = SKILL_TACKLE;
+    SKILL_ID skill1 = SKILL_LANTERN_BASH;
     SKILL_ID skill2 = SKILL_NONE;
     SDL_Color tint{255, 255, 255, 255};
+    std::string kind;   // 種族の呼び名
+    std::string note;   // 灯守の手帳に書かれる説明
 };
 
-/// @brief リーダーに同行する仲間ポケモン（味方キャラクター）
+/// @brief 灯守に同行する仲間（味方キャラクター）
 class Partner : public Character
 {
 public:
@@ -33,15 +35,19 @@ public:
     explicit Partner(const RosterMember& _member, int _rosterIndex = -1);
 
     /// @brief 種族IDに対応する定義情報を返す
-    static PartnerSpeciesInfo GetSpeciesInfo(PARTNER_SPECIES _species);
+    static const PartnerSpeciesInfo& GetSpeciesInfo(PARTNER_SPECIES _species);
 
-    /// @brief 救助対象名から種族IDを推定する
+    /// @brief 迷い子名から種族IDを推定する
+    /// @brief 名前、または種族の呼び名から種族を引く
     static PARTNER_SPECIES SpeciesFromName(const std::string& _name);
 
     /// @brief レベルに応じたステータスを計算する
     static int ComputeMaxHP(PARTNER_SPECIES _species, int _level);
     static int ComputeSTR(PARTNER_SPECIES _species, int _level);
     static int ComputeVIT(PARTNER_SPECIES _species, int _level);
+
+    /// @brief 工房の強化「おそろいの鈴」による能力の上乗せ（%）
+    void applyBond(int _percent);
 
     /// @brief フロア開始時の状態リセット（HPと戦闘不能状態は維持）
     void resetForNewFloor();
@@ -62,7 +68,7 @@ public:
     bool hasLoggedFaint() const { return mFaintLogged; }
 
 private:
-    PARTNER_SPECIES mSpecies = SPECIES_PIKACHU;
+    PARTNER_SPECIES mSpecies = SPECIES_THUNDER_OWL;
     int mLevel = 1;
     int mExp = 0;
     int mRosterIndex = -1;

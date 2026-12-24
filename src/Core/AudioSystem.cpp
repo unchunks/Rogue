@@ -39,7 +39,7 @@ void AudioSystem::SubscribeTo(EventBus& _bus)
 
     _bus.Subscribe<HealEvent>([this](const HealEvent& evt)
     {
-        // 自動微回復(+1)での連打音を防ぎ、アイテム・わざ回復で再生
+        // 自動微回復(+1)での連打音を防ぎ、道具・灯技回復で再生
         if (evt.amount > 1)
         {
             PlaySE(SoundEffect::HEAL);
@@ -74,7 +74,7 @@ void AudioSystem::SubscribeTo(EventBus& _bus)
         PlaySE(SoundEffect::ATTACK);
     });
 
-    _bus.Subscribe<MonsterHouseEvent>([this](const MonsterHouseEvent&)
+    _bus.Subscribe<ShadowNestEvent>([this](const ShadowNestEvent&)
     {
         PlaySE(SoundEffect::CRITICAL_HIT);
     });

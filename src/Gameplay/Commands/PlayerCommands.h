@@ -70,7 +70,7 @@ public:
         }
 
         // 自然回復判定: おなかが空っぽの時は回復しない
-        if (!context.player.isStarving() && (!context.player.isMoved || context.turnCounter % 3 == 0))
+        if (!context.player.isOutOfOil() && (!context.player.isMoved || context.turnCounter % 3 == 0))
         {
             CombatSystem::ProcessHeal(context.player, 1, context.eventBus);
         }
@@ -92,7 +92,7 @@ public:
         context.player.isMoved = false;
 
         // 足踏み時はおなかが空っぽでなければ1回復
-        if (!context.player.isStarving())
+        if (!context.player.isOutOfOil())
         {
             CombatSystem::ProcessHeal(context.player, 1, context.eventBus);
         }
@@ -101,7 +101,7 @@ public:
     }
 };
 
-// 周囲のワナ・隠しアイテムをさぐるコマンド（P8）
+// 周囲のワナ・隠し道具をさぐるコマンド
 class SearchCommand : public ICommand
 {
 public:

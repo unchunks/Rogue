@@ -252,42 +252,42 @@ void test_p3_skills_and_abilities()
 {
     std::cout << "Testing P3-3 Skills and P3-4 Abilities..." << std::endl;
 
-    // 1. わざ倍率計算（基礎10 * 1.5 = 15）
+    // 1. 灯技倍率計算（基礎10 * 1.5 = 15）
     assert(CombatSystem::CalculateScaledDamage(20, 20, 1.5) == 15);
     assert(CombatSystem::CalculateScaledDamage(20, 20, 1.2) == 12);
 
-    // 2. 特性ダメージ倍率・軽減・がんじょうテスト
+    // 2. 気質ダメージ倍率・軽減・残り火テスト
     Player blazeUser(0, 0, 100, 20, 20);
-    blazeUser.setAbility(ABILITY_BLAZE);
+    blazeUser.setAbility(ABILITY_FLARE_UP);
     bool triggered = false;
     assert(AbilitySystem::ApplyAttackerMultiplier(blazeUser, 20, triggered) == 20);
     assert(!triggered);
 
-    // HP < 1/3 (30 < 33.3) で もうか発動 (+50% -> 30)
+    // HP < 1/3 (30 < 33.3) で 燃えさかり発動 (+50% -> 30)
     blazeUser.setNowHP(30);
     assert(AbilitySystem::ApplyAttackerMultiplier(blazeUser, 20, triggered) == 30);
     assert(triggered);
 
-    // かたいからだ (-20% -> 16)
+    // 厚い殻 (-20% -> 16)
     Enemy toughEnemy(DEKA, 1);
-    assert(toughEnemy.getAbility() == ABILITY_TOUGH_BODY);
+    assert(toughEnemy.getAbility() == ABILITY_THICK_SHELL);
     assert(AbilitySystem::ApplyDefenderReduction(toughEnemy, 20, triggered) == 16);
     assert(triggered);
 
-    // がんじょう: 致死ダメージをHP1で1回だけ耐える
-    Enemy sturdyEnemy(IRON, 2);
-    assert(sturdyEnemy.getAbility() == ABILITY_STURDY);
-    assert(AbilitySystem::TrySturdySurvive(sturdyEnemy, 999) == true);
-    assert(sturdyEnemy.getNowHP() == 1);
-    assert(sturdyEnemy.getState() != DEAD);
-    assert(sturdyEnemy.isSturdyUsed() == true);
+    // 残り火: 致死ダメージをHP1で1回だけ耐える
+    Enemy emberEnemy(IRON, 2);
+    assert(emberEnemy.getAbility() == ABILITY_EMBER_HEART);
+    assert(AbilitySystem::TryEmberHeartSurvive(emberEnemy, 999) == true);
+    assert(emberEnemy.getNowHP() == 1);
+    assert(emberEnemy.getState() != DEAD);
+    assert(emberEnemy.isEmberHeartUsed() == true);
     // 同じフロアでは2回目は発動しない
-    assert(AbilitySystem::TrySturdySurvive(sturdyEnemy, 999) == false);
+    assert(AbilitySystem::TryEmberHeartSurvive(emberEnemy, 999) == false);
     // フロア切り替えリセットで再び発動可能
-    sturdyEnemy.resetFloorAbilityState();
-    assert(AbilitySystem::TrySturdySurvive(sturdyEnemy, 999) == true);
+    emberEnemy.resetFloorAbilityState();
+    assert(AbilitySystem::TryEmberHeartSurvive(emberEnemy, 999) == true);
 
-    // 3. プレイヤーわざコマンド・クールダウン・ノックバック・しびれ
+    // 3. プレイヤー灯技コマンド・クールダウン・ノックバック・しびれ
     CELL_TYPE dungeon[FLOOR_H][FLOOR_W];
     for (int y = 0; y < FLOOR_H; ++y)
     {
@@ -320,7 +320,7 @@ void test_p3_skills_and_abilities()
 
     DungeonContext ctx{hero, enemies, tiles, dungeon, &bus, turnCount};
 
-    // Slot 0: たいあたり (CD=2, ノックバック1マス)
+    // Slot 0: 灯籠打ち (CD=2, ノックバック1マス)
     UseSkillCommand tackleCmd(0);
     assert(tackleCmd.Execute(ctx) == true);
     assert(turnCount == 1);
@@ -344,7 +344,7 @@ void test_p3_skills_and_abilities()
     assert(hero.getSkillCooldown(0) == 0);
     assert(hero.canUseSkillSlot(0));
 
-    // Slot 1: でんきショック (直線4マス, しびれ付与)
+    // Slot 1: 火花針 (直線4マス, しびれ付与)
     Enemy lineTarget(YUMMY, 1); // HP 100 なので耐える
     lineTarget.setDataPos(Ivec2(10, 13)); // 下へ3マス先
     enemies.push_back(lineTarget);
@@ -373,10 +373,10 @@ void test_p3_skills_and_abilities()
 
 void test_expanded_skills_and_abilities()
 {
-    std::cout << "Testing Expanded 18 Skills and 12 Abilities..." << std::endl;
+    std::cout << "Testing Expanded 30 Skills and 16 Abilities..." << std::endl;
 
-    // 1. 全18わざ・全12特性の定義と説明文が埋まっていること
-    assert(static_cast<int>(SKILL_ID_NUMBER) == 19); // SKILL_NONE + 18 moves
+    // 1. 全30灯技・全16気質の定義と説明文が埋まっていること
+    assert(static_cast<int>(SKILL_ID_NUMBER) == 31); // SKILL_NONE + 30種
     for (int i = 1; i < static_cast<int>(SKILL_ID_NUMBER); ++i)
     {
         const SkillData& s = SkillDatabase::Get(static_cast<SKILL_ID>(i));
@@ -384,7 +384,7 @@ void test_expanded_skills_and_abilities()
         assert(!s.name.empty());
         assert(!s.description.empty());
     }
-    assert(static_cast<int>(ABILITY_TYPE_NUMBER) == 13); // ABILITY_NONE + 12 abilities
+    assert(static_cast<int>(ABILITY_TYPE_NUMBER) == 17); // ABILITY_NONE + 16種
     for (int i = 1; i < static_cast<int>(ABILITY_TYPE_NUMBER); ++i)
     {
         const auto ab = static_cast<ABILITY_TYPE>(i);
@@ -401,52 +401,52 @@ void test_expanded_skills_and_abilities()
         }
     }
 
-    // 2. テクニシャン (+30% for powerMultiplier <= 1.3, not for 1.5)
+    // 2. 手わざ師 (+30% for powerMultiplier <= 1.3, not for 1.5)
     Player techHero(0, 0, 100, 20, 20);
-    techHero.setAbility(ABILITY_TECHNICIAN);
+    techHero.setAbility(ABILITY_FINE_HANDS);
     bool trig = false;
     assert(AbilitySystem::ApplyAttackerMultiplier(techHero, 20, trig, nullptr, 1.0) == 26);
     assert(trig);
     assert(AbilitySystem::ApplyAttackerMultiplier(techHero, 20, trig, nullptr, 1.5) == 20);
     assert(!trig);
 
-    // 3. スナイパー倍率 (2.25倍) & めんえき / やるき無効化
+    // 3. 見切りの目倍率 (2.25倍) & 清めの血 / 寝ずの番無効化
     Player sniper(0, 0, 100, 20, 20);
-    sniper.setAbility(ABILITY_SNIPER);
-    assert(AbilitySystem::GetCritMultiplier(sniper) == ABILITY_SNIPER_CRIT_MULTIPLIER);
+    sniper.setAbility(ABILITY_KEEN_EYE);
+    assert(AbilitySystem::GetCritMultiplier(sniper) == ABILITY_KEEN_EYE_CRIT_MULTIPLIER);
 
     Player immuneHero(0, 0, 100, 20, 20);
-    immuneHero.setAbility(ABILITY_IMMUNITY);
+    immuneHero.setAbility(ABILITY_CLEAN_BLOOD);
     immuneHero.applyPoison(5);
     assert(!immuneHero.isPoisoned());
 
     Player vitalHero(0, 0, 100, 20, 20);
-    vitalHero.setAbility(ABILITY_VITAL_SPIRIT);
+    vitalHero.setAbility(ABILITY_NIGHT_WATCH);
     vitalHero.applySleep(3);
     assert(!vitalHero.isSleeping());
 
-    // 4. さめはだ（隣接反撃）＆ さいせいりょく（15%回復）
+    // 4. いがぐり（隣接反撃）＆ 灯すくい（15%回復）
     Player attacker(0, 0, 100, 20, 20);
     attacker.setDataPos(Ivec2(10, 10));
     Enemy roughEnemy(GURI, 0);
-    roughEnemy.setAbility(ABILITY_ROUGH_SKIN);
+    roughEnemy.setAbility(ABILITY_BURR_COAT);
     roughEnemy.setDataPos(Ivec2(10, 11));
     const int hpBeforeReflect = attacker.getNowHP();
     AbilitySystem::ApplyOnHitContact(attacker, roughEnemy, nullptr);
-    assert(attacker.getNowHP() == hpBeforeReflect - (100 / ABILITY_ROUGH_SKIN_DIVISOR));
+    assert(attacker.getNowHP() == hpBeforeReflect - (100 / ABILITY_BURR_COAT_DIVISOR));
 
-    attacker.setAbility(ABILITY_REGENERATOR);
+    attacker.setAbility(ABILITY_LIGHT_GLEANER);
     attacker.setNowHP(50);
-    const int regen = AbilitySystem::TriggerRegenerator(attacker, nullptr);
+    const int regen = AbilitySystem::TriggerLightGleaner(attacker, nullptr);
     assert(regen == 15);
     assert(attacker.getNowHP() == 65);
 
-    // 5. 直線貫通（かえんほうしゃ）で2体同時命中
+    // 5. 直線貫通（篝火の帯）で2体同時命中
     Player caster(0, 0, 100, 25, 20);
     caster.setAbility(ABILITY_NONE);
     caster.setDataPos(Ivec2(10, 10));
     caster.setDir(RIGHT);
-    caster.setSkillSlot(0, SKILL_FLAMETHROWER);
+    caster.setSkillSlot(0, SKILL_BONFIRE_WAVE);
 
     std::vector<Enemy> enemies;
     enemies.emplace_back(YUMMY, 0);
@@ -457,32 +457,32 @@ void test_expanded_skills_and_abilities()
     assert(enemies[0].getNowHP() < enemies[0].getMaxHP());
     assert(enemies[1].getNowHP() < enemies[1].getMaxHP());
 
-    // 6. 広範囲（じしん: 2マス範囲）・ドレイン（ギガドレイン）・確定急所（きりさく）・倍速（こうそくいどう）
+    // 6. 広範囲（地鳴り: 2マス範囲）・ドレイン（吸い根）・確定急所（三日月斬り）・倍速（追い風）
     enemies.emplace_back(YUMMY, 2);
     enemies[2].setDataPos(Ivec2(12, 12)); // 2マス斜め
-    caster.setSkillSlot(1, SKILL_EARTHQUAKE);
+    caster.setSkillSlot(1, SKILL_EARTH_RUMBLE);
     assert(SkillSystem::ExecutePlayerSkill(1, caster, enemies, dungeon, nullptr));
     assert(enemies[2].getNowHP() < enemies[2].getMaxHP());
 
     caster.setNowHP(50);
-    caster.setSkillSlot(2, SKILL_GIGA_DRAIN);
+    caster.setSkillSlot(2, SKILL_ROOT_SIP);
     caster.setDir(RIGHT);
     assert(SkillSystem::ExecutePlayerSkill(2, caster, enemies, dungeon, nullptr));
     assert(caster.getNowHP() > 50);
 
-    caster.setSkillSlot(3, SKILL_AGILITY);
+    caster.setSkillSlot(3, SKILL_TAILWIND);
     assert(SkillSystem::ExecutePlayerSkill(3, caster, enemies, dungeon, nullptr));
     assert(caster.isSpeedBoosted());
-    assert(caster.getSpeedBoostTurns() == SKILL_AGILITY_TURNS);
+    assert(caster.getSpeedBoostTurns() == SKILL_TAILWIND_TURNS);
 
-    // 7. 味方全体回復＆状態異常解除（いやしのすず）
+    // 7. 味方全体回復＆状態異常解除（夜明けの鐘）
     caster.setNowHP(40);
     caster.applyPoison(4);
     std::vector<Partner> partners;
-    partners.emplace_back(SPECIES_PIKACHU, 1);
+    partners.emplace_back(SPECIES_THUNDER_OWL, 1);
     partners[0].setNowHP(20);
     partners[0].applyPoison(4);
-    caster.setSkillSlot(0, SKILL_HEAL_BELL);
+    caster.setSkillSlot(0, SKILL_DAWN_BELL);
     assert(SkillSystem::ExecutePlayerSkill(0, caster, enemies, dungeon, nullptr, &partners));
     assert(caster.getNowHP() == 70);
     assert(!caster.isPoisoned());
@@ -490,6 +490,139 @@ void test_expanded_skills_and_abilities()
     assert(!partners[0].isPoisoned());
 
     std::cout << "[PASS] Expanded Skills and Abilities tests passed!" << std::endl;
+}
+
+void test_enemy_specs_and_threat()
+{
+    std::cout << "Testing enemy specs and threat scaling..." << std::endl;
+
+    // 全種別に名前・手帳の説明・能力が入り、並びが列挙と一致していること
+    for (int i = 0; i < static_cast<int>(ENEMY_TYPE_NUMBER); ++i)
+    {
+        const auto type = static_cast<ENEMY_TYPE>(i);
+        const EnemySpec& spec = Enemy::GetSpec(type);
+        assert(spec.type == type);
+        assert(!spec.name.empty() && !spec.note.empty());
+        assert(spec.hp > 0 && spec.str > 0 && spec.exp > 0);
+        assert(spec.chargeName.empty() == !Enemy::IsBossType(type));
+
+        const Enemy enemy(type, i);
+        assert(enemy.isBoss() == Enemy::IsBossType(type));
+        assert(enemy.getNowHP() == spec.hp && enemy.getSTR() == spec.str);
+    }
+
+    // 深さによる強化は HP を満たしたまま行い、コピーしても失われない
+    Enemy strong(HUSK, 0);
+    const int baseHp = strong.getMaxHP();
+    strong.applyThreat(5);
+    assert(strong.getMaxHP() == baseHp + baseHp * THREAT_HP_PERCENT * 5 / 100);
+    assert(strong.getNowHP() == strong.getMaxHP());
+    const Enemy copied(strong);
+    assert(copied.getMaxHP() == strong.getMaxHP() && copied.getSTR() == strong.getSTR());
+
+    std::cout << "[PASS] Enemy spec tests passed!" << std::endl;
+}
+
+void test_boss_charge_and_sealed_stairs()
+{
+    std::cout << "Testing boss charge attack and sealed stairs..." << std::endl;
+
+    CELL_TYPE floor[FLOOR_H][FLOOR_W];
+    std::vector<Tile> tiles;
+    for (int y = 0; y < FLOOR_H; ++y)
+    {
+        for (int x = 0; x < FLOOR_W; ++x)
+        {
+            floor[y][x] = FLOOR;
+            tiles.emplace_back(x * TILE_W, y * TILE_H, FLOOR);
+        }
+    }
+
+    EventBus bus;
+    int charges = 0;
+    int releases = 0;
+    bus.Subscribe<BossChargeEvent>([&](const BossChargeEvent&) { charges++; });
+    bus.Subscribe<SkillUsedEvent>([&](const SkillUsedEvent& e) { if (e.slotIndex < 0) { releases++; } });
+
+    Player player(0, 0, 500, 20, 20);
+    player.setDataPos(Ivec2(10, 10));
+    Enemy boss(BOSS_ANTLER, 0);
+    boss.setDataPos(Ivec2(11, 10));
+
+    // 大技は必ず1ターンの溜めを挟み、範囲の外へ逃げれば当たらない
+    while (!boss.isCharging())
+    {
+        assert(charges == 0);
+        EnemyAIController::UpdateBossCharge(boss, player, nullptr, &bus);
+    }
+    assert(charges == 1 && releases == 0);
+    player.setDataPos(Ivec2(10 - BOSS_CHARGE_RANGE - 1, 10));
+    const int hpBefore = player.getNowHP();
+    assert(EnemyAIController::UpdateBossCharge(boss, player, nullptr, &bus));
+    assert(!boss.isCharging() && releases == 1);
+    assert(player.getNowHP() == hpBefore);
+
+    // 範囲に残っていれば当たる
+    player.setDataPos(Ivec2(10, 10));
+    while (!boss.isCharging())
+    {
+        EnemyAIController::UpdateBossCharge(boss, player, nullptr, &bus);
+    }
+    EnemyAIController::UpdateBossCharge(boss, player, nullptr, &bus);
+    assert(player.getNowHP() < hpBefore);
+
+    // 主が生きているあいだは階段を降りられず、倒すと降りられる（主は戻ってこない）
+    floor[10][10] = STEP;
+    std::vector<Enemy> enemies = {boss};
+    enemies[0].setDataPos(Ivec2(30, 30));
+    TurnSystem turns;
+    int goalCount = 0;
+    const auto goal = [&]() { return (++goalCount % 2 == 0) ? Ivec2(30, 30) : Ivec2(33, 32); };
+    int respawned = 0;
+    const auto respawn = [&](int _id) { respawned++; return Enemy(DEKA, _id); };
+    const auto playOneTurn = [&]() {
+        turns.OnPlayerActionStarted();
+        for (int i = 0; i < 600 && turns.GetPhase() != TurnPhase::PLAYER_INPUT && turns.GetPhase() != TurnPhase::FLOOR_CLEARED; ++i)
+        {
+            turns.Update(player, enemies, tiles, floor, goal, respawn, &bus);
+        }
+    };
+    playOneTurn();
+    assert(turns.GetPhase() == TurnPhase::PLAYER_INPUT);
+    enemies[0].setNowHP(0);
+    enemies[0].setState(DEAD);
+    floor[10][10] = FLOOR;
+    playOneTurn();
+    assert(enemies.empty() && respawned == 0);
+    floor[10][10] = STEP;
+    playOneTurn();
+    assert(turns.GetPhase() == TurnPhase::FLOOR_CLEARED);
+
+    std::cout << "[PASS] Boss tests passed!" << std::endl;
+}
+
+void test_new_abilities()
+{
+    std::cout << "Testing new abilities..." << std::endl;
+
+    Player hero(0, 0, 100, 20, 20);
+    Enemy target(YUMMY, 0);
+    hero.setAbility(ABILITY_FINISHER);
+    assert(AbilitySystem::ApplyFinisher(hero, target, 20) == 20);
+    target.setNowHP(target.getMaxHP() / 2 - 1);
+    assert(AbilitySystem::ApplyFinisher(hero, target, 20) == 26);
+
+    hero.setAbility(ABILITY_INSPIRATION);
+    int inspired = 0;
+    for (int i = 0; i < 2000; ++i)
+    {
+        inspired += AbilitySystem::RollInspiration(hero) ? 1 : 0;
+    }
+    assert(inspired > 300 && inspired < 700);
+    hero.setAbility(ABILITY_NONE);
+    assert(!AbilitySystem::RollInspiration(hero));
+
+    std::cout << "[PASS] New ability tests passed!" << std::endl;
 }
 
 int main()
@@ -501,6 +634,9 @@ int main()
     test_p3_combat_and_ai();
     test_p3_skills_and_abilities();
     test_expanded_skills_and_abilities();
+    test_enemy_specs_and_threat();
+    test_boss_charge_and_sealed_stairs();
+    test_new_abilities();
 
     std::cout << "\n=== All Architecture tests passed successfully! ===" << std::endl;
     return 0;

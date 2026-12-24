@@ -15,6 +15,6 @@ Mix_Chunk* gClickEffect;
 
 SCENE gNowScene;
 
-// 時の救助隊仕様: 任務結果（P0-2/P1-4）
+// 任務結果
 std::string gDefeatReason;
 std::string gLastResult;

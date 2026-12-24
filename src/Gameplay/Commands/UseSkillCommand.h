@@ -3,7 +3,7 @@
 #include "Gameplay/Commands/ICommand.h"
 #include "Gameplay/Skills/SkillSystem.h"
 
-/// @brief プレイヤーのわざスロット（0..3）を使用するコマンド
+/// @brief プレイヤーの灯技スロット（0..3）を使用するコマンド
 class UseSkillCommand : public ICommand
 {
 public:

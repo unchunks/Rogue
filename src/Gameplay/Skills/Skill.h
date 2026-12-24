@@ -4,7 +4,7 @@
 
 #include "GenerateDungeon/Enum.h"
 
-/// @brief わざの範囲・形状
+/// @brief 灯技の範囲・形状
 enum class SkillShape
 {
     FRONT_TILE,      // 前方1マス
@@ -16,7 +16,7 @@ enum class SkillShape
     PARTY_HEAL       // 自分と生存パートナー全体
 };
 
-/// @brief わざの追加効果
+/// @brief 灯技の追加効果
 enum class SkillEffect
 {
     NONE,
@@ -33,7 +33,7 @@ enum class SkillEffect
     RECOIL
 };
 
-/// @brief わざの静的データ定義
+/// @brief 灯技の静的データ定義
 struct SkillData
 {
     SKILL_ID id = SKILL_NONE;
@@ -45,15 +45,16 @@ struct SkillData
     SkillEffect effect = SkillEffect::NONE;
     int effectValue = 0;
     std::string description;
+    KEEPER_RANK requiredRank = RANK_SPARK; // 覚えるのに必要な灯守ランク
 };
 
-/// @brief わざデータ定義の参照テーブル
+/// @brief 灯技データ定義の参照テーブル
 class SkillDatabase
 {
 public:
-    /// @brief 指定した SKILL_ID に対応するわざデータを返す
+    /// @brief 指定した SKILL_ID に対応する灯技データを返す
     static const SkillData& Get(SKILL_ID _id);
 
-    /// @brief わざの形状ラベル（日本語）を返す
+    /// @brief 灯技の形状ラベル（日本語）を返す
     static std::string GetShapeLabel(SkillShape _shape, int _range);
 };

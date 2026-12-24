@@ -15,10 +15,10 @@ public:
     /// @brief 所持品をすべて空にする
     void clear();
 
-    /// @brief 指定アイテムの所持数を返す
+    /// @brief 指定道具の所持数を返す
     int getCount(ITEM_TYPE _type) const;
 
-    /// @brief 指定アイテムの所持数を直接設定する（容量・スタック上限は呼び出し側または load 時に調整）
+    /// @brief 指定道具の所持数を直接設定する（容量・スタック上限は呼び出し側または load 時に調整）
     void setCount(ITEM_TYPE _type, int _count);
 
     /// @brief バッグの最大容量を返す
@@ -36,19 +36,19 @@ public:
     /// @brief バッグが満杯かどうかを返す
     bool isFull() const;
 
-    /// @brief 指定アイテムを指定個数追加できるか判定する
+    /// @brief 指定道具を指定個数追加できるか判定する
     bool canAdd(ITEM_TYPE _type, int _amount = 1) const;
 
-    /// @brief 指定アイテムを指定個数追加する（容量超過・通貨の場合は false）
+    /// @brief 指定道具を指定個数追加する（容量超過・通貨の場合は false）
     bool add(ITEM_TYPE _type, int _amount = 1);
 
-    /// @brief 指定アイテムを指定個数消費する（所持数不足の場合は false）
+    /// @brief 指定道具を指定個数消費する（所持数不足の場合は false）
     bool remove(ITEM_TYPE _type, int _amount = 1);
 
-    /// @brief 合計アイテム個数（HUD表示用・スタックの合計含む）を返す
+    /// @brief 合計道具個数（HUD表示用・スタックの合計含む）を返す
     int getTotalItemCount() const;
 
-    /// @brief 所持しているバッグアイテム種別の一覧を返す
+    /// @brief 所持しているバッグ道具種別の一覧を返す
     std::vector<ITEM_TYPE> getOwnedTypes() const;
 
     /// @brief 配列からバッグ上限まで読み込む

@@ -31,7 +31,7 @@ struct PartnerDecision
 class PartnerAIController
 {
 public:
-    /// @brief リーダーのみが倒れたときに敗北とする PMD ルール判定
+    /// @brief 灯守のみが倒れたときに敗北とする ルール判定
     static bool IsPartyDefeated(const Player& _leader);
 
     /// @brief パートナーの1ターン分の行動を決定する（テスト容易な純粋判定）

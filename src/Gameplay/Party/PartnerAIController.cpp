@@ -147,7 +147,7 @@ PartnerDecision PartnerAIController::DecideAction(
 
     const Ivec2 pos = _partner.getDataPos();
 
-    // 1. 回復・補助わざ（HP50%未満、または状態異常の味方がいる場合）
+    // 1. 回復・補助灯技（HP50%未満、または状態異常の味方がいる場合）
     for (int slot = 0; slot < 2; ++slot)
     {
         const SKILL_ID skillId = _partner.getSkillSlot(slot);
@@ -183,7 +183,7 @@ PartnerDecision PartnerAIController::DecideAction(
         }
     }
 
-    // 2. 射程内に敵がいる場合、確率でわざを使用
+    // 2. 射程内に敵がいる場合、確率で灯技を使用
     for (int slot = 0; slot < 2; ++slot)
     {
         const SKILL_ID skillId = _partner.getSkillSlot(slot);
@@ -290,7 +290,7 @@ PartnerDecision PartnerAIController::DecideAction(
         return decision;
     }
 
-    // 4. リーダーを A* で追従（1〜2マス以内を維持）
+    // 4. 灯守を A* で追従（1〜2マス以内を維持）
     if (_leader.getState() != DEAD)
     {
         const Ivec2 leaderPos = _leader.getDataPos();
@@ -432,20 +432,20 @@ void PartnerAIController::UpdatePartner(
             {
                 if (_eventBus)
                 {
-                    _eventBus->Publish(LogMessageEvent{_partner.getName() + "は ばいそくで 連続攻撃した！"});
+                    _eventBus->Publish(LogMessageEvent{_partner.getName() + "は 風のように 連続攻撃した！"});
                 }
                 CombatSystem::ExecuteAttack(_partner, *target, _eventBus);
             }
-            else if (target->getState() != DEAD && AbilitySystem::RollSwiftExtraAction(_partner))
+            else if (target->getState() != DEAD && AbilitySystem::RollQuickStepExtraAction(_partner))
             {
                 if (_eventBus)
                 {
                     _eventBus->Publish(AbilityTriggeredEvent{
                         _partner.getName(),
-                        ABILITY_SWIFT,
-                        AbilitySystem::GetAbilityName(ABILITY_SWIFT)
+                        ABILITY_QUICK_STEP,
+                        AbilitySystem::GetAbilityName(ABILITY_QUICK_STEP)
                     });
-                    _eventBus->Publish(LogMessageEvent{_partner.getName() + "は すばやいで 連続攻撃した！"});
+                    _eventBus->Publish(LogMessageEvent{_partner.getName() + "は 駆け足で 連続攻撃した！"});
                 }
                 CombatSystem::ExecuteAttack(_partner, *target, _eventBus);
             }

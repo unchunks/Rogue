@@ -1,4 +1,8 @@
 #include "EnemyAIController.h"
+
+#include <algorithm>
+#include <cstdlib>
+
 #include "CombatSystem.h"
 #include "Gameplay/Skills/AbilitySystem.h"
 #include "Gameplay/Skills/SkillSystem.h"
@@ -53,12 +57,12 @@ void EnemyAIController::UpdateEnemy(
         return;
     }
 
-    // P3-3 / P4 / P8: 状態異常（ねむり・しびれ・かなしばり）ならこのターン行動不能
+    // 状態異常（ねむり・しびれ・かなしばり）ならこのターン行動不能
     if (enemy.onTileCenter() && enemy.consumeSleep())
     {
         if (eventBus)
         {
-            eventBus->Publish(LogMessageEvent{enemy.getName() + "は ぐっすり ねむっている！"});
+            eventBus->Publish(LogMessageEvent{enemy.getName() + "は ねむっている…"});
         }
         enemy.isMoved = false;
         return;
@@ -73,7 +77,7 @@ void EnemyAIController::UpdateEnemy(
             std::string msg = enemy.getName() + "は しびれて 動けない！";
             if (ailment == STATUS_AILMENT::PETRIFIED)
             {
-                msg = enemy.getName() + "は かなしばりで うごけない！";
+                msg = enemy.getName() + "は 鈴の音に しばられて 動けない！";
             }
             eventBus->Publish(LogMessageEvent{msg});
         }
@@ -98,6 +102,71 @@ void EnemyAIController::UpdateEnemy(
     }
 }
 
+bool EnemyAIController::UpdateBossCharge(Enemy& boss, Player& player, std::vector<Partner>* partners, EventBus* eventBus)
+{
+    if (!boss.onTileCenter())
+    {
+        return false;
+    }
+
+    const EnemySpec& spec = Enemy::GetSpec(boss.getEnemyType());
+    const Ivec2 center = boss.getDataPos();
+    const auto inRange = [&center](const Character& _target, int _range) {
+        const Ivec2 diff = _target.getDataPos() - center;
+        return _target.getState() != DEAD && std::max(std::abs(diff.x), std::abs(diff.y)) <= _range;
+    };
+
+    if (!boss.isCharging())
+    {
+        boss.tickChargeTimer();
+        if (boss.getChargeTimer() < BOSS_CHARGE_INTERVAL || !inRange(player, BOSS_CHARGE_RANGE))
+        {
+            return false;
+        }
+        boss.setCharging(true);
+        boss.isMoved = false;
+        if (eventBus)
+        {
+            eventBus->Publish(BossChargeEvent{boss.getName(), spec.chargeName, center.x, center.y, BOSS_CHARGE_RANGE});
+            eventBus->Publish(LogMessageEvent{boss.getName() + "が 力を ためている… 離れろ！"});
+        }
+        return true;
+    }
+
+    // 溜めた次のターンに放つ。範囲の外へ逃げていれば当たらない
+    boss.setCharging(false);
+    boss.isMoved = false;
+    if (eventBus)
+    {
+        eventBus->Publish(SkillUsedEvent{
+            boss.getName(), spec.chargeName, -1, spec.chargeSkill, center.x, center.y, boss.getDir(), BOSS_CHARGE_RANGE
+        });
+        eventBus->Publish(LogMessageEvent{boss.getName() + "の " + spec.chargeName + "！"});
+    }
+    bool hit = false;
+    if (inRange(player, BOSS_CHARGE_RANGE))
+    {
+        hit = true;
+        CombatSystem::ApplyDamageWithAbilities(boss, player, BOSS_CHARGE_MULTIPLIER, false, eventBus);
+    }
+    if (partners != nullptr)
+    {
+        for (auto& partner : *partners)
+        {
+            if (inRange(partner, BOSS_CHARGE_RANGE))
+            {
+                hit = true;
+                CombatSystem::ApplyDamageWithAbilities(boss, partner, BOSS_CHARGE_MULTIPLIER, false, eventBus);
+            }
+        }
+    }
+    if (!hit && eventBus)
+    {
+        eventBus->Publish(LogMessageEvent{"しかし だれにも 当たらなかった！"});
+    }
+    return true;
+}
+
 void EnemyAIController::HandleSearchState(
     Enemy& enemy,
     Player& player,
@@ -110,7 +179,7 @@ void EnemyAIController::HandleSearchState(
 {
     Character* target = SelectNearestTarget(enemy, player, partners);
 
-    // 最も近い味方（リーダーまたはパートナー）を発見したか確認
+    // 最も近い味方（灯守またはパートナー）を発見したか確認
     if (target != nullptr && enemy.changeState(*target))
     {
         // 追跡可能な敵のみターゲットを目的地にする
@@ -159,7 +228,12 @@ void EnemyAIController::HandleFoundState(
         return;
     }
 
-    // P3-3: わざ射程内なら確率でわざを使用
+    if (enemy.isBoss() && UpdateBossCharge(enemy, player, partners, eventBus))
+    {
+        return;
+    }
+
+    // 灯技射程内なら確率で灯技を使用
     if (SkillSystem::TryExecuteEnemySkill(enemy, *target, allEnemies, floor, eventBus))
     {
         return;
@@ -173,28 +247,28 @@ void EnemyAIController::HandleFoundState(
         {
             if (eventBus)
             {
-                eventBus->Publish(LogMessageEvent{enemy.getName() + "は ばいそくで 連続攻撃した！"});
+                eventBus->Publish(LogMessageEvent{enemy.getName() + "は 風のように 連続攻撃した！"});
             }
             CombatSystem::ExecuteAttack(enemy, *target, eventBus);
             enemy.tickSpeedBoost();
         }
-        else if (target->getState() != DEAD && AbilitySystem::RollSwiftExtraAction(enemy))
+        else if (target->getState() != DEAD && AbilitySystem::RollQuickStepExtraAction(enemy))
         {
             if (eventBus)
             {
                 eventBus->Publish(AbilityTriggeredEvent{
                     enemy.getName(),
-                    ABILITY_SWIFT,
-                    AbilitySystem::GetAbilityName(ABILITY_SWIFT)
+                    ABILITY_QUICK_STEP,
+                    AbilitySystem::GetAbilityName(ABILITY_QUICK_STEP)
                 });
-                eventBus->Publish(LogMessageEvent{enemy.getName() + "は すばやいで 連続攻撃した！"});
+                eventBus->Publish(LogMessageEvent{enemy.getName() + "は 駆け足で 連続攻撃した！"});
             }
             CombatSystem::ExecuteAttack(enemy, *target, eventBus);
         }
         return;
     }
 
-    // 仕様: 通常敵は追跡せずランダム徘徊。追跡可能（GURI, TATSU）のみA*追跡
+    // 追いかける種別とボスだけが A* で追跡し、ほかはランダムに徘徊する
     if (enemy.canPursue())
     {
         // タイル中央にいれば、最も近い味方への追跡ルートを最新化

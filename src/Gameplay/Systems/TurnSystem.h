@@ -1,5 +1,6 @@
 #pragma once
 
+#include <string>
 #include <vector>
 #include <functional>
 #include "GenerateDungeon/Enum.h"
@@ -42,11 +43,15 @@ public:
         std::vector<Partner>* partners = nullptr
     );
 
+    /// @brief 階段を降りられない理由を設定する（空なら降りられる。主がいるあいだは別に封じられる）
+    void SetStairsLock(const std::string& _reason) { mStairsLock = _reason; }
+
     int GetTurnCount() const { return mTurnCount; }
     void Reset();
 
 private:
     TurnPhase mPhase = TurnPhase::PLAYER_INPUT;
     int mTurnCount = 0;
-    bool mSwiftBonusUsed = false;
+    bool mQuickStepBonusUsed = false;
+    std::string mStairsLock;
 };

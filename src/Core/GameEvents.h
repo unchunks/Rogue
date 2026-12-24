@@ -16,7 +16,7 @@ struct CombatEvent
     std::string defenderName;
     int damage;
     bool defenderDied;
-    // P6-2 / P6-4: 演出・音響用の任意拡張フィールド（4引数初期化と互換）
+    // 演出・音響用の任意拡張フィールド（4引数初期化と互換）
     bool isCritical = false;
     bool targetIsPlayer = false;
     int targetTileX = -1;
@@ -30,7 +30,7 @@ struct HealEvent
     int amount;
     int currentHp;
     int maxHp;
-    // P6-2 / P6-4: 演出用の任意拡張フィールド（4引数初期化と互換）
+    // 演出用の任意拡張フィールド（4引数初期化と互換）
     int targetTileX = -1;
     int targetTileY = -1;
 };
@@ -52,6 +52,7 @@ struct EnemyDefeatedEvent
     int expGained;
     int tileX = -1;
     int tileY = -1;
+    ENEMY_TYPE type = DEKA;
 };
 
 // 階層進行イベント
@@ -68,7 +69,7 @@ struct ChangeSceneRequestEvent
 };
 
 // =========================================================================
-// P3-3 / P3-4: わざ・特性システムイベント
+// 灯技・気質システムイベント
 // =========================================================================
 struct SkillUsedEvent
 {
@@ -82,6 +83,16 @@ struct SkillUsedEvent
     int range = 1;
 };
 
+/// @brief ボスが大技を溜めはじめた（次のターンに周囲 range マスへ放つ）
+struct BossChargeEvent
+{
+    std::string bossName;
+    std::string chargeName;
+    int tileX = -1;
+    int tileY = -1;
+    int range = 0;
+};
+
 struct AbilityTriggeredEvent
 {
     std::string ownerName;
@@ -90,7 +101,7 @@ struct AbilityTriggeredEvent
 };
 
 // =========================================================================
-// P6-2 / P6-4: 視覚演出・音響システムイベント
+// 視覚演出・音響システムイベント
 // =========================================================================
 struct RescueEvent
 {
@@ -110,7 +121,7 @@ struct ItemPickupEvent
 };
 
 // =========================================================================
-// P8: ダンジョンギミックイベント
+// ダンジョンギミックイベント
 // =========================================================================
 struct TrapTriggeredEvent
 {
@@ -120,7 +131,7 @@ struct TrapTriggeredEvent
     int tileY = -1;
 };
 
-struct MonsterHouseEvent
+struct ShadowNestEvent
 {
     int roomX = 0;
     int roomY = 0;
@@ -131,14 +142,14 @@ struct MonsterHouseEvent
     int playerTileY = -1;
 };
 
-/// @brief 満腹度回復イベント（アイテムシステム等から publish して回復可能）
-struct BellyRestoreEvent
+/// @brief 油の残量回復イベント（道具システム等から publish して回復可能）
+struct OilRestoreEvent
 {
     int amount = 0;
 };
 
 // =========================================================================
-// P2: パーティー・勧誘イベント
+// パーティー・勧誘イベント
 // =========================================================================
 struct PartnerFaintedEvent
 {
@@ -149,6 +160,6 @@ struct PartnerFaintedEvent
 
 struct PartnerRecruitedEvent
 {
-    PARTNER_SPECIES species = SPECIES_PIKACHU;
+    PARTNER_SPECIES species = SPECIES_THUNDER_OWL;
     std::string partnerName;
 };

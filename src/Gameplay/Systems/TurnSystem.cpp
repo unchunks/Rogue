@@ -1,4 +1,7 @@
 #include "TurnSystem.h"
+
+#include <algorithm>
+
 #include "EnemyAIController.h"
 #include "CombatSystem.h"
 #include "Gameplay/Party/PartnerAIController.h"
@@ -14,7 +17,7 @@ void TurnSystem::Reset()
 {
     mPhase = TurnPhase::PLAYER_INPUT;
     mTurnCount = 0;
-    mSwiftBonusUsed = false;
+    mQuickStepBonusUsed = false;
 }
 
 void TurnSystem::StartPlayerTurn()
@@ -78,50 +81,59 @@ void TurnSystem::Update(
 
             // 階段判定
             Ivec2 playerPos = player.getDataPos();
-            if (floor[playerPos.y][playerPos.x] == STEP)
+            const bool sealed = std::any_of(enemies.begin(), enemies.end(), [](const Enemy& _enemy) {
+                return _enemy.isBoss() && _enemy.getState() != DEAD;
+            });
+            const bool onStairs = (floor[playerPos.y][playerPos.x] == STEP);
+            const std::string lockReason = sealed ? "階段は 主の気配に ふさがれている！" : mStairsLock;
+            if (onStairs && !lockReason.empty() && eventBus)
             {
-                mSwiftBonusUsed = false;
+                eventBus->Publish(LogMessageEvent{lockReason});
+            }
+            if (onStairs && lockReason.empty())
+            {
+                mQuickStepBonusUsed = false;
                 mPhase = TurnPhase::FLOOR_CLEARED;
                 return;
             }
 
-            // P4: すばやさのタネ、または P3-4: 特性「すばやい」による追加行動（1ターン1回まで）
-            if (!mSwiftBonusUsed && player.isSpeedBoosted())
+            // はやて飴、または 気質「駆け足」による追加行動（1ターン1回まで）
+            if (!mQuickStepBonusUsed && player.isSpeedBoosted())
             {
-                mSwiftBonusUsed = true;
+                mQuickStepBonusUsed = true;
                 mPhase = TurnPhase::PLAYER_INPUT;
                 if (eventBus)
                 {
-                    eventBus->Publish(LogMessageEvent{"ばいそくで もう1かい こうどうできる！"});
+                    eventBus->Publish(LogMessageEvent{"風に のって もう一度 動ける！"});
                 }
                 return;
             }
-            if (!mSwiftBonusUsed && AbilitySystem::RollSwiftExtraAction(player))
+            if (!mQuickStepBonusUsed && AbilitySystem::RollQuickStepExtraAction(player))
             {
-                mSwiftBonusUsed = true;
+                mQuickStepBonusUsed = true;
                 mPhase = TurnPhase::PLAYER_INPUT;
                 if (eventBus)
                 {
                     eventBus->Publish(AbilityTriggeredEvent{
                         player.getName(),
-                        ABILITY_SWIFT,
-                        AbilitySystem::GetAbilityName(ABILITY_SWIFT)
+                        ABILITY_QUICK_STEP,
+                        AbilitySystem::GetAbilityName(ABILITY_QUICK_STEP)
                     });
-                    eventBus->Publish(LogMessageEvent{"すばやいで もう一度 行動できる！"});
+                    eventBus->Publish(LogMessageEvent{"駆け足で もう一度 動ける！"});
                 }
                 return;
             }
-            mSwiftBonusUsed = false;
+            mQuickStepBonusUsed = false;
             if (player.isSpeedBoosted())
             {
                 player.tickSpeedBoost();
                 if (!player.isSpeedBoosted() && eventBus)
                 {
-                    eventBus->Publish(LogMessageEvent{"すばやさの こうかが きれた！"});
+                    eventBus->Publish(LogMessageEvent{"追い風が やんだ！"});
                 }
             }
 
-            // P2-2: 味方フェイズ（リーダー行動後に各パートナーが行動）
+            // 味方フェイズ（灯守行動後に各パートナーが行動）
             if (partners != nullptr)
             {
                 for (auto& partner : *partners)
@@ -221,7 +233,7 @@ void TurnSystem::Update(
                 }
             }
 
-            // 倒れたパートナーへのログ通知（ミッションはリーダー生存なら継続）
+            // 倒れたパートナーへのログ通知（ミッションは灯守生存なら継続）
             if (partners != nullptr)
             {
                 for (auto& partner : *partners)
@@ -252,18 +264,26 @@ void TurnSystem::Update(
                             enemy.getName(),
                             enemy.EXP,
                             pos.x,
-                            pos.y
+                            pos.y,
+                            enemy.getEnemyType()
                         });
                     }
                     if (IN_MISSION_EXP_ENABLED)
                     {
                         CombatSystem::ProcessExpGain(player, enemy.EXP, eventBus);
                     }
-                    enemy = respawnEnemy(enemy.ID);
+                    if (!enemy.isBoss())
+                    {
+                        enemy = respawnEnemy(enemy.ID);
+                    }
                 }
             }
+            // ボスは一度倒したら戻ってこない
+            enemies.erase(std::remove_if(enemies.begin(), enemies.end(), [](const Enemy& _enemy) {
+                return _enemy.isBoss() && _enemy.getState() == DEAD;
+            }), enemies.end());
 
-            // プレイヤーターンへ移行（PMDルール: リーダーが倒れた場合のみ敗北）
+            // プレイヤーターンへ移行（灯守が倒れた場合のみ敗北）
             if (PartnerAIController::IsPartyDefeated(player))
             {
                 mPhase = TurnPhase::GAME_OVER;

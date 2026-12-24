@@ -34,32 +34,32 @@ public:
     std::string receiveDamage(int _damage);
     void healed(int _heal_val);
 
-    /// @brief 時の救助隊仕様: 会心の一撃判定
+    /// @brief 会心の一撃判定
     /// @return 会心ならtrue
     bool isCriticalHit();
 
-    /// @brief 時の救助隊仕様: 必殺技のクールダウンを1ターン減らす
+    /// @brief 必殺技のクールダウンを1ターン減らす
     void tickSpecialCooldown();
 
-    /// @brief 時の救助隊仕様: 必殺技が使えるか
+    /// @brief 必殺技が使えるか
     bool canUseSpecial() const { return mSpecialCooldown <= 0; }
 
-    /// @brief 時の救助隊仕様: 必殺技のクールダウンを返す
+    /// @brief 必殺技のクールダウンを返す
     int getSpecialCooldown() const { return mSpecialCooldown; }
 
-    // P3-3: わざスロット（最大 SKILL_SLOT_COUNT 個）
+    // 灯技スロット（最大 SKILL_SLOT_COUNT 個）
     void setSkillSlot(int _slot, SKILL_ID _skillId);
     SKILL_ID getSkillSlot(int _slot) const;
     int getSkillCooldown(int _slot) const;
     void setSkillCooldown(int _slot, int _turns);
     bool canUseSkillSlot(int _slot) const;
 
-    // P3-4: 特性・状態異常
+    // 気質・状態異常
     void setAbility(ABILITY_TYPE _ability) { mAbility = _ability; }
     ABILITY_TYPE getAbility() const { return mAbility; }
-    bool isSturdyUsed() const { return mSturdyUsed; }
-    void markSturdyUsed() { mSturdyUsed = true; }
-    void resetFloorAbilityState() { mSturdyUsed = false; }
+    bool isEmberHeartUsed() const { return mEmberHeartUsed; }
+    void markEmberHeartUsed() { mEmberHeartUsed = true; }
+    void resetFloorAbilityState() { mEmberHeartUsed = false; }
 
     bool isStunned() const { return mStunnedTurns > 0; }
     int getStunnedTurns() const { return mStunnedTurns; }
@@ -68,13 +68,13 @@ public:
     void applyPetrify(int _turns);
     bool consumeStun();
 
-    // P4: すばやさのタネ（2回行動バフ）
+    // はやて飴（2回行動バフ）
     void applySpeedBoost(int _turns);
     bool isSpeedBoosted() const { return mSpeedBoostTurns > 0; }
     int getSpeedBoostTurns() const { return mSpeedBoostTurns; }
     void tickSpeedBoost();
 
-    // P8: ワナによる状態異常（ねむり・どく）および直接ダメージ
+    // ワナによる状態異常（ねむり・どく）および直接ダメージ
     bool isSleeping() const { return mSleepTurns > 0; }
     int getSleepTurns() const { return mSleepTurns; }
     void applySleep(int _turns);
@@ -175,14 +175,14 @@ protected:
     bool receivingDamage;
     std::string mName;
 
-    // 時の救助隊仕様: 必殺技クールダウン
+    // 必殺技クールダウン
     int mSpecialCooldown = 0;
 
-    // P3-3 / P3-4: わざスロット・特性・状態異常
+    // 灯技スロット・気質・状態異常
     std::array<SKILL_ID, SKILL_SLOT_COUNT> mSkillIds{};
     std::array<int, SKILL_SLOT_COUNT> mSkillCooldowns{};
     ABILITY_TYPE mAbility = ABILITY_NONE;
-    bool mSturdyUsed = false;
+    bool mEmberHeartUsed = false;
     int mStunnedTurns = 0;
     int mSleepTurns = 0;
     int mPoisonTurns = 0;

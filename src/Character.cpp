@@ -452,14 +452,14 @@ bool Character::mapOver()
         return false;
 }
 
-// 時の救助隊仕様: 会心の一撃判定
+// 会心の一撃判定
 bool Character::isCriticalHit()
 {
     int roll = random_num(random_engine) % CRIT_DENOMINATOR;
     return (roll < CRIT_NUMERATOR);
 }
 
-// 時の救助隊仕様: 必殺技のクールダウンを1ターン減らす
+// 必殺技のクールダウンを1ターン減らす
 void Character::tickSpecialCooldown()
 {
     if (mSpecialCooldown > 0)
@@ -566,7 +566,7 @@ void Character::tickSpeedBoost()
 
 void Character::applySleep(int _turns)
 {
-    if (mAbility == ABILITY_VITAL_SPIRIT)
+    if (mAbility == ABILITY_NIGHT_WATCH)
     {
         return;
     }
@@ -588,7 +588,7 @@ bool Character::consumeSleep()
 
 void Character::applyPoison(int _turns)
 {
-    if (mAbility == ABILITY_IMMUNITY)
+    if (mAbility == ABILITY_CLEAN_BLOOD)
     {
         return;
     }

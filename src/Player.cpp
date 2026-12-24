@@ -1,13 +1,13 @@
 #include "GenerateDungeon/Player.h"
 
 Player::Player(int _x, int _y, int _maxHP, int _STR, int _VIT)
-: Character(_x, _y, _maxHP, _STR, _VIT, ALIVE, DOWN, PLAYER, "　プレイヤー　"), level(1), exp(0)
+: Character(_x, _y, _maxHP, _STR, _VIT, ALIVE, DOWN, PLAYER, "灯守"), level(1), exp(0)
 {
-    setSkillSlot(0, SKILL_TACKLE);
-    setSkillSlot(1, SKILL_THUNDER_SHOCK);
-    setSkillSlot(2, SKILL_THUNDERBOLT);
-    setSkillSlot(3, SKILL_HEAL_PULSE);
-    setAbility(ABILITY_BLAZE);
+    setSkillSlot(0, SKILL_LANTERN_BASH);
+    setSkillSlot(1, SKILL_SPARK_NEEDLE);
+    setSkillSlot(2, SKILL_HEAVEN_DRUM);
+    setSkillSlot(3, SKILL_WARM_LIGHT);
+    setAbility(ABILITY_FLARE_UP);
 }
 
 bool Player::levelUp(int _exp)
@@ -35,36 +35,36 @@ void Player::reset()
     exp = 0;
     mSpecialCooldown = 0;
     mSkillCooldowns.fill(0);
-    mSturdyUsed = false;
+    mEmberHeartUsed = false;
     clearStatusConditions();
-    mBelly = BELLY_MAX;
+    mOil = mMaxOil;
 }
 
-void Player::setBelly(int _belly)
+void Player::setOil(int _oil)
 {
-    if (_belly < 0)
+    if (_oil < 0)
     {
-        mBelly = 0;
+        mOil = 0;
     }
-    else if (_belly > BELLY_MAX)
+    else if (_oil > mMaxOil)
     {
-        mBelly = BELLY_MAX;
+        mOil = mMaxOil;
     }
     else
     {
-        mBelly = _belly;
+        mOil = _oil;
     }
 }
 
-int Player::restoreBelly(int _amount)
+int Player::restoreOil(int _amount)
 {
     if (_amount <= 0)
     {
         return 0;
     }
-    const int prev = mBelly;
-    setBelly(mBelly + _amount);
-    return mBelly - prev;
+    const int prev = mOil;
+    setOil(mOil + _amount);
+    return mOil - prev;
 }
 
 void Player::applyMetaStats(int _level, int _exp, int _maxHP, int _STR, int _VIT)
@@ -76,4 +76,16 @@ void Player::applyMetaStats(int _level, int _exp, int _maxHP, int _STR, int _VIT
     nowHP = _maxHP;
     STR = _STR;
     VIT = _VIT;
+}
+
+void Player::setMaxOil(int _maxOil)
+{
+    mMaxOil = _maxOil > 0 ? _maxOil : OIL_MAX;
+    setOil(mOil);
+}
+
+void Player::boostStats(int _strBonus, int _vitBonus)
+{
+    STR += _strBonus;
+    VIT += _vitBonus;
 }

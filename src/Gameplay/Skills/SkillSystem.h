@@ -11,11 +11,11 @@
 #include "GenerateDungeon/Partner.h"
 #include "GenerateDungeon/Player.h"
 
-/// @brief わざ（スキル）の実行・範囲判定・追加効果適用を担当するシステム
+/// @brief 灯技の実行・範囲判定・追加効果適用を担当するシステム
 class SkillSystem
 {
 public:
-    /// @brief プレイヤーが指定スロットのわざを実行する
+    /// @brief プレイヤーが指定スロットの灯技を実行する
     /// @return ターンを消費した場合は true（クールダウン中や無効スロットなら false）
     static bool ExecutePlayerSkill(
         int _slotIndex,
@@ -26,7 +26,7 @@ public:
         std::vector<Partner>* _partners = nullptr
     );
 
-    /// @brief 味方（リーダーまたはパートナー）が指定スロットのわざを実行する
+    /// @brief 味方（灯守またはパートナー）が指定スロットの灯技を実行する
     static bool ExecuteAllySkill(
         int _slotIndex,
         Character& _user,
@@ -38,8 +38,8 @@ public:
         bool _suppressMissLog = false
     );
 
-    /// @brief 敵が対象（プレイヤーまたはパートナー）へ射程内のわざを確率実行する
-    /// @return わざを実行した場合は true
+    /// @brief 敵が対象（プレイヤーまたはパートナー）へ射程内の灯技を確率実行する
+    /// @return 灯技を実行した場合は true
     static bool TryExecuteEnemySkill(
         Enemy& _enemy,
         Character& _target,
@@ -48,7 +48,7 @@ public:
         EventBus* _eventBus = nullptr
     );
 
-    /// @brief 敵が射程内にいる場合、確率でわざを実行する（既存互換オーバーロード）
+    /// @brief 敵が射程内にいる場合、確率で灯技を実行する（既存互換オーバーロード）
     static bool TryExecuteEnemySkill(
         Enemy& _enemy,
         Player& _player,

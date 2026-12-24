@@ -16,9 +16,9 @@ struct DamageResult
 {
     int finalDamage = 0;
     bool isCrit = false;
-    bool blazeTriggered = false;
-    bool toughBodyTriggered = false;
-    bool sturdyTriggered = false;
+    bool attackerAbilityTriggered = false;
+    bool defenderAbilityTriggered = false;
+    bool emberTriggered = false;
     bool defenderDied = false;
     std::string logText;
 };
@@ -59,13 +59,14 @@ public:
             damage = std::max(2, static_cast<int>(damage * critMult));
         }
 
-        damage = AbilitySystem::ApplyAttackerMultiplier(_attacker, damage, result.blazeTriggered, _eventBus, _powerMultiplier);
-        damage = AbilitySystem::ApplyDefenderReduction(_defender, damage, result.toughBodyTriggered, _eventBus);
+        damage = AbilitySystem::ApplyAttackerMultiplier(_attacker, damage, result.attackerAbilityTriggered, _eventBus, _powerMultiplier);
+        damage = AbilitySystem::ApplyFinisher(_attacker, _defender, damage, _eventBus);
+        damage = AbilitySystem::ApplyDefenderReduction(_defender, damage, result.defenderAbilityTriggered, _eventBus);
 
         const int prevHp = _defender.getNowHP();
-        if (AbilitySystem::TrySturdySurvive(_defender, damage, _eventBus))
+        if (AbilitySystem::TryEmberHeartSurvive(_defender, damage, _eventBus))
         {
-            result.sturdyTriggered = true;
+            result.emberTriggered = true;
             result.finalDamage = std::max(0, prevHp - 1);
         }
         else
@@ -81,10 +82,10 @@ public:
         {
             if (result.isCrit)
             {
-                if (_attacker.getAbility() == ABILITY_SNIPER)
+                if (_attacker.getAbility() == ABILITY_KEEN_EYE)
                 {
-                    _eventBus->Publish(AbilityTriggeredEvent{_attacker.getName(), ABILITY_SNIPER, AbilitySystem::GetAbilityName(ABILITY_SNIPER)});
-                    _eventBus->Publish(LogMessageEvent{"スナイパーの 会心の一撃！"});
+                    _eventBus->Publish(AbilityTriggeredEvent{_attacker.getName(), ABILITY_KEEN_EYE, AbilitySystem::GetAbilityName(ABILITY_KEEN_EYE)});
+                    _eventBus->Publish(LogMessageEvent{"急所を見切った 会心の一撃！"});
                 }
                 else
                 {
@@ -111,16 +112,16 @@ public:
             }
         }
 
-        // 接触反撃特性（さめはだ・どくのトゲ・せいでんき）
+        // 接触反撃気質（いがぐり・毒りん粉・ぱちぱち毛）
         if (result.finalDamage > 0)
         {
             AbilitySystem::ApplyOnHitContact(_attacker, _defender, _eventBus);
         }
 
-        // 敵撃破時の「さいせいりょく」
+        // 敵撃破時の「灯すくい」
         if (result.defenderDied && _attacker.getState() != DEAD)
         {
-            AbilitySystem::TriggerRegenerator(_attacker, _eventBus);
+            AbilitySystem::TriggerLightGleaner(_attacker, _eventBus);
         }
 
         return result;

@@ -27,7 +27,7 @@ int ItemInventory::computeSlotsFor(ITEM_TYPE _type, int _count)
     }
     if (Item::isStackable(_type))
     {
-        return 1 + (_count - 1) / IRON_THORN_MAX_STACK;
+        return 1 + (_count - 1) / FEATHER_DART_MAX_STACK;
     }
     return _count;
 }
@@ -91,7 +91,7 @@ bool ItemInventory::canAdd(ITEM_TYPE _type, int _amount) const
 
     const int current = mCounts[idx];
     const int next = current + _amount;
-    if (Item::isStackable(_type) && next > IRON_THORN_MAX_STACK)
+    if (Item::isStackable(_type) && next > FEATHER_DART_MAX_STACK)
     {
         return false;
     }
@@ -180,7 +180,7 @@ void ItemInventory::loadFromArray(const int _arr[ITEM_TYPE_NUMBER])
         }
         if (Item::isStackable(type))
         {
-            const int toAdd = std::min(count, IRON_THORN_MAX_STACK);
+            const int toAdd = std::min(count, FEATHER_DART_MAX_STACK);
             add(type, toAdd);
         }
         else

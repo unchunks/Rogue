@@ -117,7 +117,7 @@ int HiddenItemSystem::TryRevealAdjacent(
             }
             if (_eventBus)
             {
-                _eventBus->Publish(LogMessageEvent{"かくしアイテムを みつけた！"});
+                _eventBus->Publish(LogMessageEvent{"かくし道具を みつけた！"});
             }
         }
         else

@@ -25,8 +25,11 @@ struct ItemUseContext
     EventBus* eventBus = nullptr;
     int currentFloor = 1;
     int totalFloors = LAST_FLOOR;
-    std::function<Ivec2()> getRandomPos;
-    std::function<int(int)> restoreBelly;
+    std::function<Ivec2()> getRandomPos = nullptr;
+    std::function<int(int)> restoreOil = nullptr;
+    std::function<void()> revealMap = nullptr;            // 星図: この階の地図を明かす
+    std::function<void(int)> healPartners = nullptr;      // みんなの鍋: 同行している仲間を回復する
+    std::function<bool(Ivec2&)> findLostOne = nullptr;    // 呼び子の笛: 近くの迷い子に隣りあう場所を探す
 };
 
 struct ItemUseResult
@@ -37,14 +40,14 @@ struct ItemUseResult
     bool checkFloorPickups = false;
 };
 
-/// @brief アイテム使用・効果適用・ドロップ・生成テーブルを担当するシステム
+/// @brief 道具使用・効果適用・ドロップ・生成テーブルを担当するシステム
 class ItemSystem
 {
 public:
-    /// @brief バッグ内の指定アイテムを使用する
+    /// @brief バッグ内の指定道具を使用する
     static ItemUseResult UseItem(ITEM_TYPE _type, ItemUseContext& _ctx);
 
-    /// @brief バッグ内のアイテムを1個足元に捨てる（1ターン消費）
+    /// @brief バッグ内の道具を1個足元に捨てる（1ターン消費）
     static bool DropItem(
         ITEM_TYPE _type,
         ItemInventory& _inventory,
@@ -53,29 +56,30 @@ public:
         EventBus* _eventBus = nullptr
     );
 
-    /// @brief プレイヤーが倒れたときに「ふっかつのタネ」があれば自動消費して復活させる
-    static bool TryConsumeReviverSeed(
+    /// @brief プレイヤーが倒れたときに「命の火種」があれば自動消費して復活させる
+    static bool TryConsumeLifeEmber(
         Player& _player,
         ItemInventory& _inventory,
         EventBus* _eventBus = nullptr
     );
 
-    /// @brief 足元のアイテムを拾う（ポケは _collectedCoins に加算、袋満杯時は床に残す）
+    /// @brief 足元の道具を拾う（ルクは _collectedCoins に加算、袋満杯時は床に残す）
     static bool PickUpAt(
         Ivec2 _pos,
         std::vector<Item>& _floorItems,
         ItemInventory& _inventory,
         int& _collectedCoins,
-        EventBus* _eventBus = nullptr
+        EventBus* _eventBus = nullptr,
+        double _coinMultiplier = 1.0
     );
 
-    /// @brief 階層と乱数(0..99)からドロップアイテム種別を抽選する
+    /// @brief 階層と乱数(0..99)からドロップ道具種別を抽選する
     static ITEM_TYPE RollFloorItemType(int _floorNum, int _roll100);
 
-    /// @brief 種別に応じた個数（てつのトゲの本数・ポケの金額等）を決定する
+    /// @brief 種別に応じた個数（羽矢の本数・ルクの金額等）を決定する
     static int RollItemAmount(ITEM_TYPE _type);
 
-    /// @brief 指定階層のフロアアイテム一覧を生成する
+    /// @brief 指定階層のフロア道具一覧を生成する
     static std::vector<Item> GenerateFloorItems(
         int _floorNum,
         const std::function<Ivec2()>& _getRandomPos

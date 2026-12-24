@@ -9,12 +9,13 @@
 #include "Core/GameEvents.h"
 #include "Gameplay/Commands/PlayerCommands.h"
 #include "Gameplay/Dungeon/HiddenItemSystem.h"
-#include "Gameplay/Dungeon/HungerSystem.h"
-#include "Gameplay/Dungeon/MonsterHouse.h"
+#include "Gameplay/Dungeon/LampOilSystem.h"
+#include "Gameplay/Dungeon/ShadowNest.h"
 #include "Gameplay/Dungeon/Trap.h"
 #include "Gameplay/Dungeon/TrapSystem.h"
 #include "GenerateDungeon/Const.h"
 #include "GenerateDungeon/Enemy.h"
+#include "GenerateDungeon/EnemyFactory.h"
 #include "GenerateDungeon/Player.h"
 #include "GenerateDungeon/Room.h"
 
@@ -36,13 +37,13 @@ static void fillFloorMap(CELL_TYPE floorMap[FLOOR_H][FLOOR_W], CELL_TYPE type)
     }
 }
 
-void test_hunger_system()
+void test_lamp_oil_system()
 {
-    std::cout << "Testing HungerSystem..." << std::endl;
+    std::cout << "Testing LampOilSystem..." << std::endl;
 
     Player player(0, 0, 100, 20, 20);
-    assert(player.getBelly() == BELLY_MAX);
-    assert(!player.isStarving());
+    assert(player.getOil() == OIL_MAX);
+    assert(!player.isOutOfOil());
 
     EventBus bus;
     std::vector<std::string> logs;
@@ -51,49 +52,49 @@ void test_hunger_system()
         logs.push_back(e.message);
     });
 
-    HungerSystem hunger;
-    hunger.SubscribeTo(bus, player);
+    LampOilSystem lampOil;
+    lampOil.SubscribeTo(bus, player);
 
     // 9 turns should not decay yet; 10th turn decays 100 -> 99
-    for (int i = 0; i < HUNGER_DECAY_INTERVAL - 1; ++i)
+    for (int i = 0; i < OIL_DECAY_INTERVAL - 1; ++i)
     {
-        hunger.OnTurnEnd(player, &bus);
+        lampOil.OnTurnEnd(player, &bus);
     }
-    assert(player.getBelly() == BELLY_MAX);
+    assert(player.getOil() == OIL_MAX);
 
-    hunger.OnTurnEnd(player, &bus);
-    assert(player.getBelly() == BELLY_MAX - 1);
+    lampOil.OnTurnEnd(player, &bus);
+    assert(player.getOil() == OIL_MAX - 1);
 
     // Decay down to 20 -> warning
-    player.setBelly(21);
+    player.setOil(21);
     logs.clear();
-    for (int i = 0; i < HUNGER_DECAY_INTERVAL; ++i)
+    for (int i = 0; i < OIL_DECAY_INTERVAL; ++i)
     {
-        hunger.OnTurnEnd(player, &bus);
+        lampOil.OnTurnEnd(player, &bus);
     }
-    assert(player.getBelly() == 20);
-    assert(!logs.empty() && logs.back().find("おなかが すいてきた") != std::string::npos);
+    assert(player.getOil() == 20);
+    assert(!logs.empty() && logs.back().find("ランタンの油が 残り少ない") != std::string::npos);
 
     // Decay down to 10 -> critical warning
-    player.setBelly(11);
+    player.setOil(11);
     logs.clear();
-    for (int i = 0; i < HUNGER_DECAY_INTERVAL; ++i)
+    for (int i = 0; i < OIL_DECAY_INTERVAL; ++i)
     {
-        hunger.OnTurnEnd(player, &bus);
+        lampOil.OnTurnEnd(player, &bus);
     }
-    assert(player.getBelly() == 10);
-    assert(!logs.empty() && logs.back().find("おなかが ペコペコだ！") != std::string::npos);
+    assert(player.getOil() == 10);
+    assert(!logs.empty() && logs.back().find("ランタンの灯が 消えそうだ！") != std::string::npos);
 
     // Decay down to 0 -> starvation damage and no Wait regeneration
-    player.setBelly(1);
+    player.setOil(1);
     player.setNowHP(50);
     logs.clear();
-    for (int i = 0; i < HUNGER_DECAY_INTERVAL; ++i)
+    for (int i = 0; i < OIL_DECAY_INTERVAL; ++i)
     {
-        hunger.OnTurnEnd(player, &bus);
+        lampOil.OnTurnEnd(player, &bus);
     }
-    assert(player.getBelly() == 0);
-    assert(player.isStarving());
+    assert(player.getOil() == 0);
+    assert(player.isOutOfOil());
     // At 0, OnTurnEnd immediately applies 1 starvation damage
     assert(player.getNowHP() == 49);
 
@@ -113,25 +114,25 @@ void test_hunger_system()
     waitCmd.Execute(ctx);
     assert(player.getNowHP() == 49);
 
-    // BellyRestoreEvent restores belly and allows regeneration again
-    bus.Publish(BellyRestoreEvent{50});
-    assert(player.getBelly() == 50);
-    assert(!player.isStarving());
+    // OilRestoreEvent restores oil and allows regeneration again
+    bus.Publish(OilRestoreEvent{50});
+    assert(player.getOil() == 50);
+    assert(!player.isOutOfOil());
     waitCmd.Execute(ctx);
     assert(player.getNowHP() == 50);
 
     // Starvation to 0 HP kills the player
-    player.setBelly(0);
+    player.setOil(0);
     player.setNowHP(1);
-    hunger.OnTurnEnd(player, &bus);
+    lampOil.OnTurnEnd(player, &bus);
     assert(player.getNowHP() == 0);
     assert(player.getState() == DEAD);
 
-    // Reset restores belly to max
+    // Reset restores oil to max
     player.reset();
-    assert(player.getBelly() == BELLY_MAX);
+    assert(player.getOil() == OIL_MAX);
 
-    std::cout << "[PASS] HungerSystem tests passed!" << std::endl;
+    std::cout << "[PASS] LampOilSystem tests passed!" << std::endl;
 }
 
 void test_trap_spawning_and_effects()
@@ -241,10 +242,10 @@ void test_trap_spawning_and_effects()
     traps.Clear();
     enemies.clear();
     spawnedFromTrap = 0;
-    traps.AddTrap(Trap(TRAP_MONSTER, Ivec2(18, 18)));
+    traps.AddTrap(Trap(TRAP_SHADOW, Ivec2(18, 18)));
     player.setDataPos(Ivec2(18, 18));
     assert(traps.OnPlayerSteppedOn(Ivec2(18, 18), player, enemies, floorMap, dummyWarp, isFree, spawnEnemyAt, &bus));
-    assert(spawnedFromTrap >= TRAP_MONSTER_MIN_SPAWN && spawnedFromTrap <= TRAP_MONSTER_MAX_SPAWN);
+    assert(spawnedFromTrap >= TRAP_SHADOW_MIN_SPAWN && spawnedFromTrap <= TRAP_SHADOW_MAX_SPAWN);
     assert(static_cast<int>(enemies.size()) == spawnedFromTrap);
     // Stepping again should not re-trigger
     assert(!traps.OnPlayerSteppedOn(Ivec2(18, 18), player, enemies, floorMap, dummyWarp, isFree, spawnEnemyAt, &bus));
@@ -252,9 +253,9 @@ void test_trap_spawning_and_effects()
     std::cout << "[PASS] TrapSystem tests passed!" << std::endl;
 }
 
-void test_hidden_items_and_monster_house()
+void test_hidden_items_and_shadow_nest()
 {
-    std::cout << "Testing HiddenItemSystem, Search, and MonsterHouse..." << std::endl;
+    std::cout << "Testing HiddenItemSystem, Search, and ShadowNest..." << std::endl;
 
     EventBus bus;
     TrapSystem traps;
@@ -280,23 +281,23 @@ void test_hidden_items_and_monster_house()
     assert(revealedItems.size() == 1 && revealedItems[0] == Ivec2(11, 10));
     assert(hidden.GetHiddenItems().size() == 1);
 
-    // MonsterHouse
+    // ShadowNest
     CELL_TYPE floorMap[FLOOR_H][FLOOR_W];
     fillFloorMap(floorMap, FLOOR);
     Room startRoom(2, 2, 5, 5);
     Room targetRoom(15, 15, 6, 6);
-    MonsterHouse mh;
+    ShadowNest mh;
     mh.InitFloor(3, {startRoom, targetRoom}, Ivec2(3, 3), 100);
-    assert(mh.HasMonsterHouse());
+    assert(mh.HasShadowNest());
     assert(mh.GetRoom().x == targetRoom.x);
     assert(!mh.IsTriggered());
 
     std::vector<Ivec2> mhSpawns;
     bool mhEventFired = false;
-    bus.Subscribe<MonsterHouseEvent>([&](const MonsterHouseEvent& e)
+    bus.Subscribe<ShadowNestEvent>([&](const ShadowNestEvent& e)
     {
         mhEventFired = true;
-        assert(e.spawnedCount >= MONSTER_HOUSE_MIN_ENEMIES && e.spawnedCount <= MONSTER_HOUSE_MAX_ENEMIES);
+        assert(e.spawnedCount >= SHADOW_NEST_MIN_ENEMIES && e.spawnedCount <= SHADOW_NEST_MAX_ENEMIES);
     });
 
     // Outside room -> does not trigger
@@ -307,21 +308,86 @@ void test_hidden_items_and_monster_house()
     assert(mh.CheckAndTrigger(Ivec2(16, 16), floorMap, [](Ivec2) { return false; }, [&](Ivec2 p) { mhSpawns.push_back(p); }, &bus));
     assert(mh.IsTriggered());
     assert(mhEventFired);
-    assert(static_cast<int>(mhSpawns.size()) >= MONSTER_HOUSE_MIN_ENEMIES);
+    assert(static_cast<int>(mhSpawns.size()) >= SHADOW_NEST_MIN_ENEMIES);
 
     // Re-entering room does not trigger again
     size_t countAfterFirst = mhSpawns.size();
     assert(!mh.CheckAndTrigger(Ivec2(17, 17), floorMap, [](Ivec2) { return false; }, [&](Ivec2 p) { mhSpawns.push_back(p); }, &bus));
     assert(mhSpawns.size() == countAfterFirst);
 
-    std::cout << "[PASS] HiddenItemSystem and MonsterHouse tests passed!" << std::endl;
+    std::cout << "[PASS] HiddenItemSystem and ShadowNest tests passed!" << std::endl;
+}
+
+void test_oil_saver_and_new_traps()
+{
+    std::cout << "Testing oil saver and new traps..." << std::endl;
+
+    // 油じょうず: 減る速さが半分、大きな油つぼ: 上限が増える
+    Player saver(0, 0, 100, 20, 20);
+    saver.setMaxOil(OIL_MAX + 30);
+    saver.setOil(saver.getMaxOil());
+    saver.setAbility(ABILITY_OIL_SAVER);
+    LampOilSystem oil;
+    for (int i = 0; i < OIL_DECAY_INTERVAL * 4; ++i)
+    {
+        oil.OnTurnEnd(saver, nullptr);
+    }
+    assert(saver.getOil() == OIL_MAX + 28);
+
+    CELL_TYPE floorMap[FLOOR_H][FLOOR_W];
+    fillFloorMap(floorMap, FLOOR);
+    std::vector<Enemy> enemies;
+    const auto step = [&](TRAP_TYPE _type, Player& _player) {
+        TrapSystem traps;
+        traps.AddTrap(Trap(_type, Ivec2(5, 5)));
+        _player.setDataPos(Ivec2(5, 5));
+        assert(traps.OnPlayerSteppedOn(Ivec2(5, 5), _player, enemies, floorMap, nullptr, nullptr, nullptr, nullptr));
+    };
+
+    Player player(0, 0, 100, 20, 20);
+    player.setSkillSlot(0, SKILL_LANTERN_BASH);
+    player.setSkillSlot(1, SKILL_NONE);
+    step(TRAP_OIL_LEAK, player);
+    assert(player.getOil() == OIL_MAX - TRAP_OIL_LEAK_AMOUNT);
+    step(TRAP_SKILL_SEAL, player);
+    assert(player.getSkillCooldown(0) == TRAP_SKILL_SEAL_TURNS);
+    assert(player.getSkillCooldown(1) == 0);
+    step(TRAP_WEB, player);
+    assert(player.isStunned());
+
+    for (int i = 0; i < static_cast<int>(TRAP_TYPE_NUMBER); ++i)
+    {
+        assert(Trap::GetTypeName(static_cast<TRAP_TYPE>(i)) != "罠");
+    }
+
+    std::cout << "[PASS] Oil saver and new trap tests passed!" << std::endl;
+}
+
+/// @brief どの土地のどの深さでも影が選べて、主が混ざらないこと
+void test_shadow_habitats()
+{
+    for (int realm = 0; realm < static_cast<int>(REALM_TYPE_NUMBER); ++realm)
+    {
+        for (int depth = 1; depth <= 40; ++depth)
+        {
+            const auto shadows = EnemyFactory::shadowsOf(static_cast<REALM_TYPE>(realm), depth);
+            assert(!shadows.empty());
+            for (const ENEMY_TYPE type : shadows)
+            {
+                assert(type < ENEMY_NORMAL_NUMBER);
+            }
+        }
+    }
+    std::cout << "test_shadow_habitats passed\n";
 }
 
 int main()
 {
-    test_hunger_system();
+    test_shadow_habitats();
+    test_lamp_oil_system();
     test_trap_spawning_and_effects();
-    test_hidden_items_and_monster_house();
+    test_hidden_items_and_shadow_nest();
+    test_oil_saver_and_new_traps();
 
     std::cout << "\n=== All Dungeon Gimmick tests passed successfully! ===" << std::endl;
     return 0;

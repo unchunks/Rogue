@@ -1,6 +1,8 @@
 #include "GenerateDungeon/Enemy.h"
 #include "GenerateDungeon/Partner.h"
 
+#include <vector>
+
 Enemy::Enemy(const Enemy& other)
     : Character(other), ID(other.ID), EXP(other.EXP), elapsedTurn(other.elapsedTurn), enemy_type(other.enemy_type)
 {
@@ -19,6 +21,8 @@ Enemy::Enemy(const Enemy& other)
     goal = other.goal;
     nextPos = other.nextPos;
     mIsBoss = other.mIsBoss;
+    mIsCharging = other.mIsCharging;
+    mChargeTimer = other.mChargeTimer;
 }
 
 Enemy& Enemy::operator=(const Enemy& other)
@@ -34,116 +38,116 @@ Enemy& Enemy::operator=(const Enemy& other)
         goal = other.goal;
         nextPos = other.nextPos;
         mIsBoss = other.mIsBoss;
+        mIsCharging = other.mIsCharging;
+        mChargeTimer = other.mChargeTimer;
     }
     return *this;
 }
 
-Enemy::Enemy(ENEMY_TYPE _enemy_type, int _id)
-    : Character(), ID(_id), elapsedTurn(0), mIsBoss(false)
+const EnemySpec& Enemy::GetSpec(ENEMY_TYPE _type)
 {
-    enemy_type = _enemy_type;
-    switch(enemy_type)
-    {
-        case DEKA:
-            maxHP = DEKA_HP;
-            STR   = DEKA_STR;
-            VIT   = DEKA_VIT;
-            EXP   = DEKA_EXP;
-            mName = "　　デ　カ　　";
-            setAbility(ABILITY_TOUGH_BODY);
-            setSkillSlot(0, SKILL_EARTHQUAKE);
-            break;
+    // ENEMY_TYPE の並びと一致させる
+    static const std::vector<EnemySpec> specs = {
+        {DEKA, "デカ", DEKA_HP, DEKA_STR, DEKA_VIT, DEKA_EXP,
+         ABILITY_THICK_SHELL, SKILL_EARTH_RUMBLE, SKILL_NONE, false,
+         "岩のような体で 道をふさぐ。腹をすかせた影が 石を食べつづけた姿。"},
+        {GURI, "グリ", GURI_HP, GURI_STR, GURI_VIT, GURI_EXP,
+         ABILITY_BURR_COAT, SKILL_LANTERN_BASH, SKILL_SELF_BURN, true,
+         "見つけた相手を どこまでも追ってくる。とげだらけの小さな狩人。"},
+        {JELYF, "ジェリフ", JELYF_HP, JELYF_STR, JELYF_VIT, JELYF_EXP,
+         ABILITY_CRACKLE_FUR, SKILL_SPARK_NEEDLE, SKILL_FROST_RAY, false,
+         "水気をふくんだ影。触れた手が ぱちぱちと しびれる。"},
+        {YUMMY, "ヤミー", YUMMY_HP, YUMMY_STR, YUMMY_VIT, YUMMY_EXP,
+         ABILITY_LIGHT_GLEANER, SKILL_WARM_LIGHT, SKILL_ROOT_SIP, false,
+         "なんでも のみこんで 傷を治す。やわらかいが しぶとい。"},
+        {CRYSTAL, "クリスタル", CRYSTAL_HP, CRYSTAL_STR, CRYSTAL_VIT, CRYSTAL_EXP,
+         ABILITY_EMBER_HEART, SKILL_FROST_RAY, SKILL_HEAVEN_DRUM, false,
+         "凍った灯の かけら。硬く、最後の一撃を こらえる。"},
+        {GROSSPIDER, "グロスパイダー", GROSSPIDER_HP, GROSSPIDER_STR, GROSSPIDER_VIT, GROSSPIDER_EXP,
+         ABILITY_TOXIC_SCALES, SKILL_INK_BOMB, SKILL_LULLABY_POLLEN, false,
+         "灯の糸を 食いやぶる大ぐも。殴ると どくの毛が ささる。"},
+        {IRON, "アイアン", IRON_HP, IRON_STR, IRON_VIT, IRON_EXP,
+         ABILITY_EMBER_HEART, SKILL_BELL_HAMMER, SKILL_MOON_CUT, false,
+         "打ち捨てられた鐘や 鎖が寄りあつまった影。"},
+        {TATSU, "タツ", TATSU_HP, TATSU_STR, TATSU_VIT, TATSU_EXP,
+         ABILITY_KEEN_EYE, SKILL_DUSK_BREATH, SKILL_BONFIRE_WAVE, true,
+         "夕闇を吐く 小さな竜。急所をねらって 追ってくる。"},
+        {BALL, "ボール", BALL_HP, BALL_STR, BALL_VIT, BALL_EXP,
+         ABILITY_NIGHT_WATCH, SKILL_HEAVEN_DRUM, SKILL_TAILWIND, false,
+         "ころがるほどに 雷をためる玉。ねむらない。"},
+        {SOOT, "煤だま", SOOT_HP, SOOT_STR, SOOT_VIT, SOOT_EXP,
+         ABILITY_QUICK_STEP, SKILL_SPARK_NEEDLE, SKILL_SELF_BURN, true,
+         "消えた灯の 煤があつまったもの。灯の匂いに 群がってくる。"},
+        {KASA, "笠きのこ", KASA_HP, KASA_STR, KASA_VIT, KASA_EXP,
+         ABILITY_TOXIC_SCALES, SKILL_LULLABY_POLLEN, SKILL_NIGHT_DEW, false,
+         "夜にだけ 笠をひらく。胞子を吸うと ねむくなる。"},
+        {MASKLING, "面わらし", MASKLING_HP, MASKLING_STR, MASKLING_VIT, MASKLING_EXP,
+         ABILITY_KEEN_EYE, SKILL_MIRROR_SHARD, SKILL_MOON_CUT, false,
+         "祭りの面に やどった影。笑い声のあと 会心の一撃がくる。"},
+        {SICKLE, "鎌虫", SICKLE_HP, SICKLE_STR, SICKLE_VIT, SICKLE_EXP,
+         ABILITY_FINISHER, SKILL_MOON_CUT, SKILL_FEATHER_FLURRY, true,
+         "月明かりを刈る虫。弱った相手を 見のがさない。"},
+        {WISP, "鬼火", WISP_HP, WISP_STR, WISP_VIT, WISP_EXP,
+         ABILITY_FLARE_UP, SKILL_BONFIRE_WAVE, SKILL_SUNSET_FEAST, false,
+         "帰れなかった灯。追いつめるほど 激しく燃える。"},
+        {HUSK, "うつろ鎧", HUSK_HP, HUSK_STR, HUSK_VIT, HUSK_EXP,
+         ABILITY_THICK_SHELL, SKILL_BELL_HAMMER, SKILL_SELF_BURN, false,
+         "中身のない鎧。からっぽの足音だけが 近づいてくる。"},
+        {GAZER, "のぞき眼", GAZER_HP, GAZER_STR, GAZER_VIT, GAZER_EXP,
+         ABILITY_CRACKLE_FUR, SKILL_FROST_RAY, SKILL_DUSK_BREATH, false,
+         "暗がりから こちらを見ている。目をそらしても むだ。"},
+        {SCORPION, "熔岩さそり", SCORPION_HP, SCORPION_STR, SCORPION_VIT, SCORPION_EXP,
+         ABILITY_BURR_COAT, SKILL_INK_BOMB, SKILL_STONE_HAIL, true,
+         "炉の熱を ためこんだ さそり。毒の針と 岩を飛ばす。"},
+        {RIME_HOUND, "氷柱狼", RIME_HOUND_HP, RIME_HOUND_STR, RIME_HOUND_VIT, RIME_HOUND_EXP,
+         ABILITY_QUICK_STEP, SKILL_SNOW_LULLABY, SKILL_FROST_RAY, true,
+         "吹雪の夜を かける狼。群れからはぐれた足あとを追う。"},
+        {BOSS_ANTLER, "枯れ角の主", BOSS_ANTLER_HP, BOSS_ANTLER_STR, BOSS_ANTLER_VIT, BOSS_EXP,
+         ABILITY_THICK_SHELL, SKILL_ROOT_SIP, SKILL_THORN_CAGE, true,
+         "遺跡に根をはった 枯れ森の王。角の灯が ともると 大地が鳴る。",
+         "枯れ野の足踏み", SKILL_EARTH_RUMBLE},
+        {BOSS_ANGLER, "霧の提灯魚", BOSS_ANGLER_HP, BOSS_ANGLER_STR, BOSS_ANGLER_VIT, BOSS_EXP,
+         ABILITY_NIGHT_WATCH, SKILL_TIDE_SPEAR, SKILL_INK_BOMB, true,
+         "霧を泳ぐ大魚。やさしい灯で 迷い子を おびきよせる。",
+         "よどみの大波", SKILL_NIGHT_DEW},
+        {BOSS_GOLEM, "石仮面の番人", BOSS_GOLEM_HP, BOSS_GOLEM_STR, BOSS_GOLEM_VIT, BOSS_EXP,
+         ABILITY_EMBER_HEART, SKILL_STONE_HAIL, SKILL_BELL_HAMMER, true,
+         "砂の都を守りつづける石像。守るべき人は もういない。",
+         "王墓の鉄槌", SKILL_EARTH_RUMBLE},
+        {BOSS_FURNACE, "炉心の巨人", BOSS_FURNACE_HP, BOSS_FURNACE_STR, BOSS_FURNACE_VIT, BOSS_EXP,
+         ABILITY_FLARE_UP, SKILL_BONFIRE_WAVE, SKILL_SELF_BURN, true,
+         "炉の火を 独り占めにした巨人。胸の炉が 赤くなったら 離れること。",
+         "炉心開放", SKILL_GREAT_DAWN},
+        {BOSS_MOTH, "氷衣の女王", BOSS_MOTH_HP, BOSS_MOTH_STR, BOSS_MOTH_VIT, BOSS_EXP,
+         ABILITY_TOXIC_SCALES, SKILL_FROST_RAY, SKILL_SNOW_LULLABY, true,
+         "灯にこがれて 凍りついた蛾の女王。羽ばたきひとつで 吹雪になる。",
+         "氷翅のひと振り", SKILL_STARFALL},
+        {BOSS_CLOCK, "大時計の主", BOSS_CLOCK_HP, BOSS_CLOCK_STR, BOSS_CLOCK_VIT, BOSS_EXP,
+         ABILITY_INSPIRATION, SKILL_COMET_THRUST, SKILL_HEAVEN_DRUM, true,
+         "夜明けの時刻を 盗んだ大時計。針が重なると 時が落ちてくる。",
+         "零時の鐘", SKILL_GREAT_DAWN},
+        {BOSS_YONAKA, "ヨナカ", BOSS_YONAKA_HP, BOSS_YONAKA_STR, BOSS_YONAKA_VIT, BOSS_EXP,
+         ABILITY_NIGHT_WATCH, SKILL_SUNSET_FEAST, SKILL_DUSK_BREATH, true,
+         "底なしの夜 そのもの。むかし いちばん大きな灯だった と言われている。",
+         "よるのとばり", SKILL_STARFALL},
+    };
+    const auto index = static_cast<size_t>(_type);
+    return index < specs.size() ? specs[index] : specs[DEKA];
+}
 
-        case GURI:
-            maxHP = GURI_HP;
-            STR   = GURI_STR;
-            VIT   = GURI_VIT;
-            EXP   = GURI_EXP;
-            mName = "　　グ　リ　　";
-            setAbility(ABILITY_ROUGH_SKIN);
-            setSkillSlot(0, SKILL_TACKLE);
-            setSkillSlot(1, SKILL_DOUBLE_EDGE);
-            break;
+Enemy::Enemy(ENEMY_TYPE _enemy_type, int _id)
+    : ID(_id), EXP(0), elapsedTurn(0), enemy_type(_enemy_type), mIsBoss(IsBossType(_enemy_type))
+{
+    const EnemySpec& spec = GetSpec(_enemy_type);
+    maxHP = spec.hp;
+    STR   = spec.str;
+    VIT   = spec.vit;
+    EXP   = spec.exp;
+    mName = spec.name;
+    setAbility(spec.ability);
+    setSkillSlot(0, spec.skill1);
+    setSkillSlot(1, spec.skill2);
 
-        case JELYF:
-            maxHP = JELYF_HP;
-            STR   = JELYF_STR;
-            VIT   = JELYF_VIT;
-            EXP   = JELYF_EXP;
-            mName = "　 ジェリフ 　";
-            setAbility(ABILITY_STATIC);
-            setSkillSlot(0, SKILL_THUNDER_SHOCK);
-            setSkillSlot(1, SKILL_ICE_BEAM);
-            break;
-
-        case YUMMY:
-            maxHP = YUMMY_HP;
-            STR   = YUMMY_STR;
-            VIT   = YUMMY_VIT;
-            EXP   = YUMMY_EXP;
-            mName = "　　ヤミー　　";
-            setAbility(ABILITY_REGENERATOR);
-            setSkillSlot(0, SKILL_HEAL_PULSE);
-            setSkillSlot(1, SKILL_GIGA_DRAIN);
-            break;
-        
-        case CRYSTAL:
-            maxHP = CRYSTAL_HP;
-            STR   = CRYSTAL_STR;
-            VIT   = CRYSTAL_VIT;
-            EXP   = CRYSTAL_EXP;
-            mName = "　クリスタル　";
-            setAbility(ABILITY_STURDY);
-            setSkillSlot(0, SKILL_ICE_BEAM);
-            setSkillSlot(1, SKILL_THUNDERBOLT);
-            break;
-
-        case GROSSPIDER:
-            maxHP = GROSSPIDER_HP;
-            STR   = GROSSPIDER_STR;
-            VIT   = GROSSPIDER_VIT;
-            EXP   = GROSSPIDER_EXP;
-            mName = "グロスパイダー";
-            setAbility(ABILITY_POISON_POINT);
-            setSkillSlot(0, SKILL_SLUDGE_BOMB);
-            setSkillSlot(1, SKILL_SLEEP_POWDER);
-            break;
-
-        case IRON:
-            maxHP = IRON_HP;
-            STR   = IRON_STR;
-            VIT   = IRON_VIT;
-            EXP   = IRON_EXP;
-            mName = "　 アイアン　";
-            setAbility(ABILITY_STURDY);
-            setSkillSlot(0, SKILL_IRON_TAIL);
-            setSkillSlot(1, SKILL_SLASH);
-            break;
-        
-        case TATSU:
-            maxHP = TATSU_HP;
-            STR   = TATSU_STR;
-            VIT   = TATSU_VIT;
-            EXP   = TATSU_EXP;
-            mName = "　　タ　ツ　　";
-            setAbility(ABILITY_SNIPER);
-            setSkillSlot(0, SKILL_DRAGON_BREATH);
-            setSkillSlot(1, SKILL_FLAMETHROWER);
-            break;
-        
-        case BALL:
-            maxHP = BALL_HP;
-            STR   = BALL_STR;
-            VIT   = BALL_VIT;
-            EXP   = BALL_EXP;
-            mName = "　　ボール　　";
-            setAbility(ABILITY_VITAL_SPIRIT);
-            setSkillSlot(0, SKILL_THUNDERBOLT);
-            setSkillSlot(1, SKILL_AGILITY);
-            break;
-
-        case ENEMY_TYPE_NUMBER: break;
-    }
     mBox.x = 0;
     mBox.y = 0;
     mState = SEARCH;
@@ -153,20 +157,21 @@ Enemy::Enemy(ENEMY_TYPE _enemy_type, int _id)
 }
 
 Enemy::Enemy(int _x, int _y, int _maxHP, int _STR, int _VIT, int _id)
-    : Character(_x, _y, _maxHP, _STR, _VIT, SEARCH, DOWN, ENEMY, "　オリジナル　")
+    : Character(_x, _y, _maxHP, _STR, _VIT, SEARCH, DOWN, ENEMY, "名もなき影")
     , ID(_id), EXP(DEKA_EXP), elapsedTurn(0), enemy_type(DEKA), mIsBoss(false)
 {
 }
 
-Enemy::Enemy(ENEMY_TYPE _enemy_type, int _id, int _floor)
-    : Enemy(_enemy_type, _id)
+void Enemy::applyThreat(int _level)
 {
-    (void)_floor;
-    mIsBoss = true;
-    maxHP *= BOSS_HP_MULTIPLIER;
+    if (_level <= 0)
+    {
+        return;
+    }
+    maxHP += maxHP * THREAT_HP_PERCENT * _level / 100;
+    STR   += STR * THREAT_STR_PERCENT * _level / 100;
+    VIT   += VIT * THREAT_VIT_PERCENT * _level / 100;
     nowHP = maxHP;
-    STR *= BOSS_STR_MULTIPLIER;
-    EXP *= 5;
 }
 
 Enemy::~Enemy()
@@ -269,7 +274,8 @@ bool Enemy::find(Character _opponent)
     if (!onTileCenter())
         return false;
 
-    return (getDataPos().manhattan(_opponent.getDataPos()) <= ENEMY_FIND_RANGE);
+    const int range = mIsBoss ? BOSS_FIND_RANGE : ENEMY_FIND_RANGE;
+    return (getDataPos().manhattan(_opponent.getDataPos()) <= range);
 }
 
 bool Enemy::mustUpdateRoute()

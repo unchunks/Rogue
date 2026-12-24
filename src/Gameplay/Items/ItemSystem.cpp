@@ -54,7 +54,7 @@ int applyFixedDamageToEnemy(
     const int prevHp = _target.getNowHP();
     int dealt = 0;
 
-    if (AbilitySystem::TrySturdySurvive(_target, _damage, _eventBus))
+    if (AbilitySystem::TryEmberHeartSurvive(_target, _damage, _eventBus))
     {
         dealt = std::max(0, prevHp - 1);
     }
@@ -80,7 +80,7 @@ int applyFixedDamageToEnemy(
     return dealt;
 }
 
-std::vector<Enemy*> findEnemiesForOrb(
+std::vector<Enemy*> findEnemiesInEarshot(
     const Player& _player,
     std::vector<Enemy>& _enemies,
     const std::vector<Room>& _rooms)
@@ -117,7 +117,7 @@ std::vector<Enemy*> findEnemiesForOrb(
         {
             const int dx = std::abs(ePos.x - playerPos.x);
             const int dy = std::abs(ePos.y - playerPos.y);
-            if (std::max(dx, dy) <= ORB_CORRIDOR_RANGE)
+            if (std::max(dx, dy) <= TOOL_CORRIDOR_RANGE)
             {
                 affected.push_back(&enemy);
             }
@@ -141,7 +141,7 @@ ITEM_TYPE pickWeighted(const std::vector<WeightedItemEntry>& _table, int _roll10
     }
     if (total <= 0)
     {
-        return ITEM_ORAN_BERRY;
+        return ITEM_FIREFLY_BERRY;
     }
     const int target = ((_roll100 % 100) + 100) % 100 * total / 100;
     int acc = 0;
@@ -183,13 +183,13 @@ ItemUseResult ItemSystem::UseItem(ITEM_TYPE _type, ItemUseContext& _ctx)
 
     if (Item::isCurrency(_type) || _ctx.inventory.getCount(_type) <= 0)
     {
-        publishLog(_ctx.eventBus, "アイテムを もっていない！");
+        publishLog(_ctx.eventBus, "その道具は 持っていない！");
         return result;
     }
 
-    if (_type == ITEM_REVIVER_SEED)
+    if (_type == ITEM_LIFE_EMBER)
     {
-        publishLog(_ctx.eventBus, "ふっかつのタネは もっているだけで たおれたときに じどうで つかわれる！");
+        publishLog(_ctx.eventBus, "命の火種は 倒れたときに ひとりでに燃え上がる！");
         return result;
     }
 
@@ -207,8 +207,8 @@ ItemUseResult ItemSystem::UseItem(ITEM_TYPE _type, ItemUseContext& _ctx)
     case ITEM_HEAL_SMALL:
     case ITEM_HEAL_MEDIUM:
     case ITEM_HEAL_LARGE:
-    case ITEM_ORAN_BERRY:
-    case ITEM_SITRUS_BERRY:
+    case ITEM_FIREFLY_BERRY:
+    case ITEM_AMBER_PLUM:
     {
         const int healAmount = Item::getHealAmountForType(_type, _ctx.player.getMaxHP());
         const int prevHp = _ctx.player.getNowHP();
@@ -216,18 +216,18 @@ ItemUseResult ItemSystem::UseItem(ITEM_TYPE _type, ItemUseContext& _ctx)
         const int actualHeal = _ctx.player.getNowHP() - prevHp;
 
         const std::string itemName = Item::getNameForType(_type);
-        const bool isBerry = (_type == ITEM_ORAN_BERRY || _type == ITEM_SITRUS_BERRY);
-        const std::string verb = isBerry ? "たべた！" : "のんだ！";
+        const bool isBerry = (_type == ITEM_FIREFLY_BERRY || _type == ITEM_AMBER_PLUM);
+        const std::string verb = isBerry ? "食べた！" : "飲んだ！";
 
         if (actualHeal > 0)
         {
             if (_type == ITEM_HEAL_LARGE)
             {
-                publishLog(_ctx.eventBus, itemName + "を " + verb + " HPが ぜんかいふく した！");
+                publishLog(_ctx.eventBus, itemName + "を " + verb + " HPが すべて回復した！");
             }
             else
             {
-                publishLog(_ctx.eventBus, itemName + "を " + verb + " HPが " + std::to_string(actualHeal) + " かいふくした！");
+                publishLog(_ctx.eventBus, itemName + "を " + verb + " HPが " + std::to_string(actualHeal) + " 回復した！");
             }
             if (_ctx.eventBus)
             {
@@ -243,62 +243,52 @@ ItemUseResult ItemSystem::UseItem(ITEM_TYPE _type, ItemUseContext& _ctx)
         }
         else
         {
-            publishLog(_ctx.eventBus, itemName + "を " + verb + " しかし HPは まんたんだった！");
+            publishLog(_ctx.eventBus, itemName + "を " + verb + " しかし 傷は どこにもなかった！");
         }
         break;
     }
 
-    case ITEM_APPLE:
+    case ITEM_LAMP_OIL:
+    case ITEM_FINE_LAMP_OIL:
     {
-        const int restored = _ctx.restoreBelly
-            ? _ctx.restoreBelly(APPLE_BELLY_RESTORE)
-            : _ctx.player.restoreBelly(APPLE_BELLY_RESTORE);
-        publishLog(_ctx.eventBus, "リンゴを たべた！ おなかが " + std::to_string(restored > 0 ? restored : APPLE_BELLY_RESTORE) + " かいふくした！");
+        const int amount = (_type == ITEM_LAMP_OIL) ? LAMP_OIL_RESTORE : _ctx.player.getMaxOil();
+        publishLog(_ctx.eventBus, Item::getNameForType(_type) + "を ランタンに ついだ！");
+        const int restored = _ctx.restoreOil ? _ctx.restoreOil(amount) : _ctx.player.restoreOil(amount);
+        if (restored <= 0)
+        {
+            publishLog(_ctx.eventBus, "しかし 油は もう いっぱいだった！");
+        }
         break;
     }
 
-    case ITEM_BIG_APPLE:
-    {
-        if (_ctx.restoreBelly)
-        {
-            _ctx.restoreBelly(BIG_APPLE_BELLY_RESTORE);
-        }
-        else
-        {
-            _ctx.player.restoreBelly(BIG_APPLE_BELLY_RESTORE);
-        }
-        publishLog(_ctx.eventBus, "おおきなリンゴを たべた！ おなかが まんぷくに なった！");
-        break;
-    }
-
-    case ITEM_BLAST_SEED:
+    case ITEM_FIRECRACKER:
     {
         const Ivec2 frontPos = _ctx.player.getFrontDataPos();
         Enemy* target = findAliveEnemyAt(frontPos, _ctx.enemies);
         if (target != nullptr)
         {
-            const int dealt = applyFixedDamageToEnemy(_ctx.player, *target, BLAST_SEED_DAMAGE, _ctx.eventBus);
-            publishLog(_ctx.eventBus, "ばくれつのタネを たべた！ " + target->getName() + "に " + std::to_string(dealt) + "の ダメージ！");
+            const int dealt = applyFixedDamageToEnemy(_ctx.player, *target, FIRECRACKER_DAMAGE, _ctx.eventBus);
+            publishLog(_ctx.eventBus, "かんしゃく玉が はじけた！ " + target->getName() + "に " + std::to_string(dealt) + "の ダメージ！");
             if (target->getState() == DEAD)
             {
-                publishLog(_ctx.eventBus, target->getName() + "を たおした！");
+                publishLog(_ctx.eventBus, target->getName() + "を 倒した！");
             }
         }
         else
         {
-            publishLog(_ctx.eventBus, "ばくれつのタネを たべた！ しかし めのまえに てきが いなかった！");
+            publishLog(_ctx.eventBus, "かんしゃく玉が はじけた！ しかし 目の前には だれもいなかった！");
         }
         break;
     }
 
-    case ITEM_QUICK_SEED:
+    case ITEM_SWIFT_CANDY:
     {
-        _ctx.player.applySpeedBoost(QUICK_SEED_TURNS);
-        publishLog(_ctx.eventBus, "すばやさのタネを たべた！ " + std::to_string(QUICK_SEED_TURNS) + "ターンのあいだ 2かい こうどうできる！");
+        _ctx.player.applySpeedBoost(SWIFT_CANDY_TURNS);
+        publishLog(_ctx.eventBus, "はやて飴を なめた！ " + std::to_string(SWIFT_CANDY_TURNS) + "ターンのあいだ 2回行動できる！");
         break;
     }
 
-    case ITEM_WARP_ORB:
+    case ITEM_LEAP_MIRROR:
     {
         if (_ctx.getRandomPos)
         {
@@ -307,64 +297,64 @@ ItemUseResult ItemSystem::UseItem(ITEM_TYPE _type, ItemUseContext& _ctx)
             _ctx.player.isMoved = false;
             result.checkFloorPickups = true;
         }
-        publishLog(_ctx.eventBus, "ワープだまを つかった！ べつの ばしょへ ワープした！");
+        publishLog(_ctx.eventBus, "跳び鏡を のぞきこんだ！ 気がつくと 別の場所にいた！");
         break;
     }
 
-    case ITEM_SLUMBER_ORB:
+    case ITEM_LULLABY_BOX:
     {
-        std::vector<Enemy*> targets = findEnemiesForOrb(_ctx.player, _ctx.enemies, _ctx.rooms);
+        std::vector<Enemy*> targets = findEnemiesInEarshot(_ctx.player, _ctx.enemies, _ctx.rooms);
         for (Enemy* enemy : targets)
         {
-            enemy->applySleep(SLUMBER_ORB_TURNS);
+            enemy->applySleep(LULLABY_BOX_TURNS);
         }
         if (!targets.empty())
         {
-            publishLog(_ctx.eventBus, "すいみんだまを つかった！ まわりの てきが ねむりにおちた！");
+            publishLog(_ctx.eventBus, "子守りオルゴールを 鳴らした！ まわりの敵が ねむりに落ちた！");
         }
         else
         {
-            publishLog(_ctx.eventBus, "すいみんだまを つかった！ しかし まわりに てきが いなかった！");
+            publishLog(_ctx.eventBus, "子守りオルゴールを 鳴らした！ しかし 聞くものは いなかった！");
         }
         break;
     }
 
-    case ITEM_ESCAPE_ORB:
+    case ITEM_HOMING_THREAD:
     {
         if (_ctx.currentFloor < _ctx.totalFloors)
         {
             result.advanceFloor = true;
-            publishLog(_ctx.eventBus, "あなぬけのだまを つかった！ つぎの フロアへ とんだ！");
+            publishLog(_ctx.eventBus, "帰り糸を たぐった！ 次の階へ 引きよせられた！");
         }
         else
         {
             result.escapeDungeon = true;
-            publishLog(_ctx.eventBus, "あなぬけのだまを つかった！ ぶじに だっしゅつした！");
+            publishLog(_ctx.eventBus, "帰り糸を たぐった！ 灯守の宿へ 帰りついた！");
         }
         break;
     }
 
-    case ITEM_PETRIFY_ORB:
+    case ITEM_HUSH_BELL:
     {
-        std::vector<Enemy*> targets = findEnemiesForOrb(_ctx.player, _ctx.enemies, _ctx.rooms);
+        std::vector<Enemy*> targets = findEnemiesInEarshot(_ctx.player, _ctx.enemies, _ctx.rooms);
         for (Enemy* enemy : targets)
         {
-            enemy->applyPetrify(PETRIFY_ORB_TURNS);
+            enemy->applyPetrify(HUSH_BELL_TURNS);
         }
         if (!targets.empty())
         {
-            publishLog(_ctx.eventBus, "かなしばりだまを つかった！ てきの うごきを とめた！");
+            publishLog(_ctx.eventBus, "しずめ鈴を 鳴らした！ 敵の動きが 止まった！");
         }
         else
         {
-            publishLog(_ctx.eventBus, "かなしばりだまを つかった！ しかし まわりに てきが いなかった！");
+            publishLog(_ctx.eventBus, "しずめ鈴を 鳴らした！ しかし 聞くものは いなかった！");
         }
         break;
     }
 
-    case ITEM_IRON_THORN:
+    case ITEM_FEATHER_DART:
     {
-        publishLog(_ctx.eventBus, "てつのトゲを なげた！");
+        publishLog(_ctx.eventBus, "羽矢を 投げた！");
         DIRECTION dir = _ctx.player.getDir();
         if (dir == NO_DIRECTION)
         {
@@ -374,7 +364,7 @@ ItemUseResult ItemSystem::UseItem(ITEM_TYPE _type, ItemUseContext& _ctx)
         bool hit = false;
         if (_ctx.floor != nullptr && (step.x != 0 || step.y != 0))
         {
-            for (int dist = 1; dist <= IRON_THORN_RANGE; ++dist)
+            for (int dist = 1; dist <= FEATHER_DART_RANGE; ++dist)
             {
                 const Ivec2 probe = playerPos + Ivec2(step.x * dist, step.y * dist);
                 if (!SkillSystem::IsWalkableTile(_ctx.floor, probe))
@@ -385,11 +375,11 @@ ItemUseResult ItemSystem::UseItem(ITEM_TYPE _type, ItemUseContext& _ctx)
                 if (target != nullptr)
                 {
                     hit = true;
-                    const int dealt = applyFixedDamageToEnemy(_ctx.player, *target, IRON_THORN_DAMAGE, _ctx.eventBus);
+                    const int dealt = applyFixedDamageToEnemy(_ctx.player, *target, FEATHER_DART_DAMAGE, _ctx.eventBus);
                     publishLog(_ctx.eventBus, target->getName() + "に " + std::to_string(dealt) + "の ダメージ！");
                     if (target->getState() == DEAD)
                     {
-                        publishLog(_ctx.eventBus, target->getName() + "を たおした！");
+                        publishLog(_ctx.eventBus, target->getName() + "を 倒した！");
                     }
                     break;
                 }
@@ -397,7 +387,123 @@ ItemUseResult ItemSystem::UseItem(ITEM_TYPE _type, ItemUseContext& _ctx)
         }
         if (!hit)
         {
-            publishLog(_ctx.eventBus, "しかし だれにも あたらなかった！");
+            publishLog(_ctx.eventBus, "しかし だれにも 当たらなかった！");
+        }
+        break;
+    }
+
+    case ITEM_ICE_BALL:
+    {
+        publishLog(_ctx.eventBus, "氷玉が 砕けちった！");
+        bool hit = false;
+        for (Enemy& enemy : _ctx.enemies)
+        {
+            if (enemy.getState() == DEAD)
+            {
+                continue;
+            }
+            const Ivec2 diff = enemy.getDataPos() - playerPos;
+            if (std::max(std::abs(diff.x), std::abs(diff.y)) > ICE_BALL_RANGE)
+            {
+                continue;
+            }
+            hit = true;
+            const int dealt = applyFixedDamageToEnemy(_ctx.player, enemy, ICE_BALL_DAMAGE, _ctx.eventBus);
+            publishLog(_ctx.eventBus, enemy.getName() + "に " + std::to_string(dealt) + "の ダメージ！");
+            if (enemy.getState() == DEAD)
+            {
+                publishLog(_ctx.eventBus, enemy.getName() + "を 倒した！");
+            }
+        }
+        if (!hit)
+        {
+            publishLog(_ctx.eventBus, "しかし だれにも 当たらなかった！");
+        }
+        break;
+    }
+
+    case ITEM_STAR_CHART:
+    {
+        if (_ctx.revealMap)
+        {
+            _ctx.revealMap();
+        }
+        publishLog(_ctx.eventBus, "星図を 広げた！ この階の すみずみまで 見わたせる！");
+        break;
+    }
+
+    case ITEM_POWER_TEA:
+    {
+        _ctx.player.boostStats(TEA_STATUS_BONUS, 0);
+        publishLog(_ctx.eventBus, "ちから茶を 飲んだ！ STRが " + std::to_string(TEA_STATUS_BONUS) + " 上がった！");
+        break;
+    }
+
+    case ITEM_GUARD_TEA:
+    {
+        _ctx.player.boostStats(0, TEA_STATUS_BONUS);
+        publishLog(_ctx.eventBus, "まもり茶を 飲んだ！ VITが " + std::to_string(TEA_STATUS_BONUS) + " 上がった！");
+        break;
+    }
+
+    case ITEM_CLEAR_WATER:
+    {
+        _ctx.player.clearStatusConditions();
+        const int prevHp = _ctx.player.getNowHP();
+        _ctx.player.healed(CLEAR_WATER_HEAL);
+        const int actualHeal = _ctx.player.getNowHP() - prevHp;
+        publishLog(_ctx.eventBus, "澄み水を 飲んだ！ 体の よどみが 消えていく！");
+        if (_ctx.eventBus && actualHeal > 0)
+        {
+            _ctx.eventBus->Publish(HealEvent{
+                _ctx.player.getName(), actualHeal, _ctx.player.getNowHP(), _ctx.player.getMaxHP(), playerPos.x, playerPos.y
+            });
+        }
+        break;
+    }
+
+    case ITEM_WIND_SPRING:
+    {
+        for (int slot = 0; slot < SKILL_SLOT_COUNT; ++slot)
+        {
+            _ctx.player.setSkillCooldown(slot, 0);
+        }
+        publishLog(_ctx.eventBus, "早巻きぜんまいを 巻いた！ すべての灯技が すぐに使える！");
+        break;
+    }
+
+    case ITEM_PARTY_STEW:
+    {
+        const int prevHp = _ctx.player.getNowHP();
+        _ctx.player.healed(PARTY_STEW_HEAL);
+        const int actualHeal = _ctx.player.getNowHP() - prevHp;
+        publishLog(_ctx.eventBus, "みんなの鍋を 囲んだ！ 体の芯から あたたまる！");
+        if (_ctx.eventBus && actualHeal > 0)
+        {
+            _ctx.eventBus->Publish(HealEvent{
+                _ctx.player.getName(), actualHeal, _ctx.player.getNowHP(), _ctx.player.getMaxHP(), playerPos.x, playerPos.y
+            });
+        }
+        if (_ctx.healPartners)
+        {
+            _ctx.healPartners(PARTY_STEW_HEAL);
+        }
+        break;
+    }
+
+    case ITEM_CALLING_WHISTLE:
+    {
+        Ivec2 dest;
+        if (_ctx.findLostOne && _ctx.findLostOne(dest))
+        {
+            _ctx.player.setDataPos(dest);
+            _ctx.player.isMoved = false;
+            result.checkFloorPickups = true;
+            publishLog(_ctx.eventBus, "呼び子の笛を 吹いた！ 迷い子の声が すぐそばに聞こえる！");
+        }
+        else
+        {
+            publishLog(_ctx.eventBus, "呼び子の笛を 吹いた！ しかし 返事は なかった…");
         }
         break;
     }
@@ -422,7 +528,7 @@ bool ItemSystem::DropItem(
     }
     if (hasItemAt(_pos, _floorItems))
     {
-        publishLog(_eventBus, "あしもとに すでに アイテムが あるため おけない！");
+        publishLog(_eventBus, "足もとに もう道具があって 置けない！");
         return false;
     }
     if (!_inventory.remove(_type, 1))
@@ -430,11 +536,11 @@ bool ItemSystem::DropItem(
         return false;
     }
     _floorItems.emplace_back(_type, _pos, 1);
-    publishLog(_eventBus, Item::getNameForType(_type) + "を じめんに おいた！");
+    publishLog(_eventBus, Item::getNameForType(_type) + "を 足もとに置いた！");
     return true;
 }
 
-bool ItemSystem::TryConsumeReviverSeed(
+bool ItemSystem::TryConsumeLifeEmber(
     Player& _player,
     ItemInventory& _inventory,
     EventBus* _eventBus)
@@ -443,22 +549,22 @@ bool ItemSystem::TryConsumeReviverSeed(
     {
         return false;
     }
-    if (_inventory.getCount(ITEM_REVIVER_SEED) <= 0)
+    if (_inventory.getCount(ITEM_LIFE_EMBER) <= 0)
     {
         return false;
     }
-    if (!_inventory.remove(ITEM_REVIVER_SEED, 1))
+    if (!_inventory.remove(ITEM_LIFE_EMBER, 1))
     {
         return false;
     }
 
     _player.setState(ALIVE);
-    const int reviveHp = std::max(1, (_player.getMaxHP() * REVIVER_SEED_HP_PERCENT) / 100);
+    const int reviveHp = std::max(1, (_player.getMaxHP() * LIFE_EMBER_HP_PERCENT) / 100);
     _player.setNowHP(reviveHp);
     _player.isMoved = false;
 
     const Ivec2 pos = _player.getDataPos();
-    publishLog(_eventBus, "ふっかつのタネが はたらいた！ " + _player.getName() + "は げんきを とりもどした！");
+    publishLog(_eventBus, "命の火種が 燃え上がった！ " + _player.getName() + "は 起き上がった！");
     if (_eventBus)
     {
         _eventBus->Publish(HealEvent{
@@ -478,7 +584,8 @@ bool ItemSystem::PickUpAt(
     std::vector<Item>& _floorItems,
     ItemInventory& _inventory,
     int& _collectedCoins,
-    EventBus* _eventBus)
+    EventBus* _eventBus,
+    double _coinMultiplier)
 {
     for (auto it = _floorItems.begin(); it != _floorItems.end(); ++it)
     {
@@ -488,13 +595,14 @@ bool ItemSystem::PickUpAt(
         }
 
         const ITEM_TYPE type = it->getType();
-        const int amount = it->getAmount();
+        int amount = it->getAmount();
 
         if (Item::isCurrency(type))
         {
+            amount = std::max(1, static_cast<int>(amount * _coinMultiplier));
             _collectedCoins += amount;
-            const std::string label = std::to_string(amount) + "ポケ";
-            publishLog(_eventBus, label + "を ひろった！");
+            const std::string label = std::to_string(amount) + "ルク";
+            publishLog(_eventBus, label + "を 拾った！");
             if (_eventBus)
             {
                 _eventBus->Publish(ItemPickupEvent{label, type, _pos.x, _pos.y});
@@ -505,17 +613,17 @@ bool ItemSystem::PickUpAt(
 
         if (!_inventory.add(type, amount))
         {
-            publishLog(_eventBus, "バッグが いっぱいで " + it->getName() + "を ひろえなかった！");
+            publishLog(_eventBus, "バッグが いっぱいで " + it->getName() + "を 拾えなかった！");
             return false;
         }
 
         if (Item::isStackable(type) && amount > 1)
         {
-            publishLog(_eventBus, it->getName() + "を " + std::to_string(amount) + "ほん ひろった！");
+            publishLog(_eventBus, it->getName() + "を " + std::to_string(amount) + "本 拾った！");
         }
         else
         {
-            publishLog(_eventBus, it->getName() + "を ひろった！");
+            publishLog(_eventBus, it->getName() + "を 拾った！");
         }
         if (_eventBus)
         {
@@ -532,72 +640,86 @@ ITEM_TYPE ItemSystem::RollFloorItemType(int _floorNum, int _roll100)
     if (_floorNum <= 2)
     {
         static const std::vector<WeightedItemEntry> shallowTable = {
-            {ITEM_ORAN_BERRY,   18},
-            {ITEM_APPLE,        15},
-            {ITEM_HEAL_SMALL,   12},
-            {ITEM_IRON_THORN,   10},
-            {ITEM_POKE_COIN,    12},
-            {ITEM_WARP_ORB,      6},
-            {ITEM_SLUMBER_ORB,   6},
-            {ITEM_BLAST_SEED,    6},
-            {ITEM_SITRUS_BERRY,  4},
-            {ITEM_HEAL_MEDIUM,   4},
-            {ITEM_QUICK_SEED,    3},
-            {ITEM_PETRIFY_ORB,   2},
-            {ITEM_REVIVER_SEED,  2}
+            {ITEM_FIREFLY_BERRY, 15},
+            {ITEM_LAMP_OIL, 13},
+            {ITEM_LUK_COIN, 12},
+            {ITEM_HEAL_SMALL, 10},
+            {ITEM_FEATHER_DART, 9},
+            {ITEM_CLEAR_WATER, 5},
+            {ITEM_LEAP_MIRROR, 5},
+            {ITEM_LULLABY_BOX, 5},
+            {ITEM_FIRECRACKER, 5},
+            {ITEM_AMBER_PLUM, 4},
+            {ITEM_HEAL_MEDIUM, 3},
+            {ITEM_STAR_CHART, 4},
+            {ITEM_SWIFT_CANDY, 2},
+            {ITEM_HUSH_BELL, 2},
+            {ITEM_ICE_BALL, 2},
+            {ITEM_CALLING_WHISTLE, 2},
+            {ITEM_LIFE_EMBER, 2}
         };
         return pickWeighted(shallowTable, _roll100);
     }
-    else if (_floorNum <= 4)
+    if (_floorNum <= 4)
     {
         static const std::vector<WeightedItemEntry> midTable = {
-            {ITEM_ORAN_BERRY,   11},
-            {ITEM_SITRUS_BERRY,  9},
-            {ITEM_APPLE,        10},
-            {ITEM_BIG_APPLE,     6},
-            {ITEM_HEAL_MEDIUM,  10},
-            {ITEM_IRON_THORN,    9},
-            {ITEM_POKE_COIN,    10},
-            {ITEM_BLAST_SEED,    7},
-            {ITEM_QUICK_SEED,    6},
-            {ITEM_WARP_ORB,      5},
-            {ITEM_SLUMBER_ORB,   6},
-            {ITEM_PETRIFY_ORB,   5},
-            {ITEM_ESCAPE_ORB,    3},
-            {ITEM_REVIVER_SEED,  3}
+            {ITEM_LAMP_OIL, 10},
+            {ITEM_LUK_COIN, 10},
+            {ITEM_FIREFLY_BERRY, 8},
+            {ITEM_HEAL_MEDIUM, 8},
+            {ITEM_AMBER_PLUM, 7},
+            {ITEM_FEATHER_DART, 8},
+            {ITEM_FINE_LAMP_OIL, 5},
+            {ITEM_FIRECRACKER, 5},
+            {ITEM_ICE_BALL, 4},
+            {ITEM_SWIFT_CANDY, 5},
+            {ITEM_LEAP_MIRROR, 3},
+            {ITEM_LULLABY_BOX, 4},
+            {ITEM_HUSH_BELL, 4},
+            {ITEM_CLEAR_WATER, 4},
+            {ITEM_STAR_CHART, 3},
+            {ITEM_HOMING_THREAD, 2},
+            {ITEM_LIFE_EMBER, 3},
+            {ITEM_PARTY_STEW, 3},
+            {ITEM_WIND_SPRING, 2},
+            {ITEM_CALLING_WHISTLE, 2}
         };
         return pickWeighted(midTable, _roll100);
     }
-    else
-    {
-        static const std::vector<WeightedItemEntry> deepTable = {
-            {ITEM_SITRUS_BERRY, 12},
-            {ITEM_HEAL_LARGE,   10},
-            {ITEM_BIG_APPLE,    10},
-            {ITEM_APPLE,         6},
-            {ITEM_ORAN_BERRY,    6},
-            {ITEM_IRON_THORN,   10},
-            {ITEM_POKE_COIN,    10},
-            {ITEM_REVIVER_SEED,  7},
-            {ITEM_QUICK_SEED,    7},
-            {ITEM_BLAST_SEED,    6},
-            {ITEM_SLUMBER_ORB,   5},
-            {ITEM_PETRIFY_ORB,   5},
-            {ITEM_ESCAPE_ORB,    4},
-            {ITEM_WARP_ORB,      2}
-        };
-        return pickWeighted(deepTable, _roll100);
-    }
+    static const std::vector<WeightedItemEntry> deepTable = {
+        {ITEM_LUK_COIN, 10},
+        {ITEM_AMBER_PLUM, 9},
+        {ITEM_HEAL_LARGE, 8},
+        {ITEM_FINE_LAMP_OIL, 9},
+        {ITEM_LAMP_OIL, 6},
+        {ITEM_FEATHER_DART, 8},
+        {ITEM_FIREFLY_BERRY, 3},
+        {ITEM_LIFE_EMBER, 6},
+        {ITEM_SWIFT_CANDY, 5},
+        {ITEM_FIRECRACKER, 4},
+        {ITEM_ICE_BALL, 5},
+        {ITEM_LULLABY_BOX, 4},
+        {ITEM_HUSH_BELL, 4},
+        {ITEM_HOMING_THREAD, 3},
+        {ITEM_PARTY_STEW, 5},
+        {ITEM_WIND_SPRING, 3},
+        {ITEM_POWER_TEA, 2},
+        {ITEM_GUARD_TEA, 2},
+        {ITEM_CLEAR_WATER, 2},
+        {ITEM_STAR_CHART, 1},
+        {ITEM_CALLING_WHISTLE, 1}
+    };
+    return pickWeighted(deepTable, _roll100);
 }
 
 int ItemSystem::RollItemAmount(ITEM_TYPE _type)
 {
-    if (_type == ITEM_IRON_THORN)
+    if (_type == ITEM_FEATHER_DART)
     {
-        const int span = IRON_THORN_SPAWN_MAX - IRON_THORN_SPAWN_MIN + 1;
-        return IRON_THORN_SPAWN_MIN + (random_num(random_engine) % span);
+        const int span = FEATHER_DART_SPAWN_MAX - FEATHER_DART_SPAWN_MIN + 1;
+        return FEATHER_DART_SPAWN_MIN + (random_num(random_engine) % span);
     }
-    if (_type == ITEM_POKE_COIN)
+    if (_type == ITEM_LUK_COIN)
     {
         const int span = FLOOR_COIN_MAX - FLOOR_COIN_MIN + 1;
         return FLOOR_COIN_MIN + (random_num(random_engine) % span);
@@ -624,8 +746,8 @@ std::vector<Item> ItemSystem::GenerateFloorItems(
         items.emplace_back(type, _getRandomPos(), amount);
     }
 
-    // フロアごとに最低1つはポケまたはリンゴ系を配置し探索の楽しさを保つ
-    const ITEM_TYPE bonusType = (_floorNum % 2 == 1) ? ITEM_POKE_COIN : ITEM_APPLE;
+    // フロアごとに最低1つはルクまたは油系を配置し探索の楽しさを保つ
+    const ITEM_TYPE bonusType = (_floorNum % 2 == 1) ? ITEM_LUK_COIN : ITEM_LAMP_OIL;
     items.emplace_back(bonusType, _getRandomPos(), RollItemAmount(bonusType));
     return items;
 }
@@ -652,6 +774,6 @@ bool ItemSystem::TryDropEnemyItem(
     const ITEM_TYPE type = RollFloorItemType(_floorNum, itemRoll);
     const int amount = RollItemAmount(type);
     _floorItems.emplace_back(type, _pos, amount);
-    publishLog(_eventBus, _enemyName + "は " + Item::getNameForType(type) + "を おとした！");
+    publishLog(_eventBus, _enemyName + "は " + Item::getNameForType(type) + "を 落とした！");
     return true;
 }

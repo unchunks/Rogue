@@ -9,19 +9,24 @@ public:
 
     bool levelUp(int _exp);
     void reset();
+    /// @brief この冒険のあいだだけ STR/VIT を上げる（ちから茶・まもり茶）
+    void boostStats(int _strBonus, int _vitBonus);
     void applyMetaStats(int _level, int _exp, int _maxHP, int _STR, int _VIT);
 
-    // P8: おなか（満腹度）
-    int getBelly() const { return mBelly; }
-    int getMaxBelly() const { return BELLY_MAX; }
-    void setBelly(int _belly);
-    /// @brief 満腹度を回復し、実際の回復量を返す（リンゴ等のアイテムから利用可能）
-    int restoreBelly(int _amount);
-    bool isStarving() const { return mBelly <= 0; }
+    // ランタンの油
+    int getOil() const { return mOil; }
+    int getMaxOil() const { return mMaxOil; }
+    /// @brief 油つぼの大きさ（工房の強化で増える）を設定する
+    void setMaxOil(int _maxOil);
+    void setOil(int _oil);
+    /// @brief 油の残量を回復し、実際の回復量を返す（灯り油等の道具から利用可能）
+    int restoreOil(int _amount);
+    bool isOutOfOil() const { return mOil <= 0; }
 
     int level;
     int exp;
 
 private:
-    int mBelly = BELLY_MAX;
+    int mOil = OIL_MAX;
+    int mMaxOil = OIL_MAX;
 };

@@ -23,7 +23,7 @@ public:
 
     TrapSystem() = default;
 
-    /// @brief フロア開始時にワナを生成する（階段・救助対象・アイテム・開始位置は除外）
+    /// @brief フロア開始時にワナを生成する（階段・迷い子・道具・開始位置は除外）
     void InitFloor(
         int _floorNum,
         const CELL_TYPE _floor[FLOOR_H][FLOOR_W],

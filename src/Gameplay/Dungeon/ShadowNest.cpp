@@ -1,4 +1,4 @@
-#include "Gameplay/Dungeon/MonsterHouse.h"
+#include "Gameplay/Dungeon/ShadowNest.h"
 
 #include <algorithm>
 #include <random>
@@ -8,14 +8,14 @@
 extern std::mt19937 random_engine;
 extern std::uniform_int_distribution<int> random_num;
 
-void MonsterHouse::Reset()
+void ShadowNest::Reset()
 {
-    mHasMonsterHouse = false;
+    mHasShadowNest = false;
     mTriggered = false;
     mRoom = Room{};
 }
 
-void MonsterHouse::InitFloor(int _floorNum, const IDungeonGenerationStrategy& _generator, Ivec2 _playerStartPos)
+void ShadowNest::InitFloor(int _floorNum, const IDungeonGenerationStrategy& _generator, Ivec2 _playerStartPos)
 {
     std::vector<Room> rooms;
     const int count = _generator.roomCount();
@@ -27,14 +27,14 @@ void MonsterHouse::InitFloor(int _floorNum, const IDungeonGenerationStrategy& _g
     InitFloor(_floorNum, rooms, _playerStartPos);
 }
 
-void MonsterHouse::InitFloor(int _floorNum, const std::vector<Room>& _rooms, Ivec2 _playerStartPos, int _forcedChancePercent)
+void ShadowNest::InitFloor(int _floorNum, const std::vector<Room>& _rooms, Ivec2 _playerStartPos, int _forcedChancePercent)
 {
     Reset();
 
     const int floorOffset = std::max(0, _floorNum - 1);
     const int chance = (_forcedChancePercent >= 0)
         ? _forcedChancePercent
-        : std::min(MONSTER_HOUSE_MAX_CHANCE_PERCENT, MONSTER_HOUSE_BASE_CHANCE_PERCENT + floorOffset * MONSTER_HOUSE_FLOOR_CHANCE_STEP);
+        : std::min(SHADOW_NEST_MAX_CHANCE_PERCENT, SHADOW_NEST_BASE_CHANCE_PERCENT + floorOffset * SHADOW_NEST_FLOOR_CHANCE_STEP);
 
     if ((random_num(random_engine) % 100) >= chance)
     {
@@ -63,13 +63,13 @@ void MonsterHouse::InitFloor(int _floorNum, const std::vector<Room>& _rooms, Ive
 
     const int idx = random_num(random_engine) % static_cast<int>(candidates.size());
     mRoom = candidates[idx];
-    mHasMonsterHouse = true;
+    mHasShadowNest = true;
     mTriggered = false;
 }
 
-bool MonsterHouse::IsInsideRoom(Ivec2 _pos) const
+bool ShadowNest::IsInsideRoom(Ivec2 _pos) const
 {
-    if (!mHasMonsterHouse)
+    if (!mHasShadowNest)
     {
         return false;
     }
@@ -77,14 +77,14 @@ bool MonsterHouse::IsInsideRoom(Ivec2 _pos) const
             _pos.y >= mRoom.y && _pos.y < mRoom.y + mRoom.h);
 }
 
-bool MonsterHouse::CheckAndTrigger(
+bool ShadowNest::CheckAndTrigger(
     Ivec2 _playerPos,
     const CELL_TYPE _floor[FLOOR_H][FLOOR_W],
     const IsOccupiedFunc& _isOccupied,
     const SpawnEnemyFunc& _spawnEnemyAt,
     EventBus* _eventBus)
 {
-    if (!mHasMonsterHouse || mTriggered || !IsInsideRoom(_playerPos))
+    if (!mHasShadowNest || mTriggered || !IsInsideRoom(_playerPos))
     {
         return false;
     }
@@ -129,8 +129,8 @@ bool MonsterHouse::CheckAndTrigger(
     std::shuffle(nearTiles.begin(), nearTiles.end(), random_engine);
     farTiles.insert(farTiles.end(), nearTiles.begin(), nearTiles.end());
 
-    const int span = std::max(1, MONSTER_HOUSE_MAX_ENEMIES - MONSTER_HOUSE_MIN_ENEMIES + 1);
-    const int desired = MONSTER_HOUSE_MIN_ENEMIES + (random_num(random_engine) % span);
+    const int span = std::max(1, SHADOW_NEST_MAX_ENEMIES - SHADOW_NEST_MIN_ENEMIES + 1);
+    const int desired = SHADOW_NEST_MIN_ENEMIES + (random_num(random_engine) % span);
     const int spawnCount = std::min(desired, static_cast<int>(farTiles.size()));
 
     for (int i = 0; i < spawnCount; ++i)
@@ -143,8 +143,8 @@ bool MonsterHouse::CheckAndTrigger(
 
     if (_eventBus)
     {
-        _eventBus->Publish(LogMessageEvent{"モンスターハウスだ！"});
-        _eventBus->Publish(MonsterHouseEvent{
+        _eventBus->Publish(LogMessageEvent{"闇だまりだ！"});
+        _eventBus->Publish(ShadowNestEvent{
             mRoom.x,
             mRoom.y,
             mRoom.w,

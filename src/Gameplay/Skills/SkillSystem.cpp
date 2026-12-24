@@ -155,7 +155,7 @@ void applySkillEffectOnHit(
         {
             if (_eventBus)
             {
-                _eventBus->Publish(LogMessageEvent{_target.getName() + "は めんえきで どくを防いだ！"});
+                _eventBus->Publish(LogMessageEvent{_target.getName() + "の 清めの血が どくを防いだ！"});
             }
         }
         else
@@ -173,7 +173,7 @@ void applySkillEffectOnHit(
         {
             if (_eventBus)
             {
-                _eventBus->Publish(LogMessageEvent{_target.getName() + "は やるきで ねむりを防いだ！"});
+                _eventBus->Publish(LogMessageEvent{_target.getName() + "は 寝ずの番で ねむらなかった！"});
             }
         }
         else
@@ -204,7 +204,7 @@ void executeOffensiveHit(
 {
     if (_skill.powerMultiplier <= 0.0)
     {
-        // ステータス技（ねむりごな等）
+        // ステータス技（子守の花粉等）
         applySkillEffectOnHit(_skill, _stepOffset, _user, _target, 0, _leader, _partners, _enemies, _floor, _eventBus);
         return;
     }
@@ -265,7 +265,7 @@ void healAndCureAlly(Character& _ally, int _percent, EventBus* _eventBus)
         }
         if (hadAilment)
         {
-            _eventBus->Publish(LogMessageEvent{_ally.getName() + "の 状態異常が なおった！"});
+            _eventBus->Publish(LogMessageEvent{_ally.getName() + "の 体が 軽くなった！"});
         }
     }
 }
@@ -401,7 +401,8 @@ bool SkillSystem::ExecuteAllySkill(
     }
 
     _user.isMoved = false;
-    _user.setSkillCooldown(_slotIndex, skill.cooldown);
+    const bool inspired = AbilitySystem::RollInspiration(_user);
+    _user.setSkillCooldown(_slotIndex, inspired ? (skill.cooldown + 1) / 2 : skill.cooldown);
 
     if (_eventBus)
     {
@@ -417,6 +418,12 @@ bool SkillSystem::ExecuteAllySkill(
             skill.range
         });
         _eventBus->Publish(LogMessageEvent{_user.getName() + "の " + skill.name + "！"});
+        if (inspired)
+        {
+            _eventBus->Publish(AbilityTriggeredEvent{
+                _user.getName(), ABILITY_INSPIRATION, AbilitySystem::GetAbilityName(ABILITY_INSPIRATION)
+            });
+        }
     }
 
     if (skill.shape == SkillShape::SELF)
@@ -437,7 +444,7 @@ bool SkillSystem::ExecuteAllySkill(
                 }
                 else
                 {
-                    _eventBus->Publish(LogMessageEvent{"HPは すでにまんたんだ！"});
+                    _eventBus->Publish(LogMessageEvent{"HPは もう いっぱいだ！"});
                 }
             }
             return true;
@@ -448,7 +455,7 @@ bool SkillSystem::ExecuteAllySkill(
             if (_eventBus)
             {
                 _eventBus->Publish(LogMessageEvent{
-                    _user.getName() + "は すばやさが ぐーんと 上がった！"
+                    _user.getName() + "は 追い風に のって 速くなった！"
                 });
             }
             return true;
@@ -678,7 +685,7 @@ bool SkillSystem::TryExecuteEnemySkill(
             _enemy.applySpeedBoost(skill.effectValue);
             if (_eventBus)
             {
-                _eventBus->Publish(LogMessageEvent{_enemy.getName() + "は すばやさが 上がった！"});
+                _eventBus->Publish(LogMessageEvent{_enemy.getName() + "は 風をまとって 速くなった！"});
             }
             return true;
         }

@@ -16,7 +16,7 @@ class EnemyAIController
 public:
     using RandomGoalFunc = std::function<Ivec2()>;
 
-    /// @brief 生存している全味方（リーダー＋パートナー）から最も近いターゲットを返す
+    /// @brief 生存している全味方（灯守＋パートナー）から最も近いターゲットを返す
     static Character* SelectNearestTarget(
         const Enemy& enemy,
         Player& player,
@@ -33,6 +33,10 @@ public:
         EventBus* eventBus = nullptr,
         std::vector<Partner>* partners = nullptr
     );
+
+    /// @brief ボスの大技（1ターン溜めて周囲を攻撃）を進める
+    /// @return この敵の行動が終わった場合は true
+    static bool UpdateBossCharge(Enemy& boss, Player& player, std::vector<Partner>* partners, EventBus* eventBus);
 
 private:
     static void HandleSearchState(

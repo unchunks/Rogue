@@ -16,6 +16,7 @@ constexpr int AREA_SIZE_MIN = 10;
 constexpr int NUM_ENEMY = 10;
 // 敵の検知範囲
 constexpr int ENEMY_FIND_RANGE = 3;
+constexpr int BOSS_FIND_RANGE = 7;
 constexpr int ENEMY_SEARCH_INTERVAL = 50;
 
 // スクリーンの寸法（幅）
@@ -54,7 +55,7 @@ constexpr int PLAYER_STR =  20;
 constexpr int PLAYER_VIT =  20;
 constexpr int PLAYER_EXP = 100;
 
-// 時の救助隊仕様
+// 
 // ターン制限（基本値）
 constexpr int TURN_LIMIT_BASE = 200;
 // 階層ごとのターン制限減少量
@@ -69,19 +70,14 @@ constexpr double DAMAGE_VARIANCE_MIN = 0.85;
 constexpr double DAMAGE_VARIANCE_MAX = 1.15;
 // 必殺技クールダウン（ターン数）
 constexpr int SPECIAL_MOVE_COOLDOWN = 5;
-// 回復アイテムの回復量
+// 回復道具の回復量
 constexpr int HEAL_SMALL = 30;
 constexpr int HEAL_MEDIUM = 60;
 constexpr int HEAL_LARGE = 100;
-// アイテムドロップ率（%）
+// 道具ドロップ率（%）
 constexpr int ITEM_DROP_CHANCE = 30;
-// 救助対象の数
+// 迷い子の数
 constexpr int RESCUE_TARGET_NUM = 3;
-// ボスのステータス倍率
-constexpr int BOSS_HP_MULTIPLIER = 3;
-constexpr int BOSS_STR_MULTIPLIER = 2;
-// 階層ごとの敵ステータス増加率（%）
-constexpr int FLOOR_ENEMY_SCALE = 10;
 // 敵の最大同時存在数（階層ごとの上限）
 constexpr int MAX_ENEMY_PER_FLOOR = 8;
 
@@ -139,34 +135,125 @@ constexpr int BALL_STR  = 15;
 constexpr int BALL_VIT  = 20;
 constexpr int BALL_EXP  =  5;
 
-// =========================================================================
-// P3-3 / P3-4: わざ（スキル）・特性（アビリティ）システム定数
-// =========================================================================
-constexpr int SKILL_SLOT_COUNT = 4;
-constexpr double ABILITY_BLAZE_MULTIPLIER = 1.5;
-constexpr double ABILITY_TOUGH_BODY_MULTIPLIER = 0.8;
-constexpr int ABILITY_SWIFT_CHANCE_PERCENT = 25;
-constexpr double ABILITY_SNIPER_CRIT_MULTIPLIER = 2.25;
-constexpr int ABILITY_ROUGH_SKIN_DIVISOR = 8;
-constexpr int ABILITY_POISON_POINT_CHANCE_PERCENT = 30;
-constexpr int ABILITY_POISON_POINT_TURNS = 4;
-constexpr int ABILITY_STATIC_CHANCE_PERCENT = 25;
-constexpr int ABILITY_STATIC_TURNS = 1;
-constexpr int ABILITY_REGENERATOR_HEAL_PERCENT = 15;
-constexpr double ABILITY_TECHNICIAN_POWER_THRESHOLD = 1.3;
-constexpr double ABILITY_TECHNICIAN_MULTIPLIER = 1.3;
-constexpr int ENEMY_SKILL_USE_CHANCE_PERCENT = 35;
-constexpr int SKILL_HEAL_PERCENT = 40;
-constexpr int SKILL_HEAL_BELL_PERCENT = 30;
-constexpr int SKILL_DRAIN_PERCENT = 50;
-constexpr int SKILL_RECOIL_PERCENT = 25;
-constexpr int SKILL_FURY_HITS = 3;
-constexpr int SKILL_AGILITY_TURNS = 4;
-constexpr int SKILL_SLEEP_POWDER_TURNS = 3;
-constexpr int SKILL_SLUDGE_POISON_TURNS = 5;
+// 煤だま
+constexpr int SOOT_HP   = 28;
+constexpr int SOOT_STR  = 18;
+constexpr int SOOT_VIT  =  4;
+constexpr int SOOT_EXP  =  8;
+
+// 笠きのこ
+constexpr int KASA_HP   = 60;
+constexpr int KASA_STR  = 12;
+constexpr int KASA_VIT  = 10;
+constexpr int KASA_EXP  = 11;
+
+// 面わらし
+constexpr int MASKLING_HP   = 45;
+constexpr int MASKLING_STR  = 19;
+constexpr int MASKLING_VIT  =  8;
+constexpr int MASKLING_EXP  = 14;
+
+// 鎌虫
+constexpr int SICKLE_HP   = 38;
+constexpr int SICKLE_STR  = 24;
+constexpr int SICKLE_VIT  =  6;
+constexpr int SICKLE_EXP  = 15;
+
+// 鬼火
+constexpr int WISP_HP   = 32;
+constexpr int WISP_STR  = 21;
+constexpr int WISP_VIT  = 12;
+constexpr int WISP_EXP  = 13;
+
+// うつろ鎧
+constexpr int HUSK_HP   = 85;
+constexpr int HUSK_STR  = 16;
+constexpr int HUSK_VIT  = 22;
+constexpr int HUSK_EXP  = 20;
+
+// のぞき眼
+constexpr int GAZER_HP   = 48;
+constexpr int GAZER_STR  = 20;
+constexpr int GAZER_VIT  =  9;
+constexpr int GAZER_EXP  = 16;
+
+// 熔岩さそり
+constexpr int SCORPION_HP   = 62;
+constexpr int SCORPION_STR  = 22;
+constexpr int SCORPION_VIT  = 14;
+constexpr int SCORPION_EXP  = 18;
+
+// 氷柱狼
+constexpr int RIME_HOUND_HP   = 56;
+constexpr int RIME_HOUND_STR  = 25;
+constexpr int RIME_HOUND_VIT  =  9;
+constexpr int RIME_HOUND_EXP  = 19;
+
+// ボス
+constexpr int BOSS_ANTLER_HP   = 260;
+constexpr int BOSS_ANTLER_STR  = 24;
+constexpr int BOSS_ANTLER_VIT  = 12;
+constexpr int BOSS_ANGLER_HP   = 320;
+constexpr int BOSS_ANGLER_STR  = 26;
+constexpr int BOSS_ANGLER_VIT  = 14;
+constexpr int BOSS_GOLEM_HP    = 380;
+constexpr int BOSS_GOLEM_STR   = 27;
+constexpr int BOSS_GOLEM_VIT   = 24;
+constexpr int BOSS_FURNACE_HP  = 460;
+constexpr int BOSS_FURNACE_STR = 29;
+constexpr int BOSS_FURNACE_VIT = 20;
+constexpr int BOSS_MOTH_HP     = 480;
+constexpr int BOSS_MOTH_STR    = 34;
+constexpr int BOSS_MOTH_VIT    = 16;
+constexpr int BOSS_CLOCK_HP    = 580;
+constexpr int BOSS_CLOCK_STR   = 36;
+constexpr int BOSS_CLOCK_VIT   = 24;
+constexpr int BOSS_YONAKA_HP   = 820;
+constexpr int BOSS_YONAKA_STR  = 40;
+constexpr int BOSS_YONAKA_VIT  = 24;
+constexpr int BOSS_EXP         = 120;
+// ボスの大技: 1ターン溜めてから、周囲 N マスへ高威力の一撃を放つ
+constexpr int BOSS_CHARGE_INTERVAL = 4;
+constexpr int BOSS_CHARGE_RANGE = 2;
+constexpr double BOSS_CHARGE_MULTIPLIER = 1.7;
+// 迷宮の深さによる影の強化（1段あたり%）
+constexpr int THREAT_HP_PERCENT = 12;
+constexpr int THREAT_STR_PERCENT = 7;
+constexpr int THREAT_VIT_PERCENT = 5;
 
 // =========================================================================
-// P6-2 / P6-4: 視覚演出・音響システム定数
+// 灯技・気質システム定数
+// =========================================================================
+constexpr int SKILL_SLOT_COUNT = 4;
+constexpr double ABILITY_FLARE_UP_MULTIPLIER = 1.5;
+constexpr double ABILITY_THICK_SHELL_MULTIPLIER = 0.8;
+constexpr int ABILITY_QUICK_STEP_CHANCE_PERCENT = 25;
+constexpr double ABILITY_KEEN_EYE_CRIT_MULTIPLIER = 2.25;
+constexpr int ABILITY_BURR_COAT_DIVISOR = 8;
+constexpr int ABILITY_TOXIC_SCALES_CHANCE_PERCENT = 30;
+constexpr int ABILITY_TOXIC_SCALES_TURNS = 4;
+constexpr int ABILITY_CRACKLE_FUR_CHANCE_PERCENT = 25;
+constexpr int ABILITY_CRACKLE_FUR_TURNS = 1;
+constexpr int ABILITY_LIGHT_GLEANER_HEAL_PERCENT = 15;
+constexpr double ABILITY_FINE_HANDS_POWER_THRESHOLD = 1.3;
+constexpr double ABILITY_FINE_HANDS_MULTIPLIER = 1.3;
+constexpr int ENEMY_SKILL_USE_CHANCE_PERCENT = 35;
+constexpr int SKILL_HEAL_PERCENT = 40;
+constexpr int SKILL_DAWN_BELL_PERCENT = 30;
+constexpr int SKILL_DRAIN_PERCENT = 50;
+constexpr int SKILL_RECOIL_PERCENT = 25;
+constexpr int SKILL_FLURRY_HITS = 3;
+constexpr int SKILL_TAILWIND_TURNS = 4;
+constexpr int SKILL_LULLABY_TURNS = 3;
+constexpr int SKILL_INK_POISON_TURNS = 5;
+constexpr int SKILL_DEEP_BREATH_PERCENT = 70;
+constexpr int ABILITY_INSPIRATION_CHANCE_PERCENT = 25;
+constexpr double ABILITY_FINISHER_MULTIPLIER = 1.3;
+constexpr double ABILITY_TREASURE_NOSE_MULTIPLIER = 1.5;
+constexpr int ABILITY_OIL_SAVER_INTERVAL_MULTIPLIER = 2;
+
+// =========================================================================
+// 視覚演出・音響システム定数
 // =========================================================================
 constexpr int FX_DAMAGE_NUMBER_DURATION_MS = 850;
 constexpr int FX_CRIT_NUMBER_DURATION_MS = 1050;
@@ -194,20 +281,20 @@ constexpr int FX_PICKUP_SPARKLE_DURATION_MS = 500;
 constexpr int SKILL_HUD_HEIGHT = 28;
 
 // =========================================================================
-// P5: メタプログレス定数
+// メタプログレス定数
 // =========================================================================
 constexpr bool IN_MISSION_EXP_ENABLED = false;
 constexpr int LEVEL_UP_HP_BONUS = 10;
 constexpr int LEVEL_UP_STR_BONUS = 2;
 constexpr int LEVEL_UP_VIT_BONUS = 2;
 
-constexpr int RANK_THRESHOLD_NORMAL   = 0;
-constexpr int RANK_THRESHOLD_BRONZE   = 100;
-constexpr int RANK_THRESHOLD_SILVER   = 300;
-constexpr int RANK_THRESHOLD_GOLD     = 700;
-constexpr int RANK_THRESHOLD_PLATINUM = 1300;
-constexpr int RANK_THRESHOLD_DIAMOND  = 2200;
-constexpr int RANK_THRESHOLD_MASTER   = 3500;
+constexpr int RANK_THRESHOLD_SPARK       = 0;
+constexpr int RANK_THRESHOLD_WICK        = 100;
+constexpr int RANK_THRESHOLD_CANDLE      = 350;
+constexpr int RANK_THRESHOLD_LANTERN     = 900;
+constexpr int RANK_THRESHOLD_BONFIRE     = 1800;
+constexpr int RANK_THRESHOLD_LIGHTHOUSE  = 3200;
+constexpr int RANK_THRESHOLD_DAYBREAK    = 5500;
 
 constexpr int REWARD_COINS_PER_RESCUE         = 100;
 constexpr int REWARD_COINS_PER_FLOOR          = 30;
@@ -222,7 +309,7 @@ constexpr int REWARD_EXP_TURN_BONUS_DIV       = 15;
 constexpr const char* SAVE_FILE_NAME = "save.dat";
 
 // =========================================================================
-// P8: ダンジョンギミック定数（ワナ・モンスターハウス・おなか・隠しアイテム）
+// ダンジョンギミック定数（ワナ・闇だまり・ランタンの油・隠し道具）
 // =========================================================================
 // ワナ
 constexpr int TRAP_BASE_PER_FLOOR = 3;
@@ -233,62 +320,69 @@ constexpr int TRAP_POISON_DAMAGE = 3;
 constexpr int TRAP_SLEEP_MIN_TURNS = 2;
 constexpr int TRAP_SLEEP_MAX_TURNS = 3;
 constexpr int TRAP_BLAST_DAMAGE = 20;
-constexpr int TRAP_MONSTER_MIN_SPAWN = 2;
-constexpr int TRAP_MONSTER_MAX_SPAWN = 3;
+constexpr int TRAP_SHADOW_MIN_SPAWN = 2;
+constexpr int TRAP_SHADOW_MAX_SPAWN = 3;
+constexpr int TRAP_OIL_LEAK_AMOUNT = 20;
+constexpr int TRAP_SKILL_SEAL_TURNS = 5;
+constexpr int TRAP_WEB_TURNS = 3;
 
-// モンスターハウス
-constexpr int MONSTER_HOUSE_BASE_CHANCE_PERCENT = 15;
-constexpr int MONSTER_HOUSE_FLOOR_CHANCE_STEP = 10;
-constexpr int MONSTER_HOUSE_MAX_CHANCE_PERCENT = 75;
-constexpr int MONSTER_HOUSE_MIN_ENEMIES = 6;
-constexpr int MONSTER_HOUSE_MAX_ENEMIES = 10;
+// 闇だまり
+constexpr int SHADOW_NEST_BASE_CHANCE_PERCENT = 15;
+constexpr int SHADOW_NEST_FLOOR_CHANCE_STEP = 10;
+constexpr int SHADOW_NEST_MAX_CHANCE_PERCENT = 75;
+constexpr int SHADOW_NEST_MIN_ENEMIES = 6;
+constexpr int SHADOW_NEST_MAX_ENEMIES = 10;
 
-// おなか（満腹度）
-constexpr int BELLY_MAX = 100;
-constexpr int HUNGER_DECAY_INTERVAL = 10;
-constexpr int HUNGER_WARNING_LOW = 20;
-constexpr int HUNGER_WARNING_CRITICAL = 10;
-constexpr int HUNGER_STARVE_DAMAGE = 1;
+// ランタンの油
+constexpr int OIL_MAX = 100;
+constexpr int OIL_DECAY_INTERVAL = 6;
+constexpr int OIL_WARNING_LOW = 20;
+constexpr int OIL_WARNING_CRITICAL = 10;
+constexpr int OIL_EMPTY_DAMAGE = 1;
 
-// 隠しアイテム・探す
+// 隠し道具・探す
 constexpr int HIDDEN_ITEM_MIN_PER_FLOOR = 1;
 constexpr int HIDDEN_ITEM_MAX_PER_FLOOR = 2;
 constexpr int SEARCH_REVEAL_CHANCE_PERCENT = 85;
 constexpr int WAIT_REVEAL_CHANCE_PERCENT = 35;
 
 // =========================================================================
-// P4: アイテム・経済システム定数
+// 道具・経済システム定数
 // =========================================================================
 constexpr int BAG_CAPACITY = 20;
-constexpr int IRON_THORN_MAX_STACK = 99;
-constexpr int IRON_THORN_SPAWN_MIN = 3;
-constexpr int IRON_THORN_SPAWN_MAX = 5;
+constexpr int FEATHER_DART_MAX_STACK = 99;
+constexpr int FEATHER_DART_SPAWN_MIN = 3;
+constexpr int FEATHER_DART_SPAWN_MAX = 5;
 
 constexpr int HEAL_SMALL_DENOM = 3;        // maxHP の 1/3
 constexpr int HEAL_MEDIUM_NUM = 2;         // maxHP の 2/3
 constexpr int HEAL_MEDIUM_DENOM = 3;
 
-constexpr int ORAN_BERRY_HEAL = 30;
-constexpr int SITRUS_BERRY_HEAL_PERCENT = 50;
-constexpr int APPLE_BELLY_RESTORE = 50;
-constexpr int BIG_APPLE_BELLY_RESTORE = 100;
-constexpr int REVIVER_SEED_HP_PERCENT = 50;
-constexpr int BLAST_SEED_DAMAGE = 35;
-constexpr int QUICK_SEED_TURNS = 10;
-constexpr int SLUMBER_ORB_TURNS = 3;
-constexpr int PETRIFY_ORB_TURNS = 5;
-constexpr int ORB_CORRIDOR_RANGE = 3;
-constexpr int IRON_THORN_DAMAGE = 25;
-constexpr int IRON_THORN_RANGE = 10;
+constexpr int FIREFLY_BERRY_HEAL = 30;
+constexpr int AMBER_PLUM_HEAL_PERCENT = 50;
+constexpr int LAMP_OIL_RESTORE = 50;
+constexpr int LIFE_EMBER_HP_PERCENT = 50;
+constexpr int FIRECRACKER_DAMAGE = 35;
+constexpr int SWIFT_CANDY_TURNS = 10;
+constexpr int LULLABY_BOX_TURNS = 3;
+constexpr int HUSH_BELL_TURNS = 5;
+constexpr int TOOL_CORRIDOR_RANGE = 3;
+constexpr int FEATHER_DART_DAMAGE = 25;
+constexpr int FEATHER_DART_RANGE = 10;
+constexpr int ICE_BALL_DAMAGE = 35;
+constexpr int ICE_BALL_RANGE = 2;
+constexpr int TEA_STATUS_BONUS = 3;
+constexpr int CLEAR_WATER_HEAL = 15;
+constexpr int PARTY_STEW_HEAL = 40;
 constexpr int FLOOR_COIN_MIN = 15;
 constexpr int FLOOR_COIN_MAX = 60;
 constexpr int ENEMY_DROP_CHANCE_PERCENT = 20;
 
 // =========================================================================
-// P2: パーティー・仲間システム定数
+// パーティー・仲間システム定数
 // =========================================================================
-constexpr int MAX_PARTY_PARTNERS = 2;
-constexpr int MAX_ROSTER_SIZE = 12;
+constexpr int MAX_PARTY_PARTNERS = 3;
+constexpr int MAX_ROSTER_SIZE = 20;
 constexpr int PARTNER_FOLLOW_MAX_DIST = 2;
 constexpr int PARTNER_SKILL_USE_CHANCE_PERCENT = 40;
 constexpr int RECRUIT_CHANCE_PERCENT = 50;
@@ -296,3 +390,14 @@ constexpr int PARTNER_LEVEL_UP_HP_BONUS = 8;
 constexpr int PARTNER_LEVEL_UP_STR_BONUS = 2;
 constexpr int PARTNER_LEVEL_UP_VIT_BONUS = 2;
 constexpr int PARTNER_EXP_PER_LEVEL = 100;
+
+// =========================================================================
+// 灯守の宿（よろず屋・灯火の工房）定数
+// =========================================================================
+constexpr int UPGRADE_HP_PER_LEVEL = 8;
+constexpr int UPGRADE_STR_PER_LEVEL = 1;
+constexpr int UPGRADE_VIT_PER_LEVEL = 1;
+constexpr int UPGRADE_OIL_PER_LEVEL = 15;
+constexpr int UPGRADE_BAG_PER_LEVEL = 2;
+constexpr int UPGRADE_BOND_PERCENT_PER_LEVEL = 4;
+constexpr int MAX_MISSION_KINDS = 32;

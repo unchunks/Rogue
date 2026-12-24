@@ -1,7 +1,7 @@
 #include "GenerateDungeon/RescueTarget.h"
 
 RescueTarget::RescueTarget()
-    : mPos(0, 0), mName("救助対象"), mRescued(false)
+    : mPos(0, 0), mName("迷い子"), mRescued(false)
 {
 }
 

@@ -14,7 +14,7 @@ struct HiddenItemEntry
     Ivec2 pos{0, 0};
 };
 
-/// @brief キラキラ表示なしの隠しアイテム配置と「さがす」/待機での発見を管理するシステム
+/// @brief キラキラ表示なしの隠し道具配置と「さがす」/待機での発見を管理するシステム
 class HiddenItemSystem
 {
 public:
@@ -23,7 +23,7 @@ public:
 
     HiddenItemSystem() = default;
 
-    /// @brief フロア開始時に隠しアイテムを配置する（階段・開始位置・通常アイテム等は除外）
+    /// @brief フロア開始時に隠し道具を配置する（階段・開始位置・通常道具等は除外）
     void InitFloor(
         int _floorNum,
         const CELL_TYPE _floor[FLOOR_H][FLOOR_W],
@@ -34,7 +34,7 @@ public:
     /// @brief テスト・手動追加用
     void AddHiddenItem(ITEM_TYPE _type, Ivec2 _pos);
 
-    /// @brief 周囲（8方向+足元）の隠しアイテムを確率で発見し、コールバック経由で通常アイテムへ変換する
+    /// @brief 周囲（8方向+足元）の隠し道具を確率で発見し、コールバック経由で通常道具へ変換する
     int TryRevealAdjacent(
         Ivec2 _centerPos,
         int _chancePercent,
