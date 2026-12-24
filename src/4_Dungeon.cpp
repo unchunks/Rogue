@@ -4,6 +4,7 @@
 #include "Gameplay/Commands/UseSkillCommand.h"
 #include "Gameplay/Systems/CombatSystem.h"
 #include "Meta/MetaSession.h"
+#include "Render3D/Renderer3D.h"
 
 extern SDL_Renderer *gRenderer;
 extern TTF_Font *gFontN;
@@ -70,6 +71,22 @@ void renderTileText(SDL_Renderer *renderer, TTF_Font *font, const std::string &t
     SDL_DestroyTexture(texture);
     SDL_FreeSurface(surface);
 }
+
+constexpr float DESCEND_SECONDS = 0.65f;    // 階段を降りる演出（3D表示）
+constexpr float OUTCOME_SECONDS = 1.3f;     // 決着の場面を見せる時間（3D表示）
+constexpr Uint32 HOLD_REPEAT_MS = 190;      // これより長く押した方向キーは歩き続ける
+
+DIRECTION keyDirection(SDL_Keycode _key)
+{
+    switch (_key)
+    {
+    case SDLK_w: case SDLK_UP: return UP;
+    case SDLK_a: case SDLK_LEFT: return LEFT;
+    case SDLK_s: case SDLK_DOWN: return DOWN;
+    case SDLK_d: case SDLK_RIGHT: return RIGHT;
+    default: return NO_DIRECTION;
+    }
+}
 } // namespace
 
 Dungeon::Dungeon()
@@ -92,6 +109,7 @@ Dungeon::Dungeon()
     // P6-2 / P6-4: 演出・音響システムがイベントバスを購読
     mEffectSystem.SubscribeTo(mEventBus);
     mAudioSystem.SubscribeTo(mEventBus);
+    mView.SubscribeTo(mEventBus);
     // P8: 満腹度回復イベントを購読
     mHungerSystem.SubscribeTo(mEventBus, player);
     // P4: 敵撃破時のアイテムドロップを購読
@@ -180,15 +198,35 @@ void Dungeon::OnEnter()
     mTurnWarningShown = false;
     mEffectSystem.Reset();
     mHungerSystem.Reset();
+    mView.reset();
+    mMapOpen = false;
+    mDescend = 0.0f;
+    mOutcomeTimer = -1.0f;
+    mHeldKey = SDLK_UNKNOWN;
+    mHasBufferedInput = false;
 }
 
 void Dungeon::OnExit()
 {
     mEffectSystem.Reset();
+    mView.reset();
 }
 
 void Dungeon::Input(SDL_Event event)
 {
+    const bool use3D = Renderer3D::Active();
+    const SDL_Keycode pressedKey = event.key.keysym.sym;
+    if (event.type == SDL_KEYDOWN && event.key.repeat == 0 && keyDirection(pressedKey) != NO_DIRECTION)
+    {
+        mHeldKey = pressedKey;
+        mHeldSince = SDL_GetTicks();
+        mWalkFrom = Ivec2(-1, -1);
+    }
+    else if (event.type == SDL_KEYUP && pressedKey == mHeldKey)
+    {
+        mHeldKey = SDLK_UNKNOWN;
+    }
+
     if (!in_dungeon || go_next_floor)
     {
         return;
@@ -207,6 +245,29 @@ void Dungeon::Input(SDL_Event event)
             dropItemFromMenu(menuRes.itemType);
         }
         return;
+    }
+
+    if (use3D && event.type == SDL_KEYDOWN)
+    {
+        if (pressedKey == SDLK_m)
+        {
+            mMapOpen = !mMapOpen;
+            return;
+        }
+        // 押しっぱなしの移動は continueInput が続けるので、キーリピートは使わない
+        if (mOutcomeTimer >= 0.0f || (event.key.repeat != 0 && keyDirection(pressedKey) != NO_DIRECTION))
+        {
+            return;
+        }
+        if (mView.isBusy())
+        {
+            if (event.key.repeat == 0)
+            {
+                mBufferedInput = event;
+                mHasBufferedInput = true;
+            }
+            return;
+        }
     }
 
     if (!player.onTileCenter())
@@ -328,14 +389,107 @@ void Dungeon::Update()
 
     mEffectSystem.Update();
 
+    const bool use3D = Renderer3D::Active();
     if (go_next_floor)
     {
+        // 階段まで歩き、降りきってから次のフロアを作る
+        if (use3D && mView.hasFloor() && mDescend < 1.0f)
+        {
+            return;
+        }
+        mDescend = 0.0f;
         InitDungeon();
+        if (use3D && in_dungeon && !go_next_floor)
+        {
+            loadView();
+        }
         return;
     }
 
     player.setCamera(camera);
 
+    if (use3D)
+    {
+        continueInput();
+        // 1手ぶんのロジックを一気に進め、見せ方は DungeonView3D に任せる
+        constexpr int MAX_STEPS = 64;
+        for (int i = 0; i < MAX_STEPS; ++i)
+        {
+            stepTurn();
+            if (go_next_floor || checkVictory() || mTurnSystem.GetPhase() == TurnPhase::PLAYER_INPUT || mTurnSystem.GetPhase() == TurnPhase::GAME_OVER)
+            {
+                break;
+            }
+        }
+    }
+    else
+    {
+        stepTurn();
+    }
+    if (mView.hasFloor() && in_dungeon)
+    {
+        mView.sync(viewSource());
+    }
+
+    if (mTurnSystem.GetPhase() == TurnPhase::ENEMY_ACTING)
+    {
+        nowTurn = ENEMY;
+    }
+    else
+    {
+        nowTurn = PLAYER;
+    }
+
+    // ターン制限警告（残り20ターン）
+    if (!mTurnWarningShown && (mMission.getRemainingTurns() <= 20) && (mMission.getRemainingTurns() > 0))
+    {
+        mTurnWarningShown = true;
+        log.addText("残りターンが少ない！急ごう！");
+    }
+
+    // 勝利判定: 全救助目標を救助した
+    if (checkVictory())
+    {
+        if (holdOutcome())
+        {
+            return;
+        }
+        log.addText("全ての仲間を救助した！ミッション完了！");
+        MetaSession::Instance().recordVictory(mMission, floor_num, mItemInventory, mCollectedCoins, mPendingRecruits);
+        gLastResult = "救助 " + std::to_string(mMission.getRescuedCount()) + " / " + std::to_string(mMission.getTurnCount()) + " ターン";
+        quit();
+        gNowScene = SCENE::CONGRATULATIONS;
+        return;
+    }
+
+    // P4: ふっかつのタネによる自動復活判定
+    if ((player.getState() == DEAD || player.getNowHP() <= 0) &&
+        ItemSystem::TryConsumeReviverSeed(player, mItemInventory, &mEventBus))
+    {
+        if (mTurnSystem.GetPhase() == TurnPhase::GAME_OVER)
+        {
+            mTurnSystem.StartPlayerTurn();
+        }
+    }
+
+    // 敗北判定: 全滅またはターン制限超過
+    if (checkDefeat() || mTurnSystem.GetPhase() == TurnPhase::GAME_OVER)
+    {
+        if (holdOutcome())
+        {
+            return;
+        }
+        gDefeatReason = (player.getState() == DEAD) ? "目の前が暗くなった..." : "時間切れだ...救助を断念した...";
+        log.addText(gDefeatReason);
+        MetaSession::Instance().recordDefeat(mMission, floor_num, gDefeatReason);
+        quit();
+        gNowScene = SCENE::GAME_OVER;
+        return;
+    }
+}
+
+void Dungeon::stepTurn()
+{
     auto getRandomGoal = [this]() -> Ivec2 {
         Ivec2 goal(0, 0);
         while (!canGetOn(goal))
@@ -379,60 +533,125 @@ void Dungeon::Update()
         go_next_floor = true;
         mTurnSystem.StartPlayerTurn();
     }
+}
 
-    if (mTurnSystem.GetPhase() == TurnPhase::ENEMY_ACTING)
-    {
-        nowTurn = ENEMY;
-    }
-    else
-    {
-        nowTurn = PLAYER;
-    }
+// ===== 3D表示 =====
 
-    // ターン制限警告（残り20ターン）
-    if (!mTurnWarningShown && (mMission.getRemainingTurns() <= 20) && (mMission.getRemainingTurns() > 0))
-    {
-        mTurnWarningShown = true;
-        log.addText("残りターンが少ない！急ごう！");
-    }
+DungeonView3D::Source Dungeon::viewSource()
+{
+    return {floor, player, mPartners, enemies, mItems, mRescueTargets, mTrapSystem.GetTraps()};
+}
 
-    // 勝利判定: 全救助目標を救助した
-    if (checkVictory())
+void Dungeon::loadView()
+{
+    mView.loadFloor(viewSource(), collectFloorRooms(), mMission.getName(), floor_num, mMission.getFloorCount());
+    mHud.startBanner();
+    mHasBufferedInput = false;
+}
+
+void Dungeon::continueInput()
+{
+    if (mOutcomeTimer >= 0.0f || mView.isBusy() || mItemMenu.isOpen() || mTurnSystem.GetPhase() != TurnPhase::PLAYER_INPUT)
     {
-        log.addText("全ての仲間を救助した！ミッション完了！");
-        MetaSession::Instance().recordVictory(mMission, floor_num, mItemInventory, mCollectedCoins, mPendingRecruits);
-        gLastResult = "救助 " + std::to_string(mMission.getRescuedCount()) + " / " + std::to_string(mMission.getTurnCount()) + " ターン";
-        quit();
-        gNowScene = SCENE::CONGRATULATIONS;
+        return;
+    }
+    // ここで渡す入力は実際のキー操作ではないので、押しっぱなしの記録を元に戻す
+    const SDL_Keycode heldKey = mHeldKey;
+    const Uint32 heldSince = mHeldSince;
+    if (mHasBufferedInput)
+    {
+        mHasBufferedInput = false;
+        Input(mBufferedInput);
+        mHeldKey = heldKey;
+        mHeldSince = heldSince;
         return;
     }
 
-    // P4: ふっかつのタネによる自動復活判定
-    if ((player.getState() == DEAD || player.getNowHP() <= 0) &&
-        ItemSystem::TryConsumeReviverSeed(player, mItemInventory, &mEventBus))
+    const DIRECTION dir = keyDirection(mHeldKey);
+    if (dir == NO_DIRECTION || SDL_GetTicks() - mHeldSince < HOLD_REPEAT_MS || player.isSleeping() || player.isStunned())
     {
-        if (mTurnSystem.GetPhase() == TurnPhase::GAME_OVER)
-        {
-            mTurnSystem.StartPlayerTurn();
-        }
-    }
-
-    // 敗北判定: 全滅またはターン制限超過
-    if (checkDefeat() || mTurnSystem.GetPhase() == TurnPhase::GAME_OVER)
-    {
-        gDefeatReason = (player.getState() == DEAD) ? "目の前が暗くなった..." : "時間切れだ...救助を断念した...";
-        log.addText(gDefeatReason);
-        MetaSession::Instance().recordDefeat(mMission, floor_num, gDefeatReason);
-        quit();
-        gNowScene = SCENE::GAME_OVER;
         return;
     }
+    // 歩き続けた勢いで攻撃したり、進めないのにターンだけ減ったりしないよう、敵と壁の手前で止まる
+    player.setDir(dir);
+    const Ivec2 front = player.getFrontDataPos();
+    const Ivec2 here = player.getDataPos();
+    const bool outside = front.x < 0 || front.y < 0 || front.x >= FLOOR_W || front.y >= FLOOR_H;
+    const CELL_TYPE next = outside ? NONE : floor[front.y][front.x];
+    if ((next != FLOOR && next != AISLE && next != STEP) || whichEnemy(front) != nullptr)
+    {
+        return;
+    }
+    if (here == mWalkFrom)
+    {
+        mHeldKey = SDLK_UNKNOWN; // 踏み出したのに進めなかった。押し直すまで歩かない
+        return;
+    }
+    SDL_Event walk{};
+    walk.type = SDL_KEYDOWN;
+    walk.key.keysym.sym = mHeldKey;
+    Input(walk);
+    mHeldKey = heldKey;
+    mHeldSince = heldSince;
+    mWalkFrom = here;
+}
+
+bool Dungeon::holdOutcome()
+{
+    if (!Renderer3D::Active() || !mView.hasFloor())
+    {
+        return false;
+    }
+    if (mOutcomeTimer < 0.0f)
+    {
+        mOutcomeTimer = OUTCOME_SECONDS;
+    }
+    if (!mView.isBusy())
+    {
+        mOutcomeTimer = std::max(0.0f, mOutcomeTimer - 1.0f / FPS);
+    }
+    return mOutcomeTimer > 0.0f;
+}
+
+bool Dungeon::Frame3D(float _time, float _dt)
+{
+    const bool playing = gNowScene == DUNGEON_AREA_DIVIDE || gNowScene == DUNGEON_RRA;
+    if (!mView.hasFloor() && playing && in_dungeon && !go_next_floor)
+    {
+        loadView(); // 2D表示から切り替えたとき
+    }
+    if (playing && go_next_floor && mView.hasFloor() && !mView.isBusy())
+    {
+        mDescend = std::min(1.0f, mDescend + _dt / DESCEND_SECONDS);
+    }
+    mView.setDescend(playing ? mDescend : 0.0f);
+    mView.frame(_time, _dt);
+    return true;
 }
 
 void Dungeon::Output()
 {
     if (!in_dungeon || go_next_floor)
         return;
+
+    if (Renderer3D::Active())
+    {
+        const DungeonHud::State state{
+            player,
+            mPartners,
+            mMission,
+            log.getTexts(),
+            floor_num,
+            mCollectedCoins,
+            mItemInventory.getUsedCapacity(),
+            mItemInventory.getCapacity(),
+            mMapOpen
+        };
+        mHud.render(gRenderer, state, mView);
+        mItemMenu.render(gRenderer, mItemInventory);
+        mEffectSystem.RenderOverlay(gRenderer, true);
+        return;
+    }
 
     SDL_Rect renderCamera = camera;
     const Ivec2 shakeOffset = mEffectSystem.GetShakeOffset();

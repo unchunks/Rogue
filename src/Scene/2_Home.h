@@ -35,6 +35,8 @@ private:
     void handlePartyMenuInput(const SDL_Event& _event);
     void renderPartyMenu(TTF_Font* _bodyFont, TTF_Font* _headFont) const;
     void handleLoadoutMenuInput(const SDL_Event& _event);
+    /// @brief 3Dの基地に重ねる細めの表示
+    void renderOver3D();
     void renderLoadoutMenu(TTF_Font* _bodyFont, TTF_Font* _headFont) const;
 
     Button mDungeonButton;

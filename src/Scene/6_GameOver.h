@@ -33,4 +33,5 @@ private:
     SDL_Texture* mTextTexture = nullptr;
     TTF_Font* mDetailFont = nullptr;
     LTexture mBgTexture;
+    Uint32 mEnteredAt = 0;
 };

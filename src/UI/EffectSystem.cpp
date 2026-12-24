@@ -1126,7 +1126,7 @@ void EffectSystem::RenderWorld(SDL_Renderer* _renderer, const SDL_Rect& _camera)
     }
 }
 
-void EffectSystem::RenderOverlay(SDL_Renderer* _renderer)
+void EffectSystem::RenderOverlay(SDL_Renderer* _renderer, bool _noticesOnly)
 {
     if (!_renderer)
     {
@@ -1139,6 +1139,10 @@ void EffectSystem::RenderOverlay(SDL_Renderer* _renderer)
     SDL_SetRenderDrawBlendMode(_renderer, SDL_BLENDMODE_ADD);
     for (const auto& mote : mAmbientMotes)
     {
+        if (_noticesOnly)
+        {
+            break;
+        }
         const double pulse = 0.55 + 0.45 * std::sin(now * 0.003 + mote.phase);
         const Uint8 a = static_cast<Uint8>(55.0 * pulse);
         if (mote.warm)
@@ -1158,7 +1162,7 @@ void EffectSystem::RenderOverlay(SDL_Renderer* _renderer)
     if (!mAbilityToasts.empty())
     {
         TTF_Font* toastFont = getEffectFont(16);
-        int baseY = 86;
+        int baseY = _noticesOnly ? 300 : 86;
         for (const auto& toast : mAbilityToasts)
         {
             const double p = std::clamp(static_cast<double>(now - toast.startTime) / static_cast<double>(toast.duration), 0.0, 1.0);
@@ -1219,7 +1223,7 @@ void EffectSystem::RenderOverlay(SDL_Renderer* _renderer)
         SDL_SetRenderDrawBlendMode(_renderer, SDL_BLENDMODE_NONE);
     }
 
-    if (!mFloorTransition.active)
+    if (!mFloorTransition.active || _noticesOnly)
     {
         return;
     }

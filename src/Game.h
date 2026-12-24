@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <string>
 #include <SDL.h>
 #include <SDL_image.h>
 #include <SDL_ttf.h>
@@ -11,6 +12,7 @@
 #include "Core/EventBus.h"
 #include "Core/ResourceManager.h"
 #include "Core/GameContext.h"
+#include "Render3D/Math3D.h"
 #include "Scene/SceneManager.h"
 
 class Game
@@ -26,10 +28,19 @@ public:
 private:
     void Input();
     void Update();
-    void Output();
+    void Output(float _dt);
+
+    bool createWindow();
+    void toggleFullscreen();
+    void requestScreenshot();
+    /// @brief 画面の切り替え待ち（暗転中）か
+    bool isLeaving() const;
+    void updateTransition(float _dt);
+    void renderNotice();
 
     SDL_Window* mWindow = nullptr;
     SDL_Renderer* mRenderer = nullptr;
+    SDL_Surface* mUiSurface = nullptr; // 3D表示のときのUIの描き先
     SDL_Event mEvent{};
 
     bool mIsRunning = true;
@@ -39,4 +50,11 @@ private:
     ResourceManager mResourceManager;
     SceneManager mSceneManager;
     std::unique_ptr<GameContext> mContext;
+
+    float mTime = 0.0f;
+    float mLeave = 0.0f;       // 画面を離れる演出の進み具合
+    float mFade = 1.0f;        // 暗転の濃さ
+    Vec3 mFadeColor;
+    std::string mNotice;       // 画面スタイルの切り替えなどの短い通知
+    float mNoticeTimer = 0.0f;
 };

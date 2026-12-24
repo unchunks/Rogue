@@ -4,6 +4,8 @@
 #include "Gameplay/Skills/Skill.h"
 #include "GenerateDungeon/Partner.h"
 #include "Meta/MetaSession.h"
+#include "Render3D/Renderer3D.h"
+#include "UI/TextCache.h"
 
 extern SDL_Renderer *gRenderer;
 extern TTF_Font *gFontN;
@@ -375,10 +377,103 @@ void Home::Update()
 {
 }
 
+void Home::renderOver3D()
+{
+    TextCache& text = TextCache::Instance();
+    const SDL_Color gold = {255, 222, 105, 255}, white = {245, 248, 255, 255}, sub = {184, 202, 228, 255};
+    const SDL_Color cyan = {140, 226, 255, 255}, green = {140, 250, 165, 255}, warn = {255, 128, 118, 255};
+    const auto& meta = MetaSession::Instance();
+    const Profile& profile = meta.getProfile();
+    const auto& offers = meta.getOffers();
+    const auto num = [](int _v) { return std::to_string(_v); };
+
+    // 1. 救助隊の状態（上の帯）
+    drawGlassPanel(gRenderer, {10, 10, SCREEN_WIDTH - 20, 62}, {120, 170, 235, 215}, 165);
+    text.draw(gRenderer, "救助基地", 24, 24, gold, 28, true);
+    text.draw(gRenderer, Profile::getRankName(profile.getRank()) + "ランク", 172, 19, cyan, 14, true);
+    const int nextRank = std::max(1, profile.getNextRankThreshold());
+    fillRect(gRenderer, 173, 43, 150, 8, {40, 46, 70, 255});
+    fillRect(gRenderer, 173, 43, std::min(150, 150 * profile.getRankPoints() / nextRank), 8, {120, 220, 255, 255});
+    text.draw(gRenderer, num(profile.getRankPoints()) + "/" + num(nextRank) + "pt", 330, 38, sub);
+    text.draw(gRenderer, "リーダー Lv." + num(profile.getPlayerLevel()) + "  EXP " + num(profile.getPlayerExp()) + "/" + num(profile.getExpToNextLevel()), 430, 19, white);
+    text.draw(gRenderer, "HP " + num(profile.getPlayerMaxHP()) + "  STR " + num(profile.getPlayerSTR()) + "  VIT " + num(profile.getPlayerVIT()), 430, 38, sub);
+    int stored = 0;
+    for (int i = 0; i < static_cast<int>(ITEM_TYPE_NUMBER); ++i)
+    {
+        stored += profile.getStorageCount(static_cast<ITEM_TYPE>(i));
+    }
+    text.draw(gRenderer, "倉庫 " + num(stored) + "個", 690, 19, green);
+    text.draw(gRenderer, "クリア " + num(profile.getMissionsCleared()) + "回  失敗 " + num(profile.getMissionsFailed()) + "回", 690, 38, sub);
+    text.draw(gRenderer, num(profile.getCoins()) + " ポケ", SCREEN_WIDTH - 24, 27, gold, 14, true, TextCache::RIGHT);
+
+    // 2. 依頼ボード（右側）
+    constexpr int BOARD_W = 420, CARD_H = 82;
+    const int boardX = SCREEN_WIDTH - BOARD_W - 10, boardY = 82;
+    drawGlassPanel(gRenderer, {boardX, boardY, BOARD_W, 40 + static_cast<int>(offers.size()) * (CARD_H + 6) + 6}, {214, 170, 104, 225}, 150);
+    text.draw(gRenderer, "依頼ボード", boardX + 14, boardY + 12, gold, 14, true);
+    text.draw(gRenderer, "[↑][↓]えらぶ", boardX + BOARD_W - 14, boardY + 12, sub, 14, false, TextCache::RIGHT);
+    for (size_t i = 0; i < offers.size(); ++i)
+    {
+        const auto& offer = offers[i];
+        const bool selected = i == meta.getSelectedIndex(), unlocked = meta.isMissionUnlocked(i);
+        const int x = boardX + (selected ? 4 : 12), y = boardY + 38 + static_cast<int>(i) * (CARD_H + 6), w = BOARD_W - 20 - (selected ? 0 : 8);
+        const SDL_Color border = selected ? (unlocked ? SDL_Color{255, 222, 110, 250} : SDL_Color{235, 110, 100, 240}) : SDL_Color{92, 116, 162, 170};
+        drawGlassPanel(gRenderer, {x, y, w, CARD_H}, border, selected ? 215 : 135);
+        const Uint8 alpha = unlocked ? 255 : 150;
+        text.draw(gRenderer, num(static_cast<int>(i) + 1), x + 24, y + 14, selected ? gold : sub, 28, true, TextCache::CENTER, alpha);
+        text.draw(gRenderer, offer.title, x + 48, y + 12, selected ? gold : white, 14, true, TextCache::LEFT, alpha);
+        text.draw(gRenderer, offer.difficultyLabel, x + w - 14, y + 12, cyan, 14, false, TextCache::RIGHT, alpha);
+        text.draw(gRenderer, "救助 " + num(offer.mission.getRescueTarget()) + "匹   全" + num(offer.mission.getFloorCount()) + "階   " + num(offer.mission.getTurnLimit()) + "ターン", x + 48, y + 34, sub, 14, false, TextCache::LEFT, alpha);
+        text.draw(gRenderer, unlocked ? "報酬 " + num(offer.bonusMultiplierPercent) + "%" : "必要ランク: " + Profile::getRankName(offer.requiredRank), x + 48, y + 55, unlocked ? green : warn);
+    }
+
+    // 3. 同行する仲間
+    const int partyY = boardY + 52 + static_cast<int>(offers.size()) * (CARD_H + 6);
+    drawGlassPanel(gRenderer, {boardX, partyY, BOARD_W, 58}, {120, 190, 240, 200}, 150);
+    const auto partners = profile.getActivePartners();
+    text.draw(gRenderer, "同行 " + num(static_cast<int>(partners.size())) + "/" + num(MAX_PARTY_PARTNERS), boardX + 14, partyY + 9, cyan);
+    text.draw(gRenderer, "なかま " + num(static_cast<int>(profile.getRoster().size())) + "体", boardX + BOARD_W - 14, partyY + 9, sub, 14, false, TextCache::RIGHT);
+    std::string names;
+    for (const auto& member : partners)
+    {
+        names += (names.empty() ? "" : "  /  ") + member.name + " Lv." + num(member.level);
+    }
+    text.draw(gRenderer, names.empty() ? "同行なし（リーダー単独）" : names, boardX + 14, partyY + 31, white);
+
+    // 4. 操作の案内と出撃ボタン
+    drawGlassPanel(gRenderer, {10, SCREEN_HEIGHT - 44, 520, 34}, {92, 116, 162, 170}, 150);
+    text.draw(gRenderer, "[P]なかま編成  [K]わざ・特性  [Enter]出撃準備  [Esc]おわる", 24, SCREEN_HEIGHT - 36, sub);
+    if (!mFeedbackMessage.empty())
+    {
+        text.draw(gRenderer, mFeedbackMessage, boardX + 14, SCREEN_HEIGHT - 52, warn, 14, true);
+    }
+    else
+    {
+        const int down = mDungeonButton.isPressed ? 3 : 0;
+        const SDL_Rect button = {SCREEN_WIDTH - 270, SCREEN_HEIGHT - 66 + down, 260, 56};
+        drawGlassPanel(gRenderer, button, gold, down > 0 ? 235 : 190);
+        text.draw(gRenderer, "出撃準備へ", button.x + 104, button.y + 14, {255, 246, 214, 255}, 28, true, TextCache::CENTER);
+        text.draw(gRenderer, "Enter", button.x + button.w - 14, button.y + 21, gold, 14, true, TextCache::RIGHT);
+    }
+}
+
 void Home::Output()
 {
     TTF_Font* bodyFont = mSmallFont ? mSmallFont : gFontN;
     TTF_Font* headFont = gFontB ? gFontB : gFontN;
+    if (Renderer3D::Active())
+    {
+        renderOver3D();
+        if (mPartyMenuOpen)
+        {
+            renderPartyMenu(bodyFont, headFont);
+        }
+        else if (mLoadoutMenuOpen)
+        {
+            renderLoadoutMenu(bodyFont, headFont);
+        }
+        return;
+    }
 
     const auto& meta = MetaSession::Instance();
     const Profile& profile = meta.getProfile();

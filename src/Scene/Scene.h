@@ -19,6 +19,12 @@ public:
     virtual void Update() = 0;
     virtual void Output() = 0;
 
+    /// @brief 3D表示の1フレームを登録する。固有の3D世界を持つシーンだけが実装し true を返す
+    virtual bool Frame3D(float /*_time*/, float /*_dt*/) { return false; }
+
+    /// @brief マウスホイールによる拡大縮小
+    virtual void OnWheel(float /*_steps*/) {}
+
     /// @brief Escキーをシーン側で使う状態か（false ならゲームを終了する）
     virtual bool HandlesEscape() const { return false; }
 };

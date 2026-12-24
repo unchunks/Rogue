@@ -20,6 +20,7 @@ public:
     void addText(std::string _text);
     void render(SDL_Renderer *renderer);
     void reset();
+    const std::vector<std::string>& getTexts() const { return texts; }
 
     void SubscribeTo(EventBus& bus);
 

@@ -45,7 +45,8 @@ public:
     void RenderWorld(SDL_Renderer* _renderer, const SDL_Rect& _camera);
 
     /// @brief スクリーンオーバーレイ（環境ダスト・ビネット・特性カットイン・モンスターハウス警告・階層遷移フェード）を描画する
-    void RenderOverlay(SDL_Renderer* _renderer);
+    /// @param _noticesOnly 3D表示用。ダストと階層遷移を省き、カットインと警告だけを描く
+    void RenderOverlay(SDL_Renderer* _renderer, bool _noticesOnly = false);
 
     /// @brief 進行中の全エフェクトをクリアする
     void Reset();

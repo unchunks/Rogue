@@ -54,5 +54,6 @@ include/
 # 📝 Misc
 # ----------------------------
 TODO.md
+screenshots/
 
 build-*/

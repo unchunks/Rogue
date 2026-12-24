@@ -1,0 +1,736 @@
+#include "Render3D/DungeonView3D.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "Render3D/Creatures.h"
+#include "UI/TextCache.h"
+
+namespace
+{
+constexpr int HERO_KEY = 0;
+constexpr int PARTNER_KEY = 100;
+constexpr int ENEMY_KEY = 1000;
+constexpr float WALK_SPEED = 80.0f;     // 1秒に進む距離（1マス=16）
+constexpr float HIT_DELAY = 0.11f;      // 振りかぶってから当たるまで
+constexpr float BEAT = 0.23f;           // 攻撃1回ぶんの間
+
+float wrapAngle(float _a)
+{
+    return std::remainder(_a, 2.0f * PI_F);
+}
+
+Weather themeWeather(DungeonTheme _theme)
+{
+    switch (_theme)
+    {
+    case DungeonTheme::FOREST: return Weather::SUNNY;
+    case DungeonTheme::RUINS: return Weather::DUST;
+    case DungeonTheme::MIST: return Weather::SPORE;
+    case DungeonTheme::VOLCANO: return Weather::ASH;
+    case DungeonTheme::ICE: return Weather::SNOW;
+    default: return Weather::STARS;
+    }
+}
+
+Vec3 stairsColor(DungeonTheme _theme)
+{
+    switch (_theme)
+    {
+    case DungeonTheme::MIST: return {0.80f, 0.45f, 1.0f};
+    case DungeonTheme::ICE: case DungeonTheme::SANCTUM: return {1.0f, 0.80f, 0.38f};
+    default: return {0.40f, 0.85f, 1.0f};
+    }
+}
+} // namespace
+
+float DungeonView3D::dirYaw(DIRECTION _dir)
+{
+    switch (_dir)
+    {
+    case LEFT: return -PI_F * 0.5f;
+    case RIGHT: return PI_F * 0.5f;
+    case UP: return PI_F;
+    default: return 0.0f;
+    }
+}
+
+void DungeonView3D::reset()
+{
+    mWorld.reset();
+    mActors.clear();
+    mPending.clear();
+    mPopups.clear();
+    mPickups.clear();
+    mTargets.clear();
+    mTraps.clear();
+    mStairs.clear();
+    mFx.clear();
+    mBeat = 0.0f;
+    mDescend = 0.0f;
+}
+
+void DungeonView3D::loadFloor(const Source& _src, const std::vector<Room>& _rooms, const std::string& _mission, int _floor, int _floorCount)
+{
+    reset();
+    mTheme = dungeon3d::chooseTheme(_mission, _floor, _floorCount);
+    DungeonPlan plan;
+    plan.theme = mTheme;
+    plan.seed = SDL_GetTicks() * 2654435761U + static_cast<uint32_t>(_floor) * 977U;
+    for (int y = 0; y < FLOOR_H; ++y)
+    {
+        for (int x = 0; x < FLOOR_W; ++x)
+        {
+            const uint8_t c = static_cast<uint8_t>(_src.floor[y][x]);
+            plan.cell[y][x] = c;
+            mCells[y][x] = c;
+            mSeen[y][x] = 0;
+            if (c == STEP)
+            {
+                mStairs.push_back(Ivec2(x, y));
+            }
+        }
+    }
+    for (const Room& r : _rooms)
+    {
+        plan.rooms.push_back({r.x, r.y, r.w, r.h});
+    }
+    mRooms = plan.rooms;
+    mWorld = dungeon3d::build(plan);
+    mIntro = 1.0f;
+    mZoom = mZoomTarget;
+    sync(_src);
+    for (auto& entry : mActors)
+    {
+        entry.second.pos = entry.second.goal;
+        entry.second.yaw = entry.second.yawGoal;
+        entry.second.appear = 1.0f;
+    }
+    if (mActors.count(HERO_KEY) != 0)
+    {
+        mFocus = mActors[HERO_KEY].pos;
+    }
+}
+
+void DungeonView3D::place(int _key, Kind _kind, const VoxelModel& _model, int _type, const Character& _c)
+{
+    const bool isNew = mActors.count(_key) == 0;
+    Actor& a = mActors[_key];
+    const Ivec2 px = _c.getImagePos();
+    const Vec3 goal((px.x + TILE_W / 4) / 8.0f, dungeon3d::FLOOR_Y, (px.y + TILE_H / 4) / 8.0f);
+    const bool dead = _c.getState() == DEAD;
+    const float jump = length(goal - a.goal);
+    // 倒された敵は同じ番号で別の場所に現れるので、別人として扱う
+    if (isNew || a.type != _type || (a.dead && !dead) || jump > 56.0f)
+    {
+        const bool warped = !isNew && a.type == _type && !a.dead && jump > 56.0f;
+        if (warped)
+        {
+            mFx.warp(a.pos);
+            mFx.warp(goal);
+        }
+        a = Actor();
+        a.pos = goal;
+        a.seed = static_cast<float>(_key % 97) * 0.37f;
+        a.appear = _kind == Kind::ENEMY ? -0.4f : 0.0f;
+        a.shownHp = static_cast<float>(_c.getNowHP()) / std::max(1, _c.getMaxHP());
+        a.yaw = dirYaw(_c.getDir());
+    }
+    a.kind = _kind;
+    a.model = &_model;
+    a.type = _type;
+    a.name = _c.getName();
+    a.goal = goal;
+    a.dead = dead;
+    a.hp = _c.getNowHP();
+    a.maxHp = std::max(1, _c.getMaxHP());
+    a.asleep = _c.isSleeping();
+    a.stunned = _c.isStunned();
+    a.poisoned = _c.isPoisoned();
+    a.fast = _c.isSpeedBoosted();
+    if (a.attack < 0.0f)
+    {
+        a.yawGoal = dirYaw(_c.getDir());
+    }
+}
+
+void DungeonView3D::sync(const Source& _src)
+{
+    if (!mWorld)
+    {
+        return;
+    }
+    place(HERO_KEY, Kind::HERO, models::hero(), 0, _src.player);
+    size_t index = 0;
+    for (const Partner& p : _src.partners)
+    {
+        place(PARTNER_KEY + static_cast<int>(index), Kind::PARTNER, models::partner(p.getSpecies()), p.getSpecies(), p);
+        ++index;
+    }
+    std::vector<int> alive;
+    for (Enemy& e : _src.enemies)
+    {
+        const int key = ENEMY_KEY + e.ID;
+        alive.push_back(key);
+        place(key, Kind::ENEMY, models::enemy(e.getEnemyType()), e.getEnemyType(), e);
+    }
+    for (auto it = mActors.begin(); it != mActors.end();)
+    {
+        const bool gone = it->first >= ENEMY_KEY && !it->second.ghost && std::find(alive.begin(), alive.end(), it->first) == alive.end();
+        it = gone ? mActors.erase(it) : std::next(it);
+    }
+
+    // アイテムは位置と種類で対応付け、新しく現れたものを弾ませる
+    for (Pickup& p : mPickups) { p.present = false; }
+    for (Item& item : _src.items)
+    {
+        const Ivec2 pos = item.getPos();
+        const ITEM_TYPE type = item.getType();
+        const auto it = std::find_if(mPickups.begin(), mPickups.end(), [&](const Pickup& p) { return !p.present && p.type == type && p.tile == pos; });
+        if (it != mPickups.end()) { it->present = true; }
+        else { mPickups.push_back({type, pos, 0.0f, true}); }
+    }
+    mPickups.erase(std::remove_if(mPickups.begin(), mPickups.end(), [](const Pickup& p) { return !p.present; }), mPickups.end());
+
+    mTargets.clear();
+    for (RescueTarget& t : _src.targets)
+    {
+        if (!t.isRescued()) { mTargets.push_back({t.getPos(), t.getName()}); }
+    }
+    mTraps.clear();
+    for (const Trap& t : _src.traps)
+    {
+        if (t.isRevealed() && t.isActive()) { mTraps.push_back(t); }
+    }
+    reveal();
+}
+
+void DungeonView3D::reveal()
+{
+    const Vec3 at = mActors[HERO_KEY].goal;
+    const int px = static_cast<int>(at.x) / 16, py = static_cast<int>(at.z) / 16;
+    const auto mark = [&](int x, int y) {
+        if (x >= 0 && y >= 0 && x < FLOOR_W && y < FLOOR_H) { mSeen[y][x] = 1; }
+    };
+    for (int y = py - 2; y <= py + 2; ++y) { for (int x = px - 2; x <= px + 2; ++x) { mark(x, y); } }
+    for (const auto& r : mRooms)
+    {
+        if (px >= r.x && py >= r.y && px < r.x + r.w && py < r.y + r.h && mCells[py][px] != AISLE)
+        {
+            for (int y = r.y - 1; y <= r.y + r.h; ++y) { for (int x = r.x - 1; x <= r.x + r.w; ++x) { mark(x, y); } }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- 出来事
+
+int DungeonView3D::findActor(const std::string& _name, const Vec3& _near) const
+{
+    int best = -1;
+    float bestDist = 1e9f;
+    for (const auto& entry : mActors)
+    {
+        const Actor& a = entry.second;
+        if (a.ghost || a.dead || a.name != _name)
+        {
+            continue;
+        }
+        const float d = length(a.goal - _near);
+        if (d < bestDist)
+        {
+            bestDist = d;
+            best = entry.first;
+        }
+    }
+    return best;
+}
+
+void DungeonView3D::popup(const Vec3& _pos, const std::string& _text, SDL_Color _color, bool _large, float _life)
+{
+    Popup p;
+    p.pos = _pos; p.text = _text; p.color = _color; p.large = _large; p.life = _life;
+    p.drift = static_cast<float>(static_cast<int>(mPopups.size() % 5) - 2) * 5.0f;
+    mPopups.push_back(p);
+}
+
+void DungeonView3D::SubscribeTo(EventBus& _bus)
+{
+    _bus.Subscribe<CombatEvent>([this](const CombatEvent& e) { if (mWorld) onCombat(e); });
+    _bus.Subscribe<SkillUsedEvent>([this](const SkillUsedEvent& e) { if (mWorld) onSkill(e); });
+    _bus.Subscribe<HealEvent>([this](const HealEvent& e) {
+        if (!mWorld) return;
+        const Vec3 at = e.targetTileX >= 0 ? tileCenter(e.targetTileX, e.targetTileY) : mFocus;
+        const int key = findActor(e.targetName, at);
+        const int amount = e.amount;
+        schedule(mBeat, [this, key, at, amount]() {
+            const auto it = mActors.find(key);
+            const Vec3 p = it != mActors.end() ? it->second.pos : at;
+            mFx.heal(p);
+            popup(p + Vec3(0, 17, 0), "+" + std::to_string(amount), {120, 255, 150, 255}, false);
+        });
+    });
+    _bus.Subscribe<LevelUpEvent>([this](const LevelUpEvent& e) {
+        if (!mWorld) return;
+        const int level = e.newLevel;
+        schedule(mBeat + 0.15f, [this, level]() {
+            const Vec3 p = mActors[HERO_KEY].pos;
+            mFx.levelUp(p);
+            popup(p + Vec3(0, 20, 0), "LEVEL UP! Lv." + std::to_string(level), {255, 225, 90, 255}, true, 1.8f);
+        });
+    });
+    _bus.Subscribe<EnemyDefeatedEvent>([this](const EnemyDefeatedEvent& e) {
+        if (!mWorld || e.expGained <= 0) return;
+        const int exp = e.expGained;
+        schedule(mBeat + 0.10f, [this, exp]() { popup(mActors[HERO_KEY].pos + Vec3(0, 14, 0), "EXP +" + std::to_string(exp), {150, 220, 255, 255}, false, 1.2f); });
+    });
+    _bus.Subscribe<RescueEvent>([this](const RescueEvent& e) {
+        if (!mWorld) return;
+        const Vec3 at = e.tileX >= 0 ? tileCenter(e.tileX, e.tileY) : mFocus;
+        schedule(0.12f, [this, at]() { mFx.rescue(at); popup(at + Vec3(0, 20, 0), "RESCUE!", {255, 235, 120, 255}, true, 1.8f); });
+    });
+    _bus.Subscribe<ItemPickupEvent>([this](const ItemPickupEvent& e) {
+        if (!mWorld) return;
+        const Vec3 at = e.tileX >= 0 ? tileCenter(e.tileX, e.tileY) : mFocus;
+        const Vec3 color = models::itemGlow(e.itemType);
+        const std::string name = e.itemName;
+        schedule(0.12f, [this, at, color, name]() { mFx.pickup(at, color); popup(at + Vec3(0, 15, 0), name, {255, 255, 255, 255}, false, 1.1f); });
+    });
+    _bus.Subscribe<TrapTriggeredEvent>([this](const TrapTriggeredEvent& e) {
+        if (!mWorld) return;
+        const Vec3 at = e.tileX >= 0 ? tileCenter(e.tileX, e.tileY) : mFocus;
+        const TRAP_TYPE type = e.trapType;
+        const std::string name = e.trapName;
+        schedule(0.16f, [this, at, type, name]() { mFx.trap(type, at); popup(at + Vec3(0, 18, 0), name, {255, 150, 110, 255}, true, 1.3f); });
+    });
+    _bus.Subscribe<MonsterHouseEvent>([this](const MonsterHouseEvent& e) {
+        if (!mWorld) return;
+        const Vec3 at((e.roomX + e.roomW * 0.5f) * 16.0f, dungeon3d::FLOOR_Y, (e.roomY + e.roomH * 0.5f) * 16.0f);
+        mFx.light(at + Vec3(0, 30, 0), Vec3(14, 1.5f, 1.2f), 200.0f, 1.6f);
+        mFx.shake(5.0f);
+    });
+    _bus.Subscribe<AbilityTriggeredEvent>([this](const AbilityTriggeredEvent& e) {
+        if (!mWorld) return;
+        const int key = findActor(e.ownerName, mFocus);
+        schedule(mBeat, [this, key]() {
+            const auto it = mActors.find(key);
+            if (it != mActors.end()) { mFx.ability(it->second.pos, Vec3(1.0f, 0.75f, 0.28f)); }
+        });
+    });
+    _bus.Subscribe<PartnerFaintedEvent>([this](const PartnerFaintedEvent& e) {
+        if (!mWorld) return;
+        const Vec3 at = e.tileX >= 0 ? tileCenter(e.tileX, e.tileY) : mFocus;
+        schedule(mBeat, [this, at]() { mFx.faint(at); });
+    });
+}
+
+void DungeonView3D::onSkill(const SkillUsedEvent& _evt)
+{
+    const Vec3 origin = _evt.originX >= 0 ? tileCenter(_evt.originX, _evt.originY) : mFocus;
+    const int key = findActor(_evt.userName, origin);
+    const float yaw = dirYaw(_evt.dir), start = mBeat;
+    const Vec3 dir(std::sin(yaw), 0.0f, std::cos(yaw));
+    const int id = _evt.skillId, range = _evt.range;
+    const std::string name = _evt.skillName;
+    schedule(start, [this, key, origin, dir, yaw, id, range, name]() {
+        Vec3 from = origin;
+        const auto it = mActors.find(key);
+        if (it != mActors.end())
+        {
+            it->second.attack = 0.0f;
+            it->second.yawGoal = it->second.yaw = yaw;
+            from = it->second.pos;
+        }
+        mFx.skill(id, from, dir, range);
+        const bool hero = key == HERO_KEY;
+        popup(from + Vec3(0, hero ? 31.0f : 23.0f, 0), name, {255, 240, 170, 255}, hero, 0.9f);
+    });
+    mSkillUser = _evt.userName;
+    mSkillLand = start + 0.30f;
+    mBeat = start + 0.52f;
+}
+
+void DungeonView3D::onCombat(const CombatEvent& _evt)
+{
+    const Vec3 at = _evt.targetTileX >= 0 ? tileCenter(_evt.targetTileX, _evt.targetTileY) : mFocus;
+    int target = findActor(_evt.defenderName, at);
+    const bool bySkill = mSkillLand >= 0.0f && _evt.attackerName == mSkillUser;
+    float land = 0.0f;
+    if (bySkill)
+    {
+        land = mSkillLand; // 範囲わざは同時に当たる
+    }
+    else
+    {
+        const int attacker = findActor(_evt.attackerName, at);
+        land = mBeat + (attacker >= 0 ? HIT_DELAY : 0.0f);
+        if (attacker >= 0 && attacker != target)
+        {
+            const Vec3 d = at - mActors[attacker].goal;
+            const float yaw = std::atan2(d.x, d.z);
+            schedule(mBeat, [this, attacker, yaw]() {
+                const auto it = mActors.find(attacker);
+                if (it != mActors.end()) { it->second.attack = 0.0f; it->second.yawGoal = it->second.yaw = yaw; }
+            });
+        }
+        mBeat += BEAT;
+    }
+
+    const bool died = _evt.defenderDied, critical = _evt.isCritical, party = target >= 0 && target < ENEMY_KEY;
+    if (died && target >= ENEMY_KEY)
+    {
+        // 倒れる演出は分身に任せ、本体はロジックに従って再出現できるようにする
+        const int ghost = mNextGhost++;
+        mActors[ghost] = mActors[target];
+        mActors[ghost].ghost = true;
+        mActors[target].dead = true;
+        target = ghost;
+    }
+    const int damage = _evt.damage;
+    const Vec3 color = bySkill ? Effects3D::skillColor(SKILL_NONE) : party ? Vec3(1.0f, 0.35f, 0.25f) : Vec3(1.0f, 0.85f, 0.5f);
+    schedule(land, [this, target, at, damage, critical, died, party, color]() {
+        Vec3 pos = at;
+        const auto it = mActors.find(target);
+        if (it != mActors.end())
+        {
+            Actor& a = it->second;
+            pos = a.pos;
+            a.hurt = 1.0f;
+            a.flash = 1.0f;
+            a.flashColor = critical ? Vec3(1.0f, 0.85f, 0.4f) : party ? Vec3(1.0f, 0.25f, 0.2f) : Vec3(1.0f, 1.0f, 1.0f);
+            a.barTimer = 2.6f;
+            if (a.ghost)
+            {
+                mFx.shatter(*a.model, a.pos, a.yaw);
+                a.dissolve = 1.0f;
+            }
+            else if (died)
+            {
+                mFx.faint(a.pos);
+            }
+        }
+        mFx.hit(pos + Vec3(0, 8, 0), Vec3(0, 0.3f, 0), color, critical);
+        if (target == HERO_KEY)
+        {
+            mHurtScreen = 1.0f;
+        }
+        popup(pos + Vec3(0, 16, 0), critical ? std::to_string(damage) + "!" : std::to_string(damage), critical ? SDL_Color{255, 220, 70, 255} : party ? SDL_Color{255, 120, 105, 255} : SDL_Color{255, 255, 255, 255}, true, 0.95f);
+    });
+}
+
+bool DungeonView3D::isBusy() const
+{
+    if (!mWorld)
+    {
+        return false;
+    }
+    if (mBeat > 0.03f)
+    {
+        return true;
+    }
+    const auto it = mActors.find(HERO_KEY);
+    return it != mActors.end() && length(it->second.goal - it->second.pos) > 2.6f;
+}
+
+// ---------------------------------------------------------------- 毎フレーム
+
+Vec3 DungeonView3D::floorTint(const Vec3& _pos) const
+{
+    const Mat m = mWorld->grid.get(static_cast<int>(_pos.x), static_cast<int>(dungeon3d::FLOOR_Y) - 1, static_cast<int>(_pos.z));
+    return m == 0 ? Vec3(0.4f, 0.35f, 0.3f) : srgbToLinear(mWorld->palette.get(m).rgb);
+}
+
+void DungeonView3D::updateActor(int _key, Actor& _a, float _dt)
+{
+    const Vec3 to = _a.goal - _a.pos;
+    const float dist = length(to);
+    const float speed = WALK_SPEED * (dist > 20.0f ? 1.0f + (dist - 20.0f) * 0.06f : 1.0f);
+    const bool moving = dist > 0.05f && mBeat <= 0.4f;
+    if (moving)
+    {
+        const float step = std::min(dist, speed * _dt);
+        _a.pos = _a.pos + to * (step / dist);
+        _a.yawGoal = std::atan2(to.x, to.z);
+        _a.walkPhase += step * (2.0f * PI_F / 16.0f);
+        if (_key == HERO_KEY)
+        {
+            mStepCarry += step;
+            if (mStepCarry > 8.0f)
+            {
+                mStepCarry -= 8.0f;
+                mFx.footstep(_a.pos, floorTint(_a.pos));
+            }
+        }
+    }
+    _a.walk += ((moving ? 1.0f : 0.0f) - _a.walk) * damp(moving ? 22.0f : 12.0f, _dt);
+    _a.yaw = wrapAngle(_a.yaw + wrapAngle(_a.yawGoal - _a.yaw) * damp(20.0f, _dt));
+    if (_a.attack >= 0.0f)
+    {
+        _a.attack += _dt / 0.34f;
+        if (_a.attack >= 1.0f) { _a.attack = -1.0f; }
+    }
+    _a.hurt = std::max(0.0f, _a.hurt - _dt * 3.6f);
+    _a.flash = std::max(0.0f, _a.flash - _dt * 5.5f);
+    _a.appear = std::min(1.0f, _a.appear + _dt * 2.6f);
+    _a.barTimer = std::max(0.0f, _a.barTimer - _dt);
+    const float ratio = _a.ghost ? 0.0f : clamp01(static_cast<float>(_a.hp) / _a.maxHp);
+    if (mBeat < 0.15f || _a.hurt > 0.0f) { _a.shownHp += (ratio - _a.shownHp) * damp(9.0f, _dt); }
+    if (_a.dead && !_a.ghost && mBeat < 0.05f) { _a.dissolve = std::min(1.0f, _a.dissolve + _dt * 1.4f); }
+
+    // 状態異常の目印
+    _a.statusTimer -= _dt;
+    if (_a.statusTimer <= 0.0f && !_a.dead && !_a.ghost)
+    {
+        _a.statusTimer = 0.16f;
+        const float h = _a.model->height * _a.model->voxelSize;
+        const float r1 = rand01(static_cast<int>(mTime * 100.0f), _key, 1, 7), r2 = rand01(static_cast<int>(mTime * 100.0f), _key, 2, 7);
+        Effects3D::Particle p;
+        p.pos = _a.pos + Vec3((r1 - 0.5f) * 10.0f, 3.0f + r2 * h * 0.8f, (r2 - 0.5f) * 10.0f);
+        p.glow = true;
+        if (_a.poisoned) { p.color = Vec3(0.65f, 0.2f, 1.0f); p.vel = Vec3(0, 7, 0); p.size = 1.1f; p.life = 0.8f; mFx.add(p); }
+        if (_a.stunned) { p.color = Vec3(1.0f, 0.9f, 0.25f); p.vel = Vec3(0, 2, 0); p.size = 1.0f; p.stretch = 2.6f; p.life = 0.25f; mFx.add(p); }
+        if (_a.asleep) { p.pos = _a.pos + Vec3(3.0f, h + 1.0f, 0); p.color = Vec3(0.6f, 0.8f, 1.0f); p.vel = Vec3(3.5f, 7, 0); p.size = 0.9f; p.sizeEnd = 1.8f; p.life = 1.0f; mFx.add(p); }
+        if (_a.fast) { p.color = Vec3(0.4f, 1.0f, 0.75f); p.vel = Vec3(0, 14, 0); p.size = 0.6f; p.stretch = 3.0f; p.life = 0.4f; mFx.add(p); }
+    }
+}
+
+void DungeonView3D::drawActor(int _key, const Actor& _a) const
+{
+    if (_a.model == nullptr || _a.dissolve >= 1.0f || _a.appear <= 0.0f || (_a.dead && !_a.ghost && _key >= ENEMY_KEY))
+    {
+        return;
+    }
+    AnimState s;
+    s.time = mTime + _a.seed;
+    s.seed = _a.seed;
+    s.walk = _a.walk;
+    s.walkPhase = _a.walkPhase;
+    s.attack = _a.attack;
+    s.hurt = _a.hurt;
+    s.sleep = _a.asleep || (_a.dead && !_a.ghost) ? 1.0f : 0.0f;
+    // 攻撃は1マス分ほど踏み込む
+    const float lunge = _a.attack >= 0.0f ? std::sin(clamp01(_a.attack * 1.15f) * PI_F) * 6.5f : 0.0f;
+    const Vec3 pos = _a.pos + Vec3(std::sin(_a.yaw), 0.0f, std::cos(_a.yaw)) * lunge;
+    const float grow = _a.appear < 1.0f ? 0.4f + 0.6f * smoothstepf(0.0f, 1.0f, _a.appear) : 1.0f;
+    ModelInstance m = poseModel(*_a.model, pos, _a.yaw, s, grow);
+    m.flash = std::max(_a.flash * 0.85f, _a.appear < 1.0f ? (1.0f - _a.appear) * 0.9f : 0.0f);
+    m.flashColor = _a.appear < 1.0f ? Vec3(0.8f, 0.4f, 1.0f) : _a.flashColor;
+    m.dissolve = _a.dissolve;
+    // 明るい色のキャラクターが日なたや灯りのそばで白く飛ばないよう、少し沈める
+    m.tint = _a.poisoned ? Vec3(0.66f, 0.54f, 0.80f) : Vec3(0.74f, 0.74f, 0.74f);
+    m.xray = 0.6f;
+    m.xrayColor = _a.kind == Kind::HERO ? Vec3(0.25f, 0.75f, 1.3f) : _a.kind == Kind::PARTNER ? Vec3(0.25f, 1.0f, 0.45f) : Vec3(1.2f, 0.22f, 0.18f);
+    Renderer3D::Instance().drawModel(m);
+}
+
+void DungeonView3D::drawCamera(float _dt)
+{
+    const Actor& hero = mActors[HERO_KEY];
+    mFocus = mFocus + (hero.pos - mFocus) * damp(length(hero.pos - mFocus) > 90.0f ? 60.0f : 9.0f, _dt);
+    mZoom += (mZoomTarget - mZoom) * damp(8.0f, _dt);
+    mIntro = std::max(0.0f, mIntro - _dt * 0.75f);
+    const float intro = mIntro * mIntro * (3.0f - 2.0f * mIntro), sink = mDescend * mDescend;
+
+    View3D v;
+    // マップの外側が画面に広く入らないよう、端では注視点を内側にとどめる
+    constexpr float MAP = FLOOR_W * 16.0f;
+    const Vec3 inside(std::clamp(mFocus.x, 96.0f, MAP - 96.0f), mFocus.y, std::clamp(mFocus.z, 74.0f, MAP - 84.0f));
+    v.target = inside + (mFocus - inside) * sink + Vec3(0.0f, 5.0f - sink * 10.0f, -4.0f);
+    const float dist = 232.0f * mZoom * (1.0f + intro * 0.55f) * (1.0f - sink * 0.6f), pitch = (52.0f + intro * 14.0f) * PI_F / 180.0f;
+    v.eye = v.target + Vec3(std::sin(intro * 0.5f) * dist * 0.5f, std::sin(pitch) * dist, std::cos(pitch) * dist);
+    const float shake = mFx.getShake();
+    if (shake > 0.01f)
+    {
+        const Vec3 s(std::sin(mTime * 71.0f) * shake, std::sin(mTime * 83.0f + 1.0f) * shake * 0.6f, std::cos(mTime * 67.0f) * shake);
+        v.eye = v.eye + s;
+        v.target = v.target + s * 0.8f;
+    }
+    v.fovDeg = 30.0f;
+    v.focusRange = 44.0f;
+    v.maxBlur = 5.5f;
+    v.hurt = mHurtScreen * 0.55f + (hero.maxHp > 0 && hero.hp > 0 && hero.hp * 4 <= hero.maxHp ? 0.22f + 0.10f * std::sin(mTime * 4.0f) : 0.0f);
+    v.fade = mDescend;
+    Renderer3D::Instance().setView(v);
+    mHurtScreen = std::max(0.0f, mHurtScreen - _dt * 2.6f);
+}
+
+void DungeonView3D::frame(float _time, float _dt)
+{
+    if (!mWorld)
+    {
+        return;
+    }
+    mTime = _time;
+    Renderer3D& r = Renderer3D::Instance();
+    r.setWorld(mWorld);
+
+    // 予約した演出を順に始める
+    for (Pending& p : mPending) { p.delay -= _dt; }
+    std::vector<Pending> due;
+    for (auto it = mPending.begin(); it != mPending.end();)
+    {
+        if (it->delay <= 0.0f) { due.push_back(std::move(*it)); it = mPending.erase(it); }
+        else { ++it; }
+    }
+    for (Pending& p : due) { p.action(); }
+    mBeat = std::max(0.0f, mBeat - _dt);
+    if (mSkillLand >= 0.0f) { mSkillLand -= _dt; }
+
+    for (auto it = mActors.begin(); it != mActors.end();)
+    {
+        updateActor(it->first, it->second, _dt);
+        if (it->second.ghost && it->second.dissolve >= 1.0f) { it = mActors.erase(it); }
+        else { ++it; }
+    }
+    drawCamera(_dt);
+
+    const float range = 250.0f * std::max(1.0f, mZoom);
+    const auto near = [&](const Vec3& p) { return std::fabs(p.x - mFocus.x) < range && std::fabs(p.z - mFocus.z) < range; };
+    for (const auto& entry : mActors)
+    {
+        if (near(entry.second.pos)) { drawActor(entry.first, entry.second); }
+    }
+    const Actor& hero = mActors[HERO_KEY];
+    const Vec3 facing(std::sin(hero.yaw), 0.0f, std::cos(hero.yaw));
+    const float lantern = mTheme == DungeonTheme::FOREST ? 0.45f : 1.0f;
+    r.addLight({hero.pos + facing * 5.0f + Vec3(0, 25, 9), Vec3(3.4f, 2.2f, 1.0f) * lantern, 92.0f, 0.45f});
+
+    for (Pickup& p : mPickups)
+    {
+        p.age += _dt;
+        const Vec3 at = tileCenter(p.tile.x, p.tile.y);
+        if (!near(at)) { continue; }
+        const float pop = p.age < 0.5f ? std::sin(p.age / 0.5f * PI_F) * 9.0f : 0.0f, phase = p.tile.x * 1.3f + p.tile.y * 0.7f;
+        AnimState s;
+        s.time = mTime + phase;
+        const VoxelModel& model = models::item(p.type);
+        r.drawModel(poseModel(model, at + Vec3(0, 2.2f + std::sin(mTime * 2.2f + phase) * 0.9f + pop, 0), mTime * 1.1f + phase, s, 1.12f));
+        const Vec3 glow = models::itemGlow(p.type);
+        r.addLight({at + Vec3(0, 7, 3), glow * 1.5f, 32.0f, 0.1f});
+        CubeInstance ray;
+        ray.pos = at + Vec3(0, 9, 0); ray.size = 1.0f; ray.stretch = 15.0f; ray.color = glow; ray.alpha = 0.13f + 0.05f * std::sin(mTime * 3.0f + phase); ray.rotY = mTime;
+        r.addGlow(ray);
+    }
+    for (const Target& t : mTargets)
+    {
+        const Vec3 at = tileCenter(t.tile.x, t.tile.y);
+        if (!near(at)) { continue; }
+        AnimState s;
+        s.time = mTime + t.tile.x; s.seed = static_cast<float>(t.tile.y); s.cheer = 0.35f + 0.35f * std::sin(mTime * 1.3f + t.tile.x);
+        const Vec3 d = hero.pos - at;
+        r.drawModel(poseModel(models::rescueTarget(), at, length(d) < 90.0f ? std::atan2(d.x, d.z) : 0.0f, s));
+        Effects3D::beam(r, at, Vec3(1.0f, 0.78f, 0.28f), 66.0f, 7.5f, mTime);
+        r.addLight({at + Vec3(0, 16, 6), Vec3(3.6f, 2.7f, 1.0f), 58.0f, 0.1f});
+    }
+    for (const Trap& t : mTraps)
+    {
+        const Vec3 at = tileCenter(t.getPos().x, t.getPos().y);
+        if (!near(at)) { continue; }
+        AnimState s;
+        s.time = mTime;
+        r.drawModel(poseModel(models::trap(t.getType()), at, 0.0f, s));
+        r.addLight({at + Vec3(0, 5, 0), models::trapGlow(t.getType()) * (1.6f + 0.6f * std::sin(mTime * 4.0f)), 34.0f, 0.0f});
+    }
+    for (const Ivec2& t : mStairs)
+    {
+        const Vec3 at = tileCenter(t.x, t.y);
+        if (near(at)) { Effects3D::beam(r, at - Vec3(0, 6, 0), stairsColor(mTheme), 62.0f, 6.5f, mTime); }
+    }
+
+    mFx.ambient(*mWorld, mFocus, 210.0f, _dt);
+    mFx.weather(themeWeather(mTheme), mFocus, 150.0f, _dt);
+    mFx.update(_dt);
+    mFx.draw(r);
+
+    for (Popup& p : mPopups) { p.age += _dt; }
+    mPopups.erase(std::remove_if(mPopups.begin(), mPopups.end(), [](const Popup& p) { return p.age >= p.life; }), mPopups.end());
+}
+
+// ---------------------------------------------------------------- UI座標の表示
+
+void DungeonView3D::renderLabels(SDL_Renderer* _renderer)
+{
+    if (!mWorld)
+    {
+        return;
+    }
+    const Renderer3D& r = Renderer3D::Instance();
+    TextCache& text = TextCache::Instance();
+    float x = 0.0f, y = 0.0f;
+    for (const auto& entry : mActors)
+    {
+        const Actor& a = entry.second;
+        const bool show = a.barTimer > 0.0f || (entry.first >= ENEMY_KEY && a.hp < a.maxHp);
+        if (a.dead || a.ghost || !show || a.appear < 1.0f || !r.project(a.pos + Vec3(0, a.model->height * a.model->voxelSize + 3.0f, 0), x, y))
+        {
+            continue;
+        }
+        const int w = 44, bx = static_cast<int>(x) - w / 2, by = static_cast<int>(y) - 6;
+        if (bx < -w || bx > SCREEN_WIDTH || by < 0 || by > SCREEN_HEIGHT) { continue; }
+        const SDL_Color bar = a.shownHp > 0.5f ? SDL_Color{95, 235, 120, 255} : a.shownHp > 0.25f ? SDL_Color{250, 210, 70, 255} : SDL_Color{250, 80, 70, 255};
+        fillRect(_renderer, bx - 2, by - 2, w + 4, 8, {10, 12, 24, 220});
+        fillRect(_renderer, bx, by, w, 4, {60, 34, 44, 255});
+        fillRect(_renderer, bx, by, static_cast<int>(std::ceil(w * clamp01(a.shownHp))), 4, bar);
+    }
+    for (const Target& t : mTargets)
+    {
+        if (r.project(tileCenter(t.tile.x, t.tile.y) + Vec3(0, 24.0f + std::sin(mTime * 3.0f) * 1.2f, 0), x, y) && x > -60 && x < SCREEN_WIDTH + 60 && y > 0 && y < SCREEN_HEIGHT)
+        {
+            text.draw(_renderer, "!", static_cast<int>(x), static_cast<int>(y) - 30, {255, 226, 80, 255}, 28, true, TextCache::CENTER);
+            text.draw(_renderer, t.name, static_cast<int>(x), static_cast<int>(y), {255, 255, 255, 255}, 14, false, TextCache::CENTER);
+        }
+    }
+    for (const Popup& p : mPopups)
+    {
+        const float t = p.age / p.life, rise = 1.0f - (1.0f - t) * (1.0f - t);
+        if (!r.project(p.pos + Vec3(0, rise * 9.0f, 0), x, y)) { continue; }
+        const float hop = p.age < 0.16f ? std::sin(p.age / 0.16f * PI_F) * 9.0f : 0.0f;
+        const Uint8 alpha = static_cast<Uint8>(255.0f * (1.0f - smoothstepf(0.65f, 1.0f, t)));
+        text.draw(_renderer, p.text, static_cast<int>(x + p.drift * rise), static_cast<int>(y - hop) - 14, p.color, p.large ? 28 : 14, p.large, TextCache::CENTER, alpha);
+    }
+}
+
+void DungeonView3D::renderMinimap(SDL_Renderer* _renderer, const SDL_Rect& _area, bool _large)
+{
+    const int cell = std::max(2, std::min(_area.w / FLOOR_W, _area.h / FLOOR_H));
+    const int ox = _area.x + (_area.w - cell * FLOOR_W) / 2, oy = _area.y + (_area.h - cell * FLOOR_H) / 2;
+    const auto dot = [&](int tx, int ty, SDL_Color c, int grow) { fillRect(_renderer, ox + tx * cell - grow, oy + ty * cell - grow, cell + grow * 2, cell + grow * 2, c); };
+    const auto seen = [&](int tx, int ty) { return tx >= 0 && ty >= 0 && tx < FLOOR_W && ty < FLOOR_H && mSeen[ty][tx] != 0; };
+    const Uint8 alpha = _large ? 235 : 190;
+    for (int y = 0; y < FLOOR_H; ++y)
+    {
+        for (int x = 0; x < FLOOR_W; ++x)
+        {
+            if (!mSeen[y][x]) { continue; }
+            const int c = mCells[y][x];
+            if (c >= FLOOR)
+            {
+                dot(x, y, c == AISLE ? SDL_Color{96, 124, 172, alpha} : SDL_Color{132, 168, 220, alpha}, 0);
+                continue;
+            }
+            // 床に面した壁だけ輪郭として描く
+            bool edge = false;
+            for (int d = 0; d < 4; ++d)
+            {
+                const int nx = x + (d == 0) - (d == 1), ny = y + (d == 2) - (d == 3);
+                edge = edge || (nx >= 0 && ny >= 0 && nx < FLOOR_W && ny < FLOOR_H && mCells[ny][nx] >= FLOOR && mSeen[ny][nx]);
+            }
+            if (edge) { dot(x, y, {42, 56, 92, alpha}, 0); }
+        }
+    }
+    const bool blink = std::fmod(mTime, 0.9f) < 0.6f;
+    for (const Ivec2& t : mStairs) { if (seen(t.x, t.y)) { dot(t.x, t.y, {90, 240, 255, 255}, 1); } }
+    for (const Pickup& p : mPickups) { if (seen(p.tile.x, p.tile.y)) { dot(p.tile.x, p.tile.y, {120, 200, 255, 255}, 0); } }
+    for (const Trap& t : mTraps) { dot(t.getPos().x, t.getPos().y, {190, 90, 240, 255}, 0); }
+    for (const Target& t : mTargets) { if (seen(t.tile.x, t.tile.y) && blink) { dot(t.tile.x, t.tile.y, {255, 220, 70, 255}, 1); } }
+    const Vec3 heroPos = mActors[HERO_KEY].goal;
+    for (const auto& entry : mActors)
+    {
+        const Actor& a = entry.second;
+        if (a.dead || a.ghost) { continue; }
+        const int tx = static_cast<int>(a.goal.x) / 16, ty = static_cast<int>(a.goal.z) / 16;
+        if (entry.first == HERO_KEY) { continue; }
+        if (entry.first < ENEMY_KEY) { dot(tx, ty, {110, 240, 130, 255}, 0); }
+        else if (seen(tx, ty) && length(a.goal - heroPos) < 190.0f) { dot(tx, ty, {255, 80, 70, 255}, 0); }
+    }
+    dot(static_cast<int>(heroPos.x) / 16, static_cast<int>(heroPos.z) / 16, {255, 255, 255, 255}, blink ? 1 : 0);
+}

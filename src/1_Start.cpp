@@ -1,6 +1,8 @@
 #include "Scene/1_Start.h"
 
 #include <cmath>
+#include "Render3D/Renderer3D.h"
+#include "UI/TextCache.h"
 
 extern SDL_Renderer *gRenderer;
 extern TTF_Font *gFontN;
@@ -128,6 +130,18 @@ void Start::Update()
 void Start::Output()
 {
     const Uint32 ticks = SDL_GetTicks();
+    if (Renderer3D::Active())
+    {
+        // 題字は3Dの立体ロゴが受け持つので、副題と操作だけを重ねる
+        TextCache& text = TextCache::Instance();
+        const int center = SCREEN_WIDTH / 2;
+        text.draw(gRenderer, "― 時の救助隊 ―", center, 196, {176, 244, 255, 255}, 28, true, TextCache::CENTER);
+        const Uint8 pulse = static_cast<Uint8>(mStartButton.isPressed ? 255.0 : 178.0 + 77.0 * std::sin(ticks * 0.0042));
+        drawGlassPanel(gRenderer, {center - 190, 556, 380, 48}, {255, 220, 120, pulse}, mStartButton.isPressed ? 215 : 150);
+        text.draw(gRenderer, "Enter : ぼうけんを はじめる", center, 571, {255, 246, 214, 255}, 14, true, TextCache::CENTER, pulse);
+        text.draw(gRenderer, "[F3]画面スタイル  [F11]全画面  [F12]撮影  [Esc]おわる", center, 630, {196, 210, 235, 255}, 14, false, TextCache::CENTER, 190);
+        return;
+    }
 
     // 1. フルスクリーン背景イラスト
     if (mBgTexture.getTexture())

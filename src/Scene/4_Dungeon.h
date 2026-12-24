@@ -40,6 +40,8 @@
 #include "../Gameplay/Items/ItemSystem.h"
 #include "../UI/ItemMenu.h"
 #include "../UI/PartyHud.h"
+#include "../UI/DungeonHud.h"
+#include "../Render3D/DungeonView3D.h"
 
 class ResourceManager;
 
@@ -61,6 +63,8 @@ public:
     void Input(SDL_Event event) override;
     void Update() override;
     void Output() override;
+    bool Frame3D(float _time, float _dt) override;
+    void OnWheel(float _steps) override { mView.zoom(_steps); }
     bool HandlesEscape() const override { return mItemMenu.isOpen(); }
 
     void InitDungeon();
@@ -104,6 +108,17 @@ private:
     void onTurnCompleted();
     void revealAdjacentGimmicks(int _chancePercent);
     void spawnGimmickEnemyAt(Ivec2 _pos);
+
+    /// @brief ターン進行を1ステップ進める
+    void stepTurn();
+
+    // 3D表示
+    DungeonView3D::Source viewSource();
+    void loadView();
+    /// @brief 押しっぱなしの移動と、演出中に受けた入力を処理する
+    void continueInput();
+    /// @brief 決着の場面を見せ終えるまで true を返す
+    bool holdOutcome();
 
     // P2: パーティー配置
     void placePartnersNearLeader(const Ivec2& _leaderPos);
@@ -154,4 +169,16 @@ private:
     int mNextEnemyId = NUM_ENEMY;
 
     int floor_num = 0;
+
+    // 3D表示
+    DungeonView3D mView;
+    DungeonHud mHud;
+    bool mMapOpen = false;
+    float mDescend = 0.0f;          // 階段を降りる演出の進み具合
+    float mOutcomeTimer = -1.0f;    // 決着の場面を見せる残り時間（負なら決着前）
+    SDL_Keycode mHeldKey = SDLK_UNKNOWN;
+    Uint32 mHeldSince = 0;
+    Ivec2 mWalkFrom{-1, -1};     // 押しっぱなしで最後に踏み出した位置
+    SDL_Event mBufferedInput{};
+    bool mHasBufferedInput = false;
 };

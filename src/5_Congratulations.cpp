@@ -2,6 +2,8 @@
 #include <cmath>
 #include "Functions/Util.h"
 #include "Meta/MetaSession.h"
+#include "Render3D/Renderer3D.h"
+#include "UI/ResultPanel.h"
 
 extern SDL_Renderer *gRenderer;
 extern TTF_Font *gFontN, *gFontB;
@@ -105,6 +107,7 @@ void Congratulations::OnEnter()
 {
     to_home.release();
     to_dungeonmenu.release();
+    mEnteredAt = SDL_GetTicks();
 }
 
 void Congratulations::LoadData()
@@ -165,6 +168,12 @@ void Congratulations::Update()
 void Congratulations::Output()
 {
     const Uint32 ticks = SDL_GetTicks();
+    if (Renderer3D::Active())
+    {
+        renderResultPanel(gRenderer, true, static_cast<float>(ticks - mEnteredAt) / 1000.0f);
+        renderResultButtons(gRenderer, to_home.isPressed, to_dungeonmenu.isPressed);
+        return;
+    }
 
     if (mBgTexture.getTexture())
     {

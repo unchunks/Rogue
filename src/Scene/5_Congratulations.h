@@ -34,4 +34,5 @@ private:
     TTF_Font* mDetailFont = nullptr;
     LTexture mBgTexture;
     LTexture mEmblemTexture;
+    Uint32 mEnteredAt = 0;
 };
