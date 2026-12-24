@@ -23,6 +23,7 @@
 - [ディレクトリ構成](#ディレクトリ構成)
 - [設計メモ](#設計メモ)
 - [既知の注意点](#既知の注意点)
+- [クレジット](#クレジット)
 
 ## ダウンロードして遊ぶ
 
@@ -436,3 +437,10 @@ GoFデザインパターンを意識した設計メモは以下にまとめて�
 - Makefileは `sdl2-config` を利用するため、環境によってはCMakeの方が簡単です。
 - Windows環境では、生成された `.exe` がアプリケーション制御ポリシーにより実行ブロックされる場合があります。
 - 以前のREADMEに「たまに壁の中に敵が湧きます」と記載がありました。現在の実装では床・通路・階段上にスポーンする判定がありますが、生成結果や当たり判定まわりは引き続き確認が必要です。
+
+## クレジット
+
+- 音楽（`assets/dungeon.ogg`）: [Loop - House In a Forest](https://opengameart.org/content/loop-house-in-a-forest) by HorrorPen（[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)）
+- フォント（`assets/JF-Dot-K14.ttf`、`assets/JF-Dot-K14B.ttf`）: JF Dot K14（橘浩志、今村俊幸 / [自家製フォント工房](http://jikasei.me/)、パブリックドメイン）
+
+配布版に同梱しているライブラリとライセンスは、配布ファイルの `CREDITS.txt` と `licenses` フォルダーにあります。
