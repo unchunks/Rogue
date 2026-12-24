@@ -64,7 +64,8 @@ public:
     bool isStunned() const { return mStunnedTurns > 0; }
     int getStunnedTurns() const { return mStunnedTurns; }
     STATUS_AILMENT getAilment() const { return (mStunnedTurns > 0) ? mAilment : STATUS_AILMENT::NONE; }
-    void applyStun(int _turns);
+    /// @brief しびれさせる。灯守と仲間が踏みとどまったときは false
+    bool applyStun(int _turns);
     void applyPetrify(int _turns);
     bool consumeStun();
 
@@ -77,13 +78,17 @@ public:
     // ワナによる状態異常（ねむり・どく）および直接ダメージ
     bool isSleeping() const { return mSleepTurns > 0; }
     int getSleepTurns() const { return mSleepTurns; }
-    void applySleep(int _turns);
+    /// @brief ねむらせる。気質で防いだときと、灯守と仲間が踏みとどまったときは false
+    bool applySleep(int _turns);
     bool consumeSleep();
 
     bool isPoisoned() const { return mPoisonTurns > 0; }
     int getPoisonTurns() const { return mPoisonTurns; }
     void applyPoison(int _turns);
     bool tickPoison();
+
+    /// @brief ねむりやしびれを重ねがけされない状態か（灯守と仲間だけ。続けて動けなくなるのを防ぐ）
+    bool isGuardedFromLock() const { return mCategory != ENEMY && (mSleepTurns > 0 || mStunnedTurns > 0 || mRecoveryGuard > 0); }
 
     void clearStatusConditions();
     int applyDirectDamage(int _amount, bool _flash = false);
@@ -188,4 +193,5 @@ protected:
     int mPoisonTurns = 0;
     STATUS_AILMENT mAilment = STATUS_AILMENT::NONE;
     int mSpeedBoostTurns = 0;
+    int mRecoveryGuard = 0; // 解けたあと、ねむりやしびれにかからない残りターン
 };

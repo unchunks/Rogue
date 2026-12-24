@@ -659,12 +659,6 @@ void Dungeon::stepTurn()
         return goal;
     };
 
-    auto respawnEnemy = [this](int id) -> Enemy {
-        Enemy enemy = EnemyFactory::create(getFloorEnemyType(floor_num), id, enemy_sprite_clips, getRandomDataPos());
-        enemy.applyThreat(mMission.getThreatForFloor(floor_num));
-        return enemy;
-    };
-
     // 最下階では、迷い子を残したまま先へは進めない
     const bool lostOnesLeft = !mMission.isEndless() && floor_num >= mMission.getFloorCount()
         && mMission.getRescuedCount() < mMission.getRescueTarget();
@@ -678,7 +672,6 @@ void Dungeon::stepTurn()
         tileSet,
         floor,
         getRandomGoal,
-        respawnEnemy,
         &mEventBus,
         &mPartners
     );
@@ -1336,6 +1329,35 @@ Ivec2 Dungeon::getRandomDataPos()
     return player.getDataPos();
 }
 
+Ivec2 Dungeon::getEnemySpawnPos()
+{
+    const Ivec2 here = player.getDataPos();
+    const std::vector<Room> rooms = collectFloorRooms();
+    const auto inRoom = [](const Room& _room, Ivec2 _pos) {
+        return _pos.x >= _room.x && _pos.x < _room.x + _room.w && _pos.y >= _room.y && _pos.y < _room.y + _room.h;
+    };
+
+    // 条件に合う場所がなければ、試したなかでいちばん遠い所にする
+    constexpr int MAX_ATTEMPTS = 40;
+    Ivec2 farthest = getRandomDataPos();
+    for (int attempt = 0; attempt < MAX_ATTEMPTS; ++attempt)
+    {
+        const Ivec2 pos = getRandomDataPos();
+        const bool sameRoom = std::any_of(rooms.begin(), rooms.end(), [&](const Room& _room) {
+            return inRoom(_room, here) && inRoom(_room, pos);
+        });
+        if (!sameRoom && pos.manhattan(here) >= ENEMY_SPAWN_DISTANCE)
+        {
+            return pos;
+        }
+        if (pos.manhattan(here) > farthest.manhattan(here))
+        {
+            farthest = pos;
+        }
+    }
+    return farthest;
+}
+
 Enemy* Dungeon::whichEnemy(Ivec2 _data_pos)
 {
     for (auto &e : enemies)
@@ -1448,29 +1470,39 @@ void Dungeon::spawnItems()
 void Dungeon::spawnFloorEnemies()
 {
     enemies.clear();
-    int id = 0;
-    int numEnemies = std::min(MAX_ENEMY_PER_FLOOR, NUM_ENEMY);
+    mNextEnemyId = 0;
+    mReinforceTimer = 0;
 
-    for (int i = 0; i < numEnemies; i++)
+    const int count = mMission.getEnemyCountForFloor(floor_num);
+    for (int i = 0; i < count; i++)
     {
-        ENEMY_TYPE type = getFloorEnemyType(floor_num);
-        Enemy e(type, id);
-        e.applyThreat(mMission.getThreatForFloor(floor_num));
-        e.sprile_clips = enemy_sprite_clips.at(static_cast<int>(type));
-
-        Ivec2 data_pos = getRandomDataPos();
-        e.setDataPos(data_pos);
-        enemies.push_back(e);
-        id++;
+        spawnEnemyAt(getEnemySpawnPos());
     }
 
     // 主がいる階では、倒すまで階段が封じられる
     const ENEMY_TYPE bossType = mMission.getBossForFloor(floor_num);
     if (bossType != ENEMY_TYPE_NUMBER)
     {
-        Enemy boss = EnemyFactory::create(bossType, id, enemy_sprite_clips, getRandomDataPos());
+        Enemy boss = EnemyFactory::create(bossType, mNextEnemyId++, enemy_sprite_clips, getEnemySpawnPos());
         log.addText(boss.getName() + "の 気配がする…");
         enemies.push_back(boss);
+    }
+}
+
+void Dungeon::reinforceEnemies()
+{
+    const auto alive = std::count_if(enemies.begin(), enemies.end(), [](const Enemy& _enemy) {
+        return !_enemy.isBoss() && _enemy.getState() != DEAD;
+    });
+    if (alive >= mMission.getEnemyCountForFloor(floor_num))
+    {
+        mReinforceTimer = 0;
+        return;
+    }
+    if (++mReinforceTimer >= ENEMY_REINFORCE_INTERVAL)
+    {
+        mReinforceTimer = 0;
+        spawnEnemyAt(getEnemySpawnPos());
     }
 }
 
@@ -1743,7 +1775,6 @@ void Dungeon::restoreOil(int _amount)
 void Dungeon::initFloorGimmicks(const Ivec2& _playerStartPos)
 {
     mLastPlayerPos = _playerStartPos;
-    mNextEnemyId = static_cast<int>(enemies.size());
 
     std::vector<Ivec2> forbidden;
     forbidden.push_back(_playerStartPos);
@@ -1800,8 +1831,8 @@ void Dungeon::onPlayerActionResolved()
     auto isFreeForSpawn = [this](Ivec2 _pos) -> bool {
         return canGetOn(_pos);
     };
-    auto spawnEnemyAt = [this](Ivec2 _pos) {
-        spawnGimmickEnemyAt(_pos);
+    auto spawnShadow = [this](Ivec2 _pos) {
+        spawnEnemyAt(_pos);
     };
 
     mTrapSystem.OnPlayerSteppedOn(
@@ -1811,7 +1842,7 @@ void Dungeon::onPlayerActionResolved()
         floor,
         findWarpTile,
         isFreeForSpawn,
-        spawnEnemyAt,
+        spawnShadow,
         &mEventBus
     );
 
@@ -1827,7 +1858,7 @@ void Dungeon::onPlayerActionResolved()
         mLastPlayerPos,
         floor,
         [this](Ivec2 _pos) { return !canGetOn(_pos); },
-        spawnEnemyAt,
+        spawnShadow,
         &mEventBus
     );
 }
@@ -1835,6 +1866,7 @@ void Dungeon::onPlayerActionResolved()
 void Dungeon::onTurnCompleted()
 {
     mLastPlayerPos = player.getDataPos();
+    reinforceEnemies();
     mTrapSystem.TickStatus(player, &mEventBus);
     const int oil = player.getOil();
     mLampOilSystem.OnTurnEnd(player, &mEventBus);
@@ -1863,7 +1895,7 @@ void Dungeon::revealAdjacentGimmicks(int _chancePercent)
     );
 }
 
-void Dungeon::spawnGimmickEnemyAt(Ivec2 _pos)
+void Dungeon::spawnEnemyAt(Ivec2 _pos)
 {
     if (!canGetOn(_pos))
     {

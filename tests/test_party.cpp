@@ -220,12 +220,11 @@ void test_leader_only_defeat_rule()
     turnSystem.OnPlayerActionStarted(); // PLAYER_ACTING (leader already on tile center)
 
     auto dummyGoal = []() { return Ivec2(15, 15); };
-    auto dummyRespawn = [](int id) { return Enemy(DEKA, id); };
 
     // 1. パートナー行動 -> 敵行動 -> パートナーが倒れても灯守が生存していれば敗北しない
-    turnSystem.Update(leader, enemies, tiles, floorMap, dummyGoal, dummyRespawn, &bus, &partners);
+    turnSystem.Update(leader, enemies, tiles, floorMap, dummyGoal, &bus, &partners);
     // 敵フェイズへ移行済み。次ステップで敵がパートナーを倒す
-    turnSystem.Update(leader, enemies, tiles, floorMap, dummyGoal, dummyRespawn, &bus, &partners);
+    turnSystem.Update(leader, enemies, tiles, floorMap, dummyGoal, &bus, &partners);
 
     assert(partners[0].getState() == DEAD);
     assert(!PartnerAIController::IsPartyDefeated(leader));
@@ -248,7 +247,7 @@ void test_leader_only_defeat_rule()
     leader.setState(DEAD);
     assert(PartnerAIController::IsPartyDefeated(leader));
 
-    turnSystem.Update(leader, enemies, tiles, floorMap, dummyGoal, dummyRespawn, &bus, &partners);
+    turnSystem.Update(leader, enemies, tiles, floorMap, dummyGoal, &bus, &partners);
     assert(turnSystem.GetPhase() == TurnPhase::GAME_OVER);
 
     std::cout << "[PASS] Leader-only defeat rule tests passed!" << std::endl;

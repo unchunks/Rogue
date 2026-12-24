@@ -84,6 +84,8 @@ private:
     int isOtherPos(Ivec2 _data_pos);
     bool canGetOn(Ivec2 _data_pos);
     Ivec2 getRandomDataPos();
+    /// @brief 影がわく場所を選ぶ（灯守のいる部屋と、すぐ近くは避ける）
+    Ivec2 getEnemySpawnPos();
     Enemy* whichEnemy(Ivec2 _data_pos);
 
     // P0 rescue team methods
@@ -92,6 +94,8 @@ private:
     /// @brief この階の地図を明かす（星図）
     void revealFloorMap();
     void spawnFloorEnemies();
+    /// @brief 影が減っていれば、間をおいて1体だけわかせる
+    void reinforceEnemies();
     ENEMY_TYPE getFloorEnemyType(int _floor);
     bool isAdjacentToRescueTarget();
     void rescueTarget();
@@ -114,7 +118,7 @@ private:
     void onPlayerActionResolved();
     void onTurnCompleted();
     void revealAdjacentGimmicks(int _chancePercent);
-    void spawnGimmickEnemyAt(Ivec2 _pos);
+    void spawnEnemyAt(Ivec2 _pos);
 
     /// @brief ターン進行を1ステップ進める
     void stepTurn();
@@ -145,7 +149,7 @@ private:
 
     Player player = Player(0, 0, PLAYER_HP, PLAYER_STR, PLAYER_VIT);
     std::vector<Partner> mPartners;
-    std::vector<Enemy> enemies = std::vector<Enemy>(NUM_ENEMY, Enemy(DEKA, 0));
+    std::vector<Enemy> enemies;
 
     std::vector<Tile> tileSet;
     SDL_Rect camera{0, 0, SCREEN_WIDTH, SCREEN_HEIGHT};
@@ -181,7 +185,8 @@ private:
     ShadowNest mShadowNest;
     HiddenItemSystem mHiddenItemSystem;
     Ivec2 mLastPlayerPos{0, 0};
-    int mNextEnemyId = NUM_ENEMY;
+    int mNextEnemyId = 0;
+    int mReinforceTimer = 0;        // 影が減ってから過ぎたターン数
 
     int floor_num = 0;
     bool mBossFight = false;        // 主との戦いが始まっているか

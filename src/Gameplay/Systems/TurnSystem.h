@@ -23,7 +23,6 @@ enum class TurnPhase
 class TurnSystem
 {
 public:
-    using RespawnFunc = std::function<Enemy(int id)>;
     using RandomGoalFunc = std::function<Ivec2()>;
 
     TurnSystem();
@@ -38,7 +37,6 @@ public:
         const std::vector<Tile>& tileSet,
         CELL_TYPE floor[FLOOR_H][FLOOR_W],
         RandomGoalFunc getRandomGoal,
-        RespawnFunc respawnEnemy,
         EventBus* eventBus = nullptr,
         std::vector<Partner>* partners = nullptr
     );

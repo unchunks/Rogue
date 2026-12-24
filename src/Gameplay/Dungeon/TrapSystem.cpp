@@ -265,10 +265,10 @@ void TrapSystem::triggerTrapEffect(
         {
             const int span = std::max(1, TRAP_SLEEP_MAX_TURNS - TRAP_SLEEP_MIN_TURNS + 1);
             const int turns = TRAP_SLEEP_MIN_TURNS + (random_num(random_engine) % span);
-            _player.applySleep(turns);
+            const bool asleep = _player.applySleep(turns);
             if (_eventBus)
             {
-                _eventBus->Publish(LogMessageEvent{"まぶたが 重くなってきた…"});
+                _eventBus->Publish(LogMessageEvent{asleep ? "まぶたが 重くなってきた…" : "しかし ねむけを こらえた！"});
             }
         }
         break;
@@ -441,10 +441,10 @@ void TrapSystem::triggerTrapEffect(
 
     case TRAP_WEB:
     {
-        _player.applyStun(TRAP_WEB_TURNS);
+        const bool caught = _player.applyStun(TRAP_WEB_TURNS);
         if (_eventBus)
         {
-            _eventBus->Publish(LogMessageEvent{"くもの巣に からめとられた！"});
+            _eventBus->Publish(LogMessageEvent{caught ? "くもの巣に からめとられた！" : "くもの巣を すぐに ふりほどいた！"});
         }
         break;
     }

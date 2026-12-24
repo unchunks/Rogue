@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 
+#include "Const.h"
+
 namespace
 {
 constexpr int ENDLESS_REALM_FLOORS = 3;     // 底なしの夜で同じ土地が続く階数
@@ -85,6 +87,12 @@ int Mission::getThreatForFloor(int _floor) const
 {
     const int floorIndex = std::max(0, _floor - 1);
     return mTraits.threat + (mTraits.endless ? floorIndex / 2 : floorIndex / THREAT_FLOOR_STEP);
+}
+
+int Mission::getEnemyCountForFloor(int _floor) const
+{
+    const int limit = getBossForFloor(_floor) != ENEMY_TYPE_NUMBER ? ENEMY_COUNT_WITH_BOSS : ENEMY_COUNT_MAX;
+    return std::min(limit, ENEMY_COUNT_BASE + getThreatForFloor(_floor) / ENEMY_COUNT_THREAT_STEP);
 }
 
 int Mission::getLostOnesForFloor(int _floor) const

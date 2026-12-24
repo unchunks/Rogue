@@ -284,16 +284,15 @@ void test_item_effects_and_life_ember_and_speed()
     player.setAbility(ABILITY_NONE); // 気質ランダム要素を排除
     std::vector<Enemy> noEnemies;
     auto dummyGoal = []() { return Ivec2(15, 15); };
-    auto dummyRespawn = [](int id) { return Enemy(DEKA, id); };
 
     // 1ターン分の2回行動をシミュレート
     turnSys.OnPlayerActionStarted();
-    turnSys.Update(player, noEnemies, tiles, floor, dummyGoal, dummyRespawn, &bus);
+    turnSys.Update(player, noEnemies, tiles, floor, dummyGoal, &bus);
     assert(turnSys.GetPhase() == TurnPhase::PLAYER_INPUT); // 1回目の後、敵ターンにならず再入力
     assert(player.getSpeedBoostTurns() == SWIFT_CANDY_TURNS);
 
     turnSys.OnPlayerActionStarted();
-    turnSys.Update(player, noEnemies, tiles, floor, dummyGoal, dummyRespawn, &bus);
+    turnSys.Update(player, noEnemies, tiles, floor, dummyGoal, &bus);
     assert(turnSys.GetPhase() == TurnPhase::ENEMY_ACTING); // 2回目の後に敵ターンへ
     assert(player.getSpeedBoostTurns() == SWIFT_CANDY_TURNS - 1);
 

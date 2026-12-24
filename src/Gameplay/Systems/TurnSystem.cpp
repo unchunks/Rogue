@@ -37,7 +37,6 @@ void TurnSystem::Update(
     const std::vector<Tile>& tileSet,
     CELL_TYPE floor[FLOOR_H][FLOOR_W],
     RandomGoalFunc getRandomGoal,
-    RespawnFunc respawnEnemy,
     EventBus* eventBus,
     std::vector<Partner>* partners)
 {
@@ -251,7 +250,7 @@ void TurnSystem::Update(
                 }
             }
 
-            // 倒された敵のEXP付与・撃破イベント通知・リスポーン
+            // 倒された敵のEXP付与・撃破イベント通知
             for (auto& enemy : enemies)
             {
                 if (enemy.getState() == DEAD)
@@ -272,15 +271,11 @@ void TurnSystem::Update(
                     {
                         CombatSystem::ProcessExpGain(player, enemy.EXP, eventBus);
                     }
-                    if (!enemy.isBoss())
-                    {
-                        enemy = respawnEnemy(enemy.ID);
-                    }
                 }
             }
-            // ボスは一度倒したら戻ってこない
+            // 倒した敵は取り除く（代わりの影は、階のほうが間をおいてわかせる）
             enemies.erase(std::remove_if(enemies.begin(), enemies.end(), [](const Enemy& _enemy) {
-                return _enemy.isBoss() && _enemy.getState() == DEAD;
+                return _enemy.getState() == DEAD;
             }), enemies.end());
 
             // プレイヤーターンへ移行（灯守が倒れた場合のみ敗北）

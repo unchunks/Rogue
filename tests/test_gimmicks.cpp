@@ -236,7 +236,7 @@ void test_trap_spawning_and_effects()
     assert(enemies[0].getNowHP() == adjHpBefore - TRAP_BLAST_DAMAGE);
     assert(enemies[1].getNowHP() == farHpBefore);
 
-    // 5. Monster trap: spawns 2-3 enemies and deactivates
+    // 5. Monster trap: spawns 1-2 enemies and deactivates
     traps.Clear();
     enemies.clear();
     spawnedFromTrap = 0;

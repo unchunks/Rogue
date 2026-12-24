@@ -12,8 +12,15 @@ constexpr int BUFF_FLOOR_H = FLOOR_H + 2;
 constexpr int AREA_MAX = 10;
 constexpr int AREA_SIZE_MIN = 10;
 
-// 同時スポーンする敵の数
-constexpr int NUM_ENEMY = 10;
+// 階にいる影の数。深さと依頼の危険度に応じて増える
+constexpr int ENEMY_COUNT_BASE = 4;
+constexpr int ENEMY_COUNT_THREAT_STEP = 2; // 影の強さが何段上がるごとに1体増えるか
+constexpr int ENEMY_COUNT_MAX = 8;
+constexpr int ENEMY_COUNT_WITH_BOSS = 4;   // 主のいる階での上限
+// 倒した影の代わりが1体わくまでのターン数
+constexpr int ENEMY_REINFORCE_INTERVAL = 20;
+// 影がわく場所を、灯守からこれだけ離す（マス）
+constexpr int ENEMY_SPAWN_DISTANCE = 8;
 // 敵の検知範囲
 constexpr int ENEMY_FIND_RANGE = 3;
 constexpr int BOSS_FIND_RANGE = 7;
@@ -77,8 +84,6 @@ constexpr int HEAL_LARGE = 100;
 constexpr int ITEM_DROP_CHANCE = 30;
 // 迷い子の数
 constexpr int RESCUE_TARGET_NUM = 3;
-// 敵の最大同時存在数（階層ごとの上限）
-constexpr int MAX_ENEMY_PER_FLOOR = 8;
 
 // デカ
 constexpr int DEKA_HP   = 70;
@@ -237,6 +242,8 @@ constexpr int ABILITY_LIGHT_GLEANER_HEAL_PERCENT = 15;
 constexpr double ABILITY_FINE_HANDS_POWER_THRESHOLD = 1.3;
 constexpr double ABILITY_FINE_HANDS_MULTIPLIER = 1.3;
 constexpr int ENEMY_SKILL_USE_CHANCE_PERCENT = 35;
+// 灯守と仲間が、ねむりやしびれが解けたあと、次にかからない長さ（解けたターンの終わりに1減るので、4なら続けて3ターン動ける）
+constexpr int RECOVERY_GUARD_TURNS = 4;
 constexpr int SKILL_HEAL_PERCENT = 40;
 constexpr int SKILL_DAWN_BELL_PERCENT = 30;
 constexpr int SKILL_DRAIN_PERCENT = 50;
@@ -319,18 +326,18 @@ constexpr int TRAP_POISON_DAMAGE = 3;
 constexpr int TRAP_SLEEP_MIN_TURNS = 2;
 constexpr int TRAP_SLEEP_MAX_TURNS = 3;
 constexpr int TRAP_BLAST_DAMAGE = 20;
-constexpr int TRAP_SHADOW_MIN_SPAWN = 2;
-constexpr int TRAP_SHADOW_MAX_SPAWN = 3;
+constexpr int TRAP_SHADOW_MIN_SPAWN = 1;
+constexpr int TRAP_SHADOW_MAX_SPAWN = 2;
 constexpr int TRAP_OIL_LEAK_AMOUNT = 20;
 constexpr int TRAP_SKILL_SEAL_TURNS = 5;
 constexpr int TRAP_WEB_TURNS = 3;
 
 // 闇だまり
-constexpr int SHADOW_NEST_BASE_CHANCE_PERCENT = 15;
-constexpr int SHADOW_NEST_FLOOR_CHANCE_STEP = 10;
-constexpr int SHADOW_NEST_MAX_CHANCE_PERCENT = 75;
-constexpr int SHADOW_NEST_MIN_ENEMIES = 6;
-constexpr int SHADOW_NEST_MAX_ENEMIES = 10;
+constexpr int SHADOW_NEST_BASE_CHANCE_PERCENT = 5;
+constexpr int SHADOW_NEST_FLOOR_CHANCE_STEP = 5;
+constexpr int SHADOW_NEST_MAX_CHANCE_PERCENT = 40;
+constexpr int SHADOW_NEST_MIN_ENEMIES = 4;
+constexpr int SHADOW_NEST_MAX_ENEMIES = 6;
 
 // ランタンの油
 constexpr int OIL_MAX = 100;

@@ -271,8 +271,7 @@ void AbilitySystem::ApplyOnHitContact(Character& _attacker, Character& _defender
     {
         if ((random_num(random_engine) % 100) < ABILITY_CRACKLE_FUR_CHANCE_PERCENT)
         {
-            _attacker.applyStun(ABILITY_CRACKLE_FUR_TURNS);
-            if (_eventBus)
+            if (_attacker.applyStun(ABILITY_CRACKLE_FUR_TURNS) && _eventBus)
             {
                 _eventBus->Publish(AbilityTriggeredEvent{_defender.getName(), ABILITY_CRACKLE_FUR, GetAbilityName(ABILITY_CRACKLE_FUR)});
                 _eventBus->Publish(LogMessageEvent{_defender.getName() + "の ぱちぱち毛で " + _attacker.getName() + "は しびれた！"});

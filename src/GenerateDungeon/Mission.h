@@ -53,6 +53,8 @@ public:
     REALM_TYPE getRealmForFloor(int _floor) const;
     ENEMY_TYPE getBossForFloor(int _floor) const;
     int getThreatForFloor(int _floor) const;
+    /// @brief 指定した階にいる影の数（主を除く）を返す
+    int getEnemyCountForFloor(int _floor) const;
     /// @brief 指定した階に現れる迷い子の人数を返す（最後の一人は必ず最後の階で待つ）
     int getLostOnesForFloor(int _floor) const;
 

@@ -143,10 +143,10 @@ void applySkillEffectOnHit(
 
     if (_skill.effect == SkillEffect::STUN && _skill.effectValue > 0)
     {
-        _target.applyStun(_skill.effectValue);
+        const bool stunned = _target.applyStun(_skill.effectValue);
         if (_eventBus)
         {
-            _eventBus->Publish(LogMessageEvent{_target.getName() + "は しびれて 動けなくなった！"});
+            _eventBus->Publish(LogMessageEvent{_target.getName() + (stunned ? "は しびれて 動けなくなった！" : "は しびれを こらえた！")});
         }
     }
     else if (_skill.effect == SkillEffect::POISON && _skill.effectValue > 0)
@@ -178,10 +178,10 @@ void applySkillEffectOnHit(
         }
         else
         {
-            _target.applySleep(_skill.effectValue);
+            const bool asleep = _target.applySleep(_skill.effectValue);
             if (_eventBus)
             {
-                _eventBus->Publish(LogMessageEvent{_target.getName() + "は ねむってしまった！"});
+                _eventBus->Publish(LogMessageEvent{_target.getName() + (asleep ? "は ねむってしまった！" : "は ねむけを こらえた！")});
             }
         }
     }

@@ -302,6 +302,15 @@ void test_mission_structure()
         // 途中の迷い子を見のがしても、最後の階に全員が残っている
         const Mission untouched = offer.mission;
         assert(untouched.getLostOnesForFloor(untouched.getFloorCount()) == untouched.getRescueTarget());
+
+        // 影の数は深いほど増え、上限を超えない。主のいる階では少なくする
+        for (int floor = 1; floor <= untouched.getFloorCount(); ++floor)
+        {
+            const bool boss = untouched.getBossForFloor(floor) != ENEMY_TYPE_NUMBER;
+            const int count = untouched.getEnemyCountForFloor(floor);
+            assert(count >= ENEMY_COUNT_BASE && count <= (boss ? ENEMY_COUNT_WITH_BOSS : ENEMY_COUNT_MAX));
+            assert(boss || floor == 1 || untouched.getBossForFloor(floor - 1) != ENEMY_TYPE_NUMBER || count >= untouched.getEnemyCountForFloor(floor - 1));
+        }
     }
 
     // 底なしの夜: 終わりがなく、土地が移り変わり、5階ごとに主が出る
@@ -312,6 +321,8 @@ void test_mission_structure()
     assert(Enemy::IsBossType(endless.getBossForFloor(5)));
     assert(Enemy::IsBossType(endless.getBossForFloor(40)));
     assert(endless.getThreatForFloor(21) > endless.getThreatForFloor(1));
+    assert(endless.getEnemyCountForFloor(21) > endless.getEnemyCountForFloor(1));
+    assert(endless.getEnemyCountForFloor(98) == ENEMY_COUNT_MAX);
 
     std::cout << "[PASS] Mission structure tests passed!" << std::endl;
 }

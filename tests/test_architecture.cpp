@@ -421,8 +421,26 @@ void test_expanded_skills_and_abilities()
 
     Player vitalHero(0, 0, 100, 20, 20);
     vitalHero.setAbility(ABILITY_NIGHT_WATCH);
-    vitalHero.applySleep(3);
+    assert(!vitalHero.applySleep(3));
     assert(!vitalHero.isSleeping());
+
+    // ねむりやしびれは重ねがけされず、解けたあともしばらくはかからない
+    Player lockedHero(0, 0, 100, 20, 20);
+    assert(lockedHero.applySleep(2));
+    assert(!lockedHero.applySleep(5) && !lockedHero.applyStun(3));
+    assert(lockedHero.getSleepTurns() == 2 && !lockedHero.isStunned());
+    assert(lockedHero.consumeSleep() && lockedHero.consumeSleep());
+    for (int i = 0; i < RECOVERY_GUARD_TURNS; ++i)
+    {
+        assert(!lockedHero.applySleep(3) && !lockedHero.applyStun(1));
+        lockedHero.tickSpecialCooldown();
+    }
+    assert(lockedHero.applyStun(1));
+
+    // 影には重ねがけできる
+    Enemy lockedEnemy(DEKA, 0);
+    assert(lockedEnemy.applyStun(1) && lockedEnemy.applySleep(3) && lockedEnemy.applySleep(5));
+    assert(lockedEnemy.getSleepTurns() == 5);
 
     // 4. いがぐり（隣接反撃）＆ 灯すくい（15%回復）
     Player attacker(0, 0, 100, 20, 20);
@@ -577,13 +595,11 @@ void test_boss_charge_and_sealed_stairs()
     TurnSystem turns;
     int goalCount = 0;
     const auto goal = [&]() { return (++goalCount % 2 == 0) ? Ivec2(30, 30) : Ivec2(33, 32); };
-    int respawned = 0;
-    const auto respawn = [&](int _id) { respawned++; return Enemy(DEKA, _id); };
     const auto playOneTurn = [&]() {
         turns.OnPlayerActionStarted();
         for (int i = 0; i < 600 && turns.GetPhase() != TurnPhase::PLAYER_INPUT && turns.GetPhase() != TurnPhase::FLOOR_CLEARED; ++i)
         {
-            turns.Update(player, enemies, tiles, floor, goal, respawn, &bus);
+            turns.Update(player, enemies, tiles, floor, goal, &bus);
         }
     };
     playOneTurn();
@@ -592,7 +608,29 @@ void test_boss_charge_and_sealed_stairs()
     enemies[0].setState(DEAD);
     floor[10][10] = FLOOR;
     playOneTurn();
-    assert(enemies.empty() && respawned == 0);
+    assert(enemies.empty());
+
+    // ふつうの影も、倒したらその場でわき直さずにいなくなる
+    enemies = {Enemy(DEKA, 1), Enemy(DEKA, 2)};
+    enemies[0].setDataPos(Ivec2(30, 30));
+    enemies[1].setDataPos(Ivec2(33, 32));
+    enemies[0].setNowHP(0);
+    enemies[0].setState(DEAD);
+    playOneTurn();
+    assert(enemies.size() == 1 && enemies[0].ID == 2);
+    enemies.clear();
+
+    // ねむりが解けたターンのあと、続けて動けるターン数
+    player.clearStatusConditions();
+    assert(player.applySleep(1) && player.consumeSleep());
+    playOneTurn();
+    int freeTurns = 0;
+    while (player.isGuardedFromLock())
+    {
+        playOneTurn();
+        freeTurns++;
+    }
+    assert(freeTurns == RECOVERY_GUARD_TURNS - 1);
     floor[10][10] = STEP;
     playOneTurn();
     assert(turns.GetPhase() == TurnPhase::FLOOR_CLEARED);

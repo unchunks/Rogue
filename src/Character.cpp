@@ -464,6 +464,8 @@ void Character::tickSpecialCooldown()
 {
     if (mSpecialCooldown > 0)
         mSpecialCooldown--;
+    if (mRecoveryGuard > 0)
+        mRecoveryGuard--;
 
     for (int& cd : mSkillCooldowns)
     {
@@ -513,13 +515,18 @@ bool Character::canUseSkillSlot(int _slot) const
     return (mSkillIds[_slot] != SKILL_NONE) && (mSkillCooldowns[_slot] <= 0);
 }
 
-void Character::applyStun(int _turns)
+bool Character::applyStun(int _turns)
 {
+    if (isGuardedFromLock())
+    {
+        return false;
+    }
     if (_turns > mStunnedTurns)
     {
         mStunnedTurns = _turns;
         mAilment = STATUS_AILMENT::STUNNED;
     }
+    return true;
 }
 
 void Character::applyPetrify(int _turns)
@@ -542,6 +549,7 @@ bool Character::consumeStun()
         if (mStunnedTurns == 0)
         {
             mAilment = STATUS_AILMENT::NONE;
+            mRecoveryGuard = RECOVERY_GUARD_TURNS;
         }
         return true;
     }
@@ -564,16 +572,17 @@ void Character::tickSpeedBoost()
     }
 }
 
-void Character::applySleep(int _turns)
+bool Character::applySleep(int _turns)
 {
-    if (mAbility == ABILITY_NIGHT_WATCH)
+    if (mAbility == ABILITY_NIGHT_WATCH || isGuardedFromLock())
     {
-        return;
+        return false;
     }
     if (_turns > mSleepTurns)
     {
         mSleepTurns = _turns;
     }
+    return true;
 }
 
 bool Character::consumeSleep()
@@ -581,6 +590,10 @@ bool Character::consumeSleep()
     if (mSleepTurns > 0)
     {
         mSleepTurns--;
+        if (mSleepTurns == 0)
+        {
+            mRecoveryGuard = RECOVERY_GUARD_TURNS;
+        }
         return true;
     }
     return false;
@@ -615,6 +628,7 @@ void Character::clearStatusConditions()
     mPoisonTurns = 0;
     mAilment = STATUS_AILMENT::NONE;
     mSpeedBoostTurns = 0;
+    mRecoveryGuard = 0;
 }
 
 int Character::applyDirectDamage(int _amount, bool _flash)
