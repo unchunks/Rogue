@@ -2,103 +2,122 @@
 
 #include <array>
 
+#include "Render3D/CreatureTools.h"
+
 namespace
 {
-using Role = PartRole;
-using ModelPtr = std::shared_ptr<VoxelModel>;
-
-float sq(float _v) { return _v * _v; }
-
-float ellipse(const Vec3& _p, const Vec3& _c, const Vec3& _r)
-{
-    return sq((_p.x - _c.x) / _r.x) + sq((_p.y - _c.y) / _r.y) + sq((_p.z - _c.z) / _r.z);
-}
-
-int cellHash(const Vec3& _p, uint32_t _seed)
-{
-    return static_cast<int>(hash3(static_cast<int>(std::floor(_p.x * 2.0f)), static_cast<int>(std::floor(_p.y * 2.0f)), static_cast<int>(std::floor(_p.z * 2.0f)), _seed) & 0xFFFF);
-}
-
-/// @brief 折れ線に沿って太さの変わる管を描く
-void tube(ModelBuilder& _b, const std::vector<Vec3>& _pts, float _r0, float _r1, Mat _m)
-{
-    const float n = static_cast<float>(_pts.size() - 1);
-    for (size_t i = 0; i + 1 < _pts.size(); ++i)
-    {
-        _b.limb(_pts[i], _pts[i + 1], lerp(_r0, _r1, i / n), lerp(_r0, _r1, (i + 1) / n), _m);
-    }
-}
-
-// 左右対称の目
-void eyes(ModelBuilder& _b, float _x, float _y, float _zMin, float _rx, float _ry, Mat _m)
-{
-    _b.paint({-_x - _rx - 1, _y - _ry - 1, _zMin}, {_x + _rx + 1, _y + _ry + 1, 14.0f}, [=](Vec3 p, Mat m) {
-        return m != 0 && sq((std::fabs(p.x) - _x) / _rx) + sq((p.y - _y) / _ry) <= 1.0f ? static_cast<int>(_m) : 0;
-    });
-}
+using namespace creature;
 
 // ---------------------------------------------------------------- 主人公
+/// @brief 灯守。灯籠の屋根の形をした帽子をかぶり、灯の杖を持つ
 ModelPtr makeHero()
 {
-    const Mat navy = modelMat(0x26336E, 0.0f, 0.12f), fold = modelMat(0x3A4C9A, 0.0f, 0.12f), inner = modelMat(0x14161F);
-    const Mat bone = modelMat(0xF4F1E4, 0.0f, 0.3f), shade = modelMat(0xCFCBC4, 0.0f, 0.2f);
-    const Mat scarf = modelMat(0xE0442E), scarfDark = modelMat(0xA82A26), brass = modelMat(0xB98A3C, 0.0f, 0.6f);
-    const Mat glowMat = modelMat(0xFFC85A, 5.0f);
+    const Mat teal = modelMat(0x1E5560, 0.0f, 0.12f), fold = modelMat(0x2F7480, 0.0f, 0.12f), gold = modelMat(0xE0A84A, 0.1f, 0.7f);
+    const Mat ink = modelMat(0x14161F), cream = modelMat(0xF1E8C4), boot = modelMat(0x6B4A2E);
+    const Mat skin = modelMat(0xF3D2B0), hair = modelMat(0xCBD8F0, 0.0f, 0.25f), blush = modelMat(0xF08A8A), shine = modelMat(0xFFFFFF, 0.8f);
+    const Mat scarf = modelMat(0xE86A2C), scarfDark = modelMat(0xA8421E), roof = modelMat(0x16343E, 0.0f, 0.3f), roofLight = modelMat(0x2A5A66, 0.0f, 0.3f);
+    const Mat glowMat = modelMat(0xFFC85A, 5.0f), hot = modelMat(0xFFD86A, 6.5f), flame = modelMat(0xFF7A1C, 4.5f);
 
     ModelBuilder b("hero");
-    b.part(Role::LEG_L, {-1.7f, 3.0f, 0.0f}).box({-2.7f, 0.0f, -1.0f}, {-0.7f, 3.0f, 1.2f}, inner);
-    b.part(Role::LEG_R, {1.7f, 3.0f, 0.0f}).box({0.7f, 0.0f, -1.0f}, {2.7f, 3.0f, 1.2f}, inner);
-    b.part(Role::CLOAK, {0.0f, 9.5f, 0.0f}).fill({-7, 1, -7}, {7, 11, 7}, [&](Vec3 p) {
-        const float a = std::atan2(p.x, p.z);
-        const float t = clamp01((p.y - 1.0f) / 9.5f);
-        const float r = lerp(5.7f, 2.7f, std::pow(t, 0.8f)) + 0.35f * std::sin(a * 7.0f) * (1.0f - t);
-        const float d = std::sqrt(p.x * p.x + p.z * p.z * 1.15f);
-        const float hem = 1.2f + 1.0f * std::fabs(std::sin(a * 3.5f + 0.6f));
-        if (d > r || p.y < hem)
+    for (const float s : {-1.0f, 1.0f})
+    {
+        b.part(s < 0 ? Role::LEG_L : Role::LEG_R, {1.8f * s, 3.4f, 0.0f}).box({1.8f * s - 1.2f, 0.0f, -1.1f}, {1.8f * s + 1.2f, 3.6f, 1.6f}, boot);
+        b.box({1.8f * s - 1.3f, 2.8f, -1.2f}, {1.8f * s + 1.3f, 3.6f, 1.5f}, cream);
+    }
+    // すそに灯の模様が入った外套
+    b.part(Role::CLOAK, {0.0f, 9.5f, 0.0f}).fill({-7, 2, -7}, {7, 11, 7}, [&](Vec3 p) {
+        const float a = std::atan2(p.x, p.z), t = clamp01((p.y - 2.0f) / 8.4f);
+        const float r = lerp(5.6f, 2.9f, std::pow(t, 0.85f)) + 0.30f * std::sin(a * 6.0f) * (1.0f - t);
+        const float d = std::sqrt(p.x * p.x + p.z * p.z * 1.12f);
+        if (d > r || p.y < 2.2f)
         {
             return 0;
         }
-        if (std::fabs(a) < 0.30f * (1.2f - t) && d > r - 1.4f)
+        if (std::fabs(a) < 0.42f * (1.15f - t))
         {
-            return static_cast<int>(inner); // 前の合わせ目
+            return static_cast<int>(d > r - 1.2f ? cream : ink); // 前の合わせ目からのぞく上着
         }
-        return static_cast<int>(std::sin(a * 7.0f) > 0.35f ? fold : navy);
+        const float wave = 3.2f + 0.8f * std::fabs(std::sin(a * 4.0f));
+        if (p.y < wave)
+        {
+            return static_cast<int>(gold);
+        }
+        return static_cast<int>(std::sin(a * 6.0f) > 0.4f ? fold : teal);
     });
-    b.part(Role::HEAD, {0.0f, 10.0f, 0.0f}).fill({-6, 8, -6}, {6, 19, 6}, [&](Vec3 p) {
-        const float w = p.y < 12.5f ? lerp(3.4f, 4.8f, clamp01((p.y - 9.6f) / 2.9f)) : 4.8f;
-        return p.y > 9.6f && ellipse(p, {0, 13.6f, 0.2f}, {w, 4.4f, 4.2f}) <= 1.0f ? static_cast<int>(p.y < 11.0f || p.z < -2.6f ? shade : bone) : 0;
-    });
-    eyes(b, 2.0f, 13.0f, 1.8f, 1.25f, 1.9f, inner);
-    for (const float s : {-1.0f, 1.0f})
-    {
-        tube(b, {{2.7f * s, 16.4f, 0}, {4.9f * s, 18.6f, -0.2f}, {5.3f * s, 21.6f, -0.3f}, {3.7f * s, 24.4f, 0}}, 1.35f, 0.55f, bone);
-    }
-    // えり巻き
-    b.fill({-5, 8.4f, -5}, {5, 10.8f, 5}, [&](Vec3 p) {
-        const float d = std::sqrt(p.x * p.x + p.z * p.z);
-        return d < 3.9f + 0.4f * std::sin(p.y * 2.0f) && d > 1.5f && p.y > 8.7f && p.y < 10.5f ? static_cast<int>(p.y < 9.4f ? scarfDark : scarf) : 0;
-    });
-    b.part(Role::TAIL, {-1.6f, 9.6f, -3.2f}).fill({-4, 1, -8}, {1, 11, -2}, [&](Vec3 p) {
-        const float t = (9.8f - p.y) / 7.4f;
+    b.box({-0.8f, 7.6f, 2.4f}, {0.8f, 9.0f, 4.0f}, gold); // 留め具
+    b.part(Role::TAIL, {-2.0f, 9.6f, -2.8f}).fill({-5, 1, -9}, {1, 11, -2}, [&](Vec3 p) {
+        const float t = (9.8f - p.y) / 7.6f;
         if (t < 0.0f || t > 1.0f)
         {
             return 0;
         }
-        const float cz = -3.3f - t * 2.6f;
-        return std::fabs(p.x + 1.6f) < 1.5f - t * 0.3f && std::fabs(p.z - cz) < 0.55f ? static_cast<int>(t > 0.8f ? scarfDark : scarf) : 0;
+        const float cz = -3.0f - t * 3.2f;
+        return std::fabs(p.x + 2.0f + t * 0.6f) < 1.5f - t * 0.2f && std::fabs(p.z - cz) < 0.6f ? static_cast<int>(static_cast<int>(t * 7.0f) % 3 == 2 ? cream : t > 0.85f ? scarfDark : scarf) : 0;
     });
-    // 手に提げたランタン
-    b.part(Role::ARM_R, {4.0f, 8.4f, 0.6f}).limb({3.6f, 8.2f, 0.4f}, {5.4f, 7.4f, 2.4f}, 1.0f, 0.8f, inner);
-    b.box({4.4f, 6.2f, 1.4f}, {6.6f, 6.6f, 3.6f}, brass).box({4.4f, 2.8f, 1.4f}, {6.6f, 3.2f, 3.6f}, brass);
-    b.box({4.8f, 3.3f, 1.8f}, {6.2f, 6.1f, 3.2f}, glowMat);
-    for (const float x : {4.45f, 6.45f})
-    {
-        for (const float z : {1.45f, 3.45f})
+    // 顔と、耳にかかる髪
+    b.part(Role::HEAD, {0.0f, 10.0f, 0.0f}).fill({-6, 8, -6}, {6, 18, 6}, [&](Vec3 p) {
+        const float hairE = ellipse(p, {0, 13.0f, -0.3f}, {4.5f, 4.1f, 4.2f});
+        const bool face = p.z > 1.3f && std::fabs(p.x) < 3.4f && p.y < 14.4f + 0.7f * std::fabs(std::sin(p.x * 1.3f));
+        if (ellipse(p, {0, 12.6f, 0.3f}, {4.0f, 3.5f, 3.9f}) <= 1.0f && face)
         {
-            b.box({x - 0.1f, 3.0f, z - 0.1f}, {x + 0.4f, 6.4f, z + 0.4f}, brass);
+            return static_cast<int>(skin);
         }
+        return hairE <= 1.0f && (p.y > 10.4f || p.z < 0.5f) ? static_cast<int>(hair) : 0;
+    });
+    eyes(b, 1.75f, 12.2f, 1.8f, 0.85f, 1.35f, ink);
+    b.paint({-4, 12.5f, 1.8f}, {4, 13.0f, 8}, [&](Vec3 p, Mat m) { return m == ink && std::fabs(std::fabs(p.x) - 1.5f) < 0.3f ? static_cast<int>(shine) : 0; });
+    eyes(b, 2.8f, 11.0f, 1.8f, 0.6f, 0.4f, blush);
+    b.fill({-5, 8.6f, -5}, {5, 11.0f, 5}, [&](Vec3 p) { // えり巻き
+        const float d = std::sqrt(p.x * p.x + p.z * p.z);
+        return d < 4.1f + 0.3f * std::sin(p.y * 2.0f) && d > 1.5f && p.y < 10.6f ? static_cast<int>(p.y < 9.5f ? scarfDark : scarf) : 0;
+    });
+    // 灯籠の屋根の帽子。角がそり返り、てっぺんに小さな火がともる
+    b.fill({-8, 14, -8}, {8, 23, 8}, [&](Vec3 p) {
+        const float ax = std::fabs(p.x), az = std::fabs(p.z), edge = std::max(ax, az), corner = std::min(ax, az);
+        const float base = 14.7f + corner * corner * 0.030f;
+        const float t = (p.y - base) / 5.6f;
+        if (t < 0.0f || t > 1.0f)
+        {
+            return 0;
+        }
+        const float half = 0.9f + 6.0f * std::pow(1.0f - t, 1.7f);
+        if (edge > half || (t < 0.55f && edge < half - 2.2f && p.y < base + 1.0f))
+        {
+            return 0;
+        }
+        if (t < 0.10f || std::fabs(ax - az) < 0.55f)
+        {
+            return static_cast<int>(gold);
+        }
+        return static_cast<int>(static_cast<int>(edge * 1.0f + 20.0f) % 2 == 0 ? roof : roofLight);
+    });
+    b.box({-1.1f, 19.8f, -1.1f}, {1.1f, 20.8f, 1.1f}, gold);
+    for (const float s : {-1.0f, 1.0f})
+    {
+        b.box({5.4f * s - 0.3f, 12.4f, 5.2f}, {5.4f * s + 0.3f, 15.4f, 5.8f}, scarfDark).ellipsoid({5.4f * s, 12.4f, 5.5f}, {0.8f, 0.9f, 0.8f}, glowMat); // 房飾り
     }
-    b.box({5.3f, 6.6f, 2.3f}, {5.7f, 7.6f, 2.7f}, brass);
+    b.part(Role::FLAME, {0, 20.8f, 0}).fill({-2, 20, -2}, {2, 26, 2}, [&](Vec3 p) {
+        const float t = (p.y - 20.9f) / 4.0f, d = std::sqrt(p.x * p.x + p.z * p.z);
+        const float r = 1.7f * std::sin(clamp01(t * 0.8f + 0.25f) * PI_F);
+        return t >= 0.0f && t <= 1.0f && d < r ? static_cast<int>(d < r * 0.5f && t < 0.6f ? hot : flame) : 0;
+    });
+    // 灯をつるした杖
+    b.part(Role::ARM_R, {4.0f, 8.4f, 0.6f}).limb({3.4f, 8.2f, 0.4f}, {6.2f, 8.0f, 1.8f}, 1.15f, 0.9f, fold).ellipsoid({6.4f, 8.0f, 2.0f}, {1.0f, 1.0f, 1.0f}, skin);
+    b.limb({6.4f, 0.6f, 1.6f}, {6.4f, 18.4f, 2.2f}, 0.5f, 0.5f, boot);
+    tube(b, {{6.4f, 18.4f, 2.2f}, {6.4f, 19.6f, 3.4f}, {6.4f, 18.8f, 5.0f}}, 0.5f, 0.4f, gold);
+    b.box({6.2f, 16.6f, 4.8f}, {6.6f, 18.6f, 5.2f}, gold);
+    b.fill({4, 11, 2.6f}, {9, 17, 7.4f}, [&](Vec3 p) {
+        const float ax = std::fabs(p.x - 6.4f), az = std::fabs(p.z - 5.0f), e = std::max(ax, az);
+        if (p.y > 15.4f)
+        {
+            return e < 2.1f - (p.y - 15.4f) * 1.2f ? static_cast<int>(gold) : 0;
+        }
+        if (p.y < 12.2f)
+        {
+            return p.y > 11.4f && e < 1.7f ? static_cast<int>(gold) : 0;
+        }
+        return e < 1.5f ? static_cast<int>(ax > 1.0f && az > 1.0f ? gold : glowMat) : 0;
+    });
     return b.build();
 }
 
@@ -418,43 +437,6 @@ ModelPtr makeBall()
 }
 
 // ---------------------------------------------------------------- 仲間
-struct BeastColors
-{
-    Mat fur;
-    Mat belly;
-    Mat foot;
-    Mat eye;
-};
-
-/// @brief 四つ足の共通の体（胴・足4本・頭の土台）
-void beastBody(ModelBuilder& _b, const BeastColors& _c, float _len, float _girth, float _legH)
-{
-    int i = 0;
-    for (const float z : {_len * 0.55f, -_len * 0.55f})
-    {
-        for (const float s : {-1.0f, 1.0f})
-        {
-            const float x = (_girth - 1.2f) * s;
-            _b.part(s < 0 ? Role::LEG_L : Role::LEG_R, {x, _legH, z}, (i++ % 3 == 0 ? 0.0f : PI_F));
-            _b.limb({x, _legH + 0.5f, z}, {x, 0.9f, z + 0.3f}, 1.35f, 1.2f, _c.fur).box({x - 1.2f, 0.0f, z - 1.0f}, {x + 1.2f, 1.2f, z + 1.8f}, _c.foot);
-        }
-    }
-    const float cy = _legH + _girth * 0.7f;
-    _b.part(Role::BODY, {0, _legH, 0}).fill({-_girth - 1, _legH - 2, -_len - 1}, {_girth + 1, cy + _girth + 1, _len + 1}, [=](Vec3 p) {
-        const float e = ellipse(p, {0, cy, 0}, {_girth, _girth * 0.95f, _len});
-        return e <= 1.0f ? static_cast<int>(p.y < cy - _girth * 0.35f ? _c.belly : _c.fur) : 0;
-    });
-}
-
-void beastFace(ModelBuilder& _b, const Vec3& _c, float _eyeX, float _eyeY, Mat _eye, Mat _nose, Mat _shine)
-{
-    eyes(_b, _eyeX, _eyeY, _c.z + 1.0f, 0.85f, 1.3f, _eye);
-    _b.paint({-_eyeX - 2, _eyeY, _c.z + 1}, {_eyeX + 2, _eyeY + 1.6f, 14}, [=](Vec3 p, Mat m) {
-        return m == _eye && p.y > _eyeY + 0.3f && std::fabs(std::fabs(p.x) - _eyeX - 0.1f) < 0.45f ? static_cast<int>(_shine) : 0;
-    });
-    _b.box({-0.7f, _eyeY - 2.3f, _c.z + 3.2f}, {0.7f, _eyeY - 1.4f, _c.z + 5.4f}, _nose);
-}
-
 ModelPtr makeLeafFawn()
 {
     const Mat green = modelMat(0x7CB85A), cream = modelMat(0xF1E8C4), bark = modelMat(0x7A5634), leaf = modelMat(0x3E9A46, 0, 0.1f, MAT_LEAF);
@@ -524,32 +506,39 @@ ModelPtr makeEmberPanda()
 
 ModelPtr makeOtter()
 {
-    const Mat blue = modelMat(0x4E96D8, 0, 0.35f), pale = modelMat(0xE4F4FA), deep = modelMat(0x2A5CA8), ink = modelMat(0x14161F), shine = modelMat(0xFFFFFF, 0.8f);
-    const Mat shell = modelMat(0xFFB27A, 0.2f, 0.6f), drop = modelMat(0x7CE8FF, 1.6f, 0.8f);
+    // 川守りのかわうそ。藍のはっぴを着て、首に小さな鐘をさげている
+    const Mat fur = modelMat(0x8A6248, 0, 0.35f), pale = modelMat(0xE8D2B0), deep = modelMat(0x5E4034), ink = modelMat(0x14161F), shine = modelMat(0xFFFFFF, 0.8f);
+    const Mat coat = modelMat(0x2C5C9A, 0, 0.12f), hem = modelMat(0xE4F4FA), bell = modelMat(0xFFD24A, 0.9f, 0.95f), cord = modelMat(0xD84A3A);
     ModelBuilder b("otter");
     b.part(Role::LEG_L, {-2.2f, 2.6f, 0}).ellipsoid({-2.4f, 1.0f, 1.0f}, {1.7f, 1.2f, 2.4f}, deep);
     b.part(Role::LEG_R, {2.2f, 2.6f, 0}, PI_F).ellipsoid({2.4f, 1.0f, 1.0f}, {1.7f, 1.2f, 2.4f}, deep);
     b.part(Role::BODY, {0, 2, 0}).fill({-6, 1, -6}, {6, 12, 6}, [&](Vec3 p) {
-        const float e = ellipse(p, {0, 6.2f, 0}, {3.9f, 5.2f, 3.5f});
-        return e <= 1.0f ? static_cast<int>(p.z > 1.0f && std::fabs(p.x) < 2.6f ? pale : blue) : 0;
+        const float e = ellipse(p, {0, 6.2f, 0}, {4.0f, 5.2f, 3.6f});
+        if (e > 1.0f) { return 0; }
+        const float ax = std::fabs(p.x), open = 0.5f + (10.0f - p.y) * 0.16f; // 前を合わせたはっぴ
+        if (p.y < 3.0f) { return static_cast<int>(fur); }
+        if (p.z > 0.6f && ax < open) { return static_cast<int>(pale); }
+        if ((p.z > 0.6f && ax < open + 0.9f) || p.y < 3.8f) { return static_cast<int>(hem); }
+        return static_cast<int>(coat);
     });
-    b.fill({-2, 5, 2.4f}, {2, 8.4f, 5.2f}, [&](Vec3 p) { // お腹に抱えた貝
-        const float d = std::sqrt(p.x * p.x + sq(p.y - 6.4f));
-        return d < 1.8f && p.z > 2.8f && p.z < 4.6f ? static_cast<int>(shell) : 0;
+    b.fill({-3, 7, -4}, {3, 11, 5}, [&](Vec3 p) { return std::fabs(p.y - 9.6f - p.z * -0.10f) < 0.45f && std::fabs(std::sqrt(sq(p.x) + sq(p.z)) - 2.8f) < 0.6f ? static_cast<int>(cord) : 0; });
+    b.fill({-2, 6, 2.4f}, {2, 10, 5.6f}, [&](Vec3 p) { // 首の鐘
+        const float t = (9.0f - p.y) / 2.4f, d = std::sqrt(sq(p.x) + sq(p.z - 4.0f));
+        return t > 0 && t < 1 && d < 0.8f + t * 0.8f ? static_cast<int>(t > 0.82f && d < 0.7f ? ink : bell) : 0;
     });
-    b.part(Role::ARM_L, {-3.2f, 8.4f, 0.8f}).limb({-3.2f, 8.4f, 0.8f}, {-1.8f, 6.0f, 3.9f}, 1.15f, 0.9f, blue);
-    b.part(Role::ARM_R, {3.2f, 8.4f, 0.8f}).limb({3.2f, 8.4f, 0.8f}, {1.8f, 6.0f, 3.9f}, 1.15f, 0.9f, blue);
-    b.part(Role::HEAD, {0, 10.4f, 0}).ellipsoid({0, 13.4f, 0.4f}, {4.4f, 3.7f, 3.9f}, blue).ellipsoid({0, 12.2f, 3.2f}, {2.5f, 1.7f, 1.8f}, pale);
+    b.part(Role::ARM_L, {-3.2f, 8.4f, 0.8f}).limb({-3.4f, 8.4f, 0.4f}, {-4.0f, 5.8f, 2.4f}, 1.35f, 1.2f, coat).limb({-4.0f, 5.4f, 2.6f}, {-3.8f, 4.8f, 3.0f}, 0.9f, 0.9f, fur);
+    b.part(Role::ARM_R, {3.2f, 8.4f, 0.8f}).limb({3.4f, 8.4f, 0.4f}, {4.0f, 5.8f, 2.4f}, 1.35f, 1.2f, coat).limb({4.0f, 5.4f, 2.6f}, {3.8f, 4.8f, 3.0f}, 0.9f, 0.9f, fur);
+    b.part(Role::HEAD, {0, 10.4f, 0}).ellipsoid({0, 13.4f, 0.4f}, {4.4f, 3.4f, 3.9f}, fur).ellipsoid({0, 12.1f, 3.2f}, {2.7f, 1.6f, 1.8f}, pale);
     beastFace(b, {0, 13, 0.2f}, 2.4f, 14.0f, ink, ink, shine);
-    b.ellipsoid({-3.8f, 16.0f, 0}, {1.3f, 1.3f, 1.0f}, deep).ellipsoid({3.8f, 16.0f, 0}, {1.3f, 1.3f, 1.0f}, deep);
-    b.fill({-1.4f, 16, -2}, {1.4f, 21, 2}, [&](Vec3 p) { // しずくのとさか
-        const float t = (p.y - 16.6f) / 3.6f;
-        return t >= 0 && t <= 1 && std::sqrt(p.x * p.x + p.z * p.z) < 1.35f * std::sqrt(1.0f - t) ? static_cast<int>(drop) : 0;
+    b.ellipsoid({-3.7f, 15.4f, 0}, {1.0f, 1.0f, 0.8f}, deep).ellipsoid({3.7f, 15.4f, 0}, {1.0f, 1.0f, 0.8f}, deep);
+    b.fill({-6, 14, -5}, {6, 20, 6}, [&](Vec3 p) { // ひたいの鉢巻
+        const float e = ellipse(p, {0, 13.4f, 0.4f}, {4.8f, 3.8f, 4.3f});
+        if (e <= 1.0f && std::fabs(p.y - 15.6f) < 0.6f) { return static_cast<int>(hem); }
+        return std::fabs(p.x - 3.2f - (p.y - 16.0f) * 0.8f) < 0.6f && p.y > 15.6f && p.y < 18.2f && std::fabs(p.z - 1.0f) < 0.6f ? static_cast<int>(hem) : 0;
     });
-    b.part(Role::TAIL, {0, 3, -2.8f}).fill({-4, 0, -12}, {4, 5, -2}, [&](Vec3 p) {
-        const float t = (-2.4f - p.z) / 9.0f;
-        return t >= 0 && t <= 1 && std::fabs(p.x) < 1.6f + 1.5f * std::sin(t * PI_F * 0.8f) && std::fabs(p.y - 2.4f + t * 0.9f) < 0.95f - t * 0.3f
-            ? static_cast<int>(t > 0.72f ? deep : blue) : 0;
+    b.part(Role::TAIL, {0, 3, -2.8f}).fill({-4, 0, -13}, {4, 5, -2}, [&](Vec3 p) {
+        const float t = (-2.4f - p.z) / 9.6f;
+        return t >= 0 && t <= 1 && std::fabs(p.x) < 1.7f * (1.0f - t * 0.55f) && std::fabs(p.y - 2.4f + t * 0.9f) < 1.05f - t * 0.4f ? static_cast<int>(t > 0.72f ? deep : fur) : 0;
     });
     return b.build();
 }
@@ -608,35 +597,48 @@ ModelPtr makeThunderOwl()
 
 ModelPtr makeCottonHare()
 {
-    const Mat brown = modelMat(0xB97C48), dark = modelMat(0x7A5634), cream = modelMat(0xFFF2C8), pink = modelMat(0xF08A8A), ink = modelMat(0x14161F), shine = modelMat(0xFFFFFF, 0.8f);
-    const Mat star = modelMat(0xFFD27A, 3.2f);
+    // 綿毛うさぎ。耳はたんぽぽの葉、しっぽは大きな綿毛
+    const Mat fur = modelMat(0xECE6F4), belly = modelMat(0xFFFFFF), paw = modelMat(0xB8A8D0), ink = modelMat(0x3A2A5A), nose = modelMat(0xC87AA0), shine = modelMat(0xFFFFFF, 0.8f);
+    const Mat leaf = modelMat(0x7CB04A, 0, 0.1f, MAT_LEAF), vein = modelMat(0xB8DC7A, 0, 0.1f, MAT_LEAF), petal = modelMat(0xFFD23A, 0.5f), down = modelMat(0xF6FAFF, 0.5f), seed = modelMat(0x9A7A5A), scarf = modelMat(0x4AA8B4, 0, 0.12f);
     ModelBuilder b("hare");
-    beastBody(b, {brown, cream, dark, ink}, 4.6f, 3.4f, 3.0f);
-    b.part(Role::HEAD, {0, 7, 3}).ellipsoid({0, 11.4f, 4.4f}, {4.2f, 3.8f, 3.6f}, brown).ellipsoid({0, 10.2f, 6.9f}, {2.1f, 1.5f, 1.6f}, cream);
-    beastFace(b, {0, 11, 4.2f}, 2.2f, 12.0f, ink, pink, shine);
-    b.fill({-6, 4, -1}, {6, 10, 8}, [&](Vec3 p) { // 綿毛のえり
-        const float n = valueNoise(p.x * 1.1f + 9, p.y * 1.1f + 9, p.z * 1.1f + 9, 3);
-        return ellipse(p, {0, 7.4f, 3.4f}, {4.6f, 2.8f, 3.9f}) <= 0.72f + n * 0.5f ? static_cast<int>(cream) : 0;
-    });
+    beastBody(b, {fur, belly, paw, ink}, 4.6f, 3.4f, 3.0f);
+    b.part(Role::HEAD, {0, 7, 3}).ellipsoid({0, 11.4f, 4.4f}, {4.2f, 3.8f, 3.6f}, fur).ellipsoid({0, 10.2f, 6.9f}, {2.1f, 1.5f, 1.6f}, belly);
+    beastFace(b, {0, 11, 4.2f}, 2.2f, 12.0f, ink, nose, shine);
+    for (int k = 0; k < 6; ++k) // ひたいの花
+    {
+        const float a = k * PI_F / 3.0f;
+        b.ellipsoid({std::cos(a) * 1.2f, 15.2f + std::sin(a) * 0.4f, 6.0f + std::sin(a) * 1.0f}, {0.8f, 0.6f, 0.8f}, petal);
+    }
     for (const float s : {-1.0f, 1.0f})
     {
-        b.part(s < 0 ? Role::TENTACLE : Role::TENTACLE, {2.0f * s, 14.4f, 3.6f}, s * 0.6f);
-        tube(b, {{2.0f * s, 14.2f, 3.8f}, {3.0f * s, 18.0f, 3.0f}, {4.6f * s, 21.6f, 1.6f}}, 1.5f, 1.0f, brown);
-        tube(b, {{2.1f * s, 15.6f, 4.8f}, {3.1f * s, 18.2f, 4.0f}, {4.4f * s, 20.8f, 2.6f}}, 0.7f, 0.5f, pink);
-        b.ellipsoid({4.7f * s, 22.0f, 1.4f}, {1.1f, 1.1f, 1.1f}, dark);
+        b.part(Role::TENTACLE, {2.0f * s, 14.0f, 3.4f}, s * 0.6f).fill({s < 0 ? -10.0f : 0.4f, 13, -5}, {s < 0 ? -0.4f : 10.0f, 25, 6}, [&, s](Vec3 p) { // ぎざぎざの葉の耳
+            const float t = (p.y - 13.6f) / 10.0f;
+            if (t < 0 || t > 1) { return 0; }
+            const float cx = (2.0f + t * t * 4.6f) * s, cz = 3.2f - t * 3.0f, w = 2.0f * std::sin(clamp01(t * 0.92f + 0.12f) * PI_F) * (0.72f + 0.28f * std::fmod(t * 5.0f, 1.0f)) + 0.3f;
+            if (std::fabs(p.x - cx) > w || std::fabs(p.z - cz) > 0.7f) { return 0; }
+            return static_cast<int>(std::fabs(p.x - cx) < 0.4f ? vein : leaf);
+        });
     }
-    b.part(Role::TAIL, {0, 6, -4.4f}).fill({-4, 3, -10}, {4, 12, -3}, [&](Vec3 p) {
-        const float n = valueNoise(p.x + 5, p.y + 5, p.z + 5, 8);
-        return ellipse(p, {0, 7.4f, -6.0f}, {2.9f, 3.1f, 2.7f}) <= 0.75f + n * 0.5f ? static_cast<int>(cream) : 0;
+    b.part(Role::CLOAK, {0, 8, 2}).fill({-5, 5, -2}, {5, 10, 8}, [&](Vec3 p) { // 風よけの襟巻き
+        const float d = std::sqrt(sq(p.x / 3.9f) + sq((p.z - 3.2f) / 3.4f));
+        return std::fabs(p.y - 7.9f + (p.z - 3.2f) * 0.14f) < 0.9f && d < 1.08f && d > 0.72f ? static_cast<int>(scarf) : 0;
     });
-    b.ellipsoid({0, 7.6f, 7.2f}, {0.9f, 0.9f, 0.7f}, star); // えりの星飾り
+    b.limb({2.6f, 7.6f, 0.6f}, {4.4f, 6.4f, -3.0f}, 0.9f, 0.6f, scarf);
+    b.part(Role::TAIL, {0, 7, -4.4f}).limb({0, 6.4f, -4.4f}, {0, 9.0f, -7.0f}, 0.5f, 0.5f, leaf).fill({-7, 4, -15}, {7, 17, -3}, [&](Vec3 p) { // 綿毛の玉
+        const Vec3 q = p - Vec3(0, 10.4f, -8.4f);
+        const float d = length(q);
+        if (d < 1.0f) { return static_cast<int>(seed); }
+        const float az = std::atan2(q.x, q.z), el = std::asin(std::clamp(q.y / std::max(d, 0.01f), -1.0f, 1.0f));
+        const bool spoke = std::fabs(std::sin(az * 4.0f)) * std::cos(el) < 0.34f || std::fabs(std::sin(el * 5.0f)) < 0.22f;
+        return d < 4.9f && (d > 3.7f ? hash3(static_cast<int>(p.x * 2.0f) + 64, static_cast<int>(p.y * 2.0f) + 64, static_cast<int>(p.z * 2.0f) + 64, 17) % 5 != 0 : spoke) ? static_cast<int>(down) : 0;
+    });
     return b.build();
 }
 
-// ---------------------------------------------------------------- 救助対象
+// ---------------------------------------------------------------- 迷い子
 ModelPtr makeRescue()
 {
-    const Mat coat = modelMat(0xE8B23C), coatDark = modelMat(0xB07A24), skin = modelMat(0xE9C9A4), ink = modelMat(0x14161F), bone = modelMat(0xF4F1E4, 0.0f, 0.3f);
+    const Mat coat = modelMat(0x7A9A58), coatDark = modelMat(0x4E6A3A), skin = modelMat(0xE9C9A4), ink = modelMat(0x14161F);
     const Mat wood = modelMat(0x6B4A2E), red = modelMat(0xE8302A), lamp = modelMat(0xFF5A4A, 5.0f), blush = modelMat(0xF08A8A);
     ModelBuilder b("rescue");
     b.part(Role::BODY, {0, 0, 0}).fill({-6, 0, -6}, {6, 9, 7}, [&](Vec3 p) { // 座り込んだ体
@@ -648,7 +650,7 @@ ModelPtr makeRescue()
         return p.y < 1.9f && std::fabs(std::fabs(p.x) - 2.4f) < 1.2f && p.z > 0 && p.z < 6.4f ? static_cast<int>(p.z > 4.8f ? wood : coatDark) : 0;
     });
     b.part(Role::HEAD, {0, 7.4f, 0}).ellipsoid({0, 10.6f, 0.4f}, {4.0f, 3.7f, 3.7f}, skin);
-    b.fill({-7, 9, -6}, {7, 17, 7}, [&](Vec3 p) { // 探検帽
+    b.fill({-7, 9, -6}, {7, 17, 7}, [&](Vec3 p) { // 旅の帽子
         const float d = std::sqrt(p.x * p.x + sq(p.z - 0.2f));
         if (p.y > 11.8f && p.y < 12.8f && d < 5.9f)
         {
@@ -658,7 +660,7 @@ ModelPtr makeRescue()
     });
     eyes(b, 1.7f, 10.4f, 1.5f, 0.6f, 0.9f, ink);
     eyes(b, 2.8f, 9.2f, 1.5f, 0.7f, 0.5f, blush);
-    b.part(Role::ARM_R, {4.0f, 6, 1}).limb({3.8f, 6, 1}, {6.2f, 7.6f, 2.0f}, 1.3f, 1.0f, coat); // 救難信号の旗
+    b.part(Role::ARM_R, {4.0f, 6, 1}).limb({3.8f, 6, 1}, {6.2f, 7.6f, 2.0f}, 1.3f, 1.0f, coat); // 灯の印の旗
     b.limb({6.4f, 1.0f, 2.0f}, {6.4f, 19.0f, 2.0f}, 0.5f, 0.5f, wood).ellipsoid({6.4f, 19.6f, 2.0f}, {1.1f, 1.1f, 1.1f}, lamp);
     b.fill({6.6f, 13, 1.6f}, {13, 18.6f, 2.6f}, [&](Vec3 p) {
         const float wave = std::sin(p.x * 0.9f) * 0.6f;
@@ -667,18 +669,24 @@ ModelPtr makeRescue()
             return 0;
         }
         const float x = p.x - 9.6f, y = p.y - 15.8f - wave;
-        return static_cast<int>((std::fabs(x) < 0.6f && std::fabs(y) < 1.6f) || (std::fabs(y) < 0.6f && std::fabs(x) < 1.6f) ? red : bone);
+        const bool drop = sq(x / (1.1f - 0.35f * y)) + sq(y / 1.5f) < 1.0f; // しずく形の灯
+        return static_cast<int>(drop ? lamp : std::fabs(y) > 1.8f ? coat : red);
     });
     return b.build();
 }
 
-// ---------------------------------------------------------------- アイテム
+// ---------------------------------------------------------------- 道具
 struct ItemLook
 {
     uint32_t color;
     int shape; // 0:薬瓶 1:木の実 2:りんご 3:種 4:玉 5:トゲ 6:コイン
     float size;
 };
+
+int cellHash2(const Vec3& _p)
+{
+    return static_cast<int>(hash3(static_cast<int>(_p.x * 2.0f) + 64, 3, static_cast<int>(_p.z * 2.0f) + 64, 17) & 0xFFFF);
+}
 
 ItemLook itemLook(ITEM_TYPE _type)
 {
@@ -687,19 +695,27 @@ ItemLook itemLook(ITEM_TYPE _type)
     case ITEM_HEAL_SMALL: return {0x6CF08A, 0, 0.85f};
     case ITEM_HEAL_MEDIUM: return {0x5AC8FF, 0, 1.0f};
     case ITEM_HEAL_LARGE: return {0xFF7AD8, 0, 1.2f};
-    case ITEM_ORAN_BERRY: return {0x4A7CFF, 1, 1.0f};
-    case ITEM_SITRUS_BERRY: return {0xFFD23A, 1, 1.15f};
-    case ITEM_APPLE: return {0xF04438, 2, 0.95f};
-    case ITEM_BIG_APPLE: return {0xFF6A3A, 2, 1.3f};
-    case ITEM_REVIVER_SEED: return {0xFFE27A, 3, 1.15f};
-    case ITEM_BLAST_SEED: return {0xFF5A2A, 3, 1.0f};
-    case ITEM_QUICK_SEED: return {0x5AF0E0, 3, 1.0f};
-    case ITEM_WARP_ORB: return {0xB06AFF, 4, 1.0f};
-    case ITEM_SLUMBER_ORB: return {0x6A8CFF, 4, 1.0f};
-    case ITEM_ESCAPE_ORB: return {0x6CF0A0, 4, 1.0f};
-    case ITEM_PETRIFY_ORB: return {0xE8C85A, 4, 1.0f};
-    case ITEM_IRON_THORN: return {0xC4D0E4, 5, 1.0f};
-    case ITEM_POKE_COIN: return {0xFFD23A, 6, 1.0f};
+    case ITEM_FIREFLY_BERRY: return {0x4A7CFF, 1, 1.0f};
+    case ITEM_AMBER_PLUM: return {0xFFD23A, 1, 1.15f};
+    case ITEM_LAMP_OIL: return {0xF04438, 2, 0.95f};
+    case ITEM_FINE_LAMP_OIL: return {0xFF6A3A, 2, 1.3f};
+    case ITEM_LIFE_EMBER: return {0xFFE27A, 3, 1.15f};
+    case ITEM_FIRECRACKER: return {0xFF5A2A, 3, 1.0f};
+    case ITEM_SWIFT_CANDY: return {0x5AF0E0, 3, 1.0f};
+    case ITEM_LEAP_MIRROR: return {0xB06AFF, 4, 1.0f};
+    case ITEM_LULLABY_BOX: return {0x6A8CFF, 4, 1.0f};
+    case ITEM_HOMING_THREAD: return {0x6CF0A0, 4, 1.0f};
+    case ITEM_HUSH_BELL: return {0xE8C85A, 4, 1.0f};
+    case ITEM_FEATHER_DART: return {0xC4D0E4, 5, 1.0f};
+    case ITEM_LUK_COIN: return {0xFFD23A, 6, 1.0f};
+    case ITEM_ICE_BALL: return {0x9AE4FF, 7, 1.0f};
+    case ITEM_STAR_CHART: return {0x5A7AFF, 8, 1.0f};
+    case ITEM_POWER_TEA: return {0xFF6A4A, 9, 1.0f};
+    case ITEM_GUARD_TEA: return {0x5AB4FF, 9, 1.0f};
+    case ITEM_CLEAR_WATER: return {0xA8F4FF, 0, 0.95f};
+    case ITEM_WIND_SPRING: return {0xE8B048, 10, 1.0f};
+    case ITEM_PARTY_STEW: return {0xFF9A4A, 11, 1.0f};
+    case ITEM_CALLING_WHISTLE: return {0x8AF07A, 12, 1.0f};
     default: return {0xFFFFFF, 4, 1.0f};
     }
 }
@@ -771,6 +787,60 @@ ModelPtr makeItem(ITEM_TYPE _type)
         }
         b.ellipsoid({0, 2.4f, 0}, {2.3f, 1.2f, 2.3f}, dark);
     }
+    else if (look.shape == 7) // 氷玉: 角ばった氷のかたまり
+    {
+        const Mat ice = modelMat(look.color, 1.6f, 0.95f), frost = modelMat(0xF4FCFF, 1.0f, 0.8f);
+        b.fill({-5, 0, -5}, {5, 11, 5}, [&](Vec3 p) {
+            const Vec3 q = p - Vec3(0, 5, 0);
+            const float d = std::max({std::fabs(q.x), std::fabs(q.y), std::fabs(q.z)}) * 0.55f + (std::fabs(q.x) + std::fabs(q.y) + std::fabs(q.z)) * 0.34f;
+            return d < 4.0f ? static_cast<int>(std::fabs(q.x + q.y * 0.5f) < 0.4f || std::fabs(q.z - q.y * 0.6f) < 0.4f ? frost : ice) : 0;
+        });
+    }
+    else if (look.shape == 8) // 星図: 巻物
+    {
+        const Mat paper = modelMat(0xE8D8B0, 0.1f), ink = modelMat(look.color, 1.6f), star = modelMat(0xFFF0B0, 3.4f);
+        b.fill({-5, 0, -2}, {5, 10, 2}, [&](Vec3 p) {
+            const float x = p.x, y = p.y - 5.0f;
+            for (const float s : {-1.0f, 1.0f}) { if (sq(y - s * 3.9f) + sq(p.z) < 1.4f) { return static_cast<int>(std::fabs(x) > 3.9f ? brass : paper); } }
+            if (std::fabs(x) > 3.6f || std::fabs(y) > 3.8f || std::fabs(p.z) > 0.6f) { return 0; }
+            const bool dot = sq(x + 2.0f) + sq(y - 1.4f) < 0.7f || sq(x - 0.4f) + sq(y + 0.2f) < 0.7f || sq(x - 2.2f) + sq(y - 1.8f) < 0.7f || sq(x - 1.6f) + sq(y + 2.0f) < 0.7f;
+            return static_cast<int>(dot ? star : ink);
+        });
+    }
+    else if (look.shape == 9) // お茶: 湯のみと湯気
+    {
+        const Mat cup = modelMat(look.color, 0.2f, 0.7f), band = modelMat(0xF4E8D0), tea = modelMat(0x9AC04A, 1.0f, 0.8f), steam = modelMat(0xE4F0F4, 0.8f);
+        b.fill({-5, 0, -5}, {5, 11, 5}, [&](Vec3 p) {
+            const float d = std::sqrt(p.x * p.x + p.z * p.z), r = 2.7f + p.y * 0.16f;
+            if (p.y < 6.4f && d < r) { return static_cast<int>(p.y > 5.4f && d < r - 0.9f ? tea : p.y > 3.0f && p.y < 4.2f ? band : cup); }
+            return p.y > 7.0f && sq(p.x - std::sin(p.y * 1.4f) * 0.9f) + sq(p.z) < 0.5f ? static_cast<int>(steam) : 0;
+        });
+    }
+    else if (look.shape == 10) // ぜんまいの鍵
+    {
+        const Mat gold = modelMat(look.color, 0.4f, 0.95f);
+        b.limb({0, 0.8f, 0}, {0, 5.6f, 0}, 0.9f, 0.9f, gold).box({-0.6f, 0.6f, 0}, {2.0f, 2.0f, 0.8f}, gold);
+        b.fill({-5, 4, -1}, {5, 12, 1}, [&](Vec3 p) {
+            const float dl = std::sqrt(sq(std::fabs(p.x) - 2.3f) + sq(p.y - 7.6f));
+            return dl < 2.4f && dl > 1.0f && std::fabs(p.z) < 0.8f ? static_cast<int>(gold) : 0;
+        });
+    }
+    else if (look.shape == 11) // 鍋
+    {
+        const Mat iron = modelMat(0x3E3A48, 0, 0.7f), soup = modelMat(look.color, 1.4f, 0.8f), veg = modelMat(0x7ACB5A, 0.4f), steam = modelMat(0xE4F0F4, 0.8f);
+        b.fill({-6, 0, -6}, {6, 11, 6}, [&](Vec3 p) {
+            const float d = std::sqrt(p.x * p.x + p.z * p.z);
+            if (p.y < 5.4f && d < 4.4f && ellipse(p, {0, 4.6f, 0}, {4.6f, 4.4f, 4.6f}) < 1.0f) { return static_cast<int>(p.y > 4.4f && d < 3.6f ? (cellHash2(p) % 5 == 0 ? veg : soup) : iron); }
+            if (p.y > 3.6f && p.y < 4.8f && std::fabs(p.x) > 4.0f && std::fabs(p.x) < 5.6f && std::fabs(p.z) < 1.0f) { return static_cast<int>(brass); }
+            return p.y > 6.4f && p.y < 10.5f && sq(std::fabs(p.x) - 1.4f - std::sin(p.y * 1.3f) * 0.5f) + sq(p.z) < 0.45f ? static_cast<int>(steam) : 0;
+        });
+    }
+    else if (look.shape == 12) // 笛とひも
+    {
+        const Mat body = modelMat(look.color, 0.6f, 0.7f), cord = modelMat(0xD84A4A);
+        b.limb({-3.4f, 3.2f, 0}, {3.6f, 6.4f, 0}, 1.5f, 1.2f, body).box({-0.6f, 5.6f, -0.6f}, {0.8f, 7.0f, 0.8f}, modelMat(0x2A2436));
+        b.ellipsoid({3.8f, 6.5f, 0}, {1.0f, 1.0f, 1.0f}, brass).limb({-3.6f, 3.4f, 0}, {-4.4f, 8.0f, 0}, 0.4f, 0.4f, cord).limb({-4.4f, 8.0f, 0}, {-1.6f, 9.4f, 0}, 0.4f, 0.4f, cord);
+    }
     else
     {
         const Mat gold = modelMat(look.color, 0.8f, 0.95f);
@@ -795,6 +865,9 @@ uint32_t trapColor(TRAP_TYPE _type)
     case TRAP_SLEEP: return 0x5A8CFF;
     case TRAP_WARP: return 0x3CF5D8;
     case TRAP_BLAST: return 0xFF5A2A;
+    case TRAP_OIL_LEAK: return 0xE8A02A;
+    case TRAP_SKILL_SEAL: return 0xFF5AC0;
+    case TRAP_WEB: return 0xC8D8F4;
     default: return 0xFF2A5A;
     }
 }
@@ -818,9 +891,24 @@ ModelPtr makeTrap(TRAP_TYPE _type)
         }
         const bool ring = std::fabs(d - 6.0f) < 0.45f || std::fabs(d - 2.6f) < 0.4f;
         const bool ray = d > 2.6f && d < 6.0f && std::fabs(std::sin(a * spokes * 0.5f)) * d < 0.5f;
+        if (_type == TRAP_WEB) // くもの巣
+        {
+            const float sag = std::fabs(std::remainder(a, PI_F / 4.0f)) * 0.9f;
+            const bool thread = std::fabs(std::remainder(a, PI_F / 4.0f)) * d < 0.42f || std::fabs(std::remainder(d + sag * d * 0.35f, 2.2f)) < 0.34f;
+            return static_cast<int>(thread ? glowMat : rim);
+        }
+        if (_type == TRAP_OIL_LEAK) // しずくの印と、にじんだ油
+        {
+            const float w = 2.6f * std::sqrt(clamp01((3.4f - p.z) / 3.0f)) * clamp01((p.z + 3.8f) / 4.0f);
+            return static_cast<int>(std::fabs(p.x) < w || std::fabs(d - 6.0f) < 0.45f ? glowMat : cellHash2(p) % 4 == 0 ? rim : plate);
+        }
+        if (_type == TRAP_SKILL_SEAL) // ばつ印
+        {
+            return static_cast<int>(std::fabs(d - 6.0f) < 0.45f || (d < 5.0f && (std::fabs(p.x - p.z) < 1.0f || std::fabs(p.x + p.z) < 1.0f)) ? glowMat : plate);
+        }
         return static_cast<int>(ring || ray || d < 0.9f ? glowMat : plate);
     });
-    if (_type == TRAP_BLAST || _type == TRAP_MONSTER)
+    if (_type == TRAP_BLAST || _type == TRAP_SHADOW)
     {
         const Mat spike = modelMat(0x9AA2B4, 0, 0.75f);
         for (int i = 0; i < 4; ++i)
@@ -832,35 +920,55 @@ ModelPtr makeTrap(TRAP_TYPE _type)
     return b.build();
 }
 
+/// @brief 灯守隊の紋章。のぼる朝日の輪のなかに灯籠
 ModelPtr makeEmblem()
 {
-    const Mat gold = modelMat(0xFFD23A, 0.8f, 0.95f), brass = modelMat(0xB98A3C, 0.0f, 0.6f), gem = modelMat(0x5AC8FF, 3.4f, 0.9f), silver = modelMat(0xCBD8F0, 0.2f, 0.9f), dark = modelMat(0x93A6D0, 0.15f, 0.9f);
+    const Mat gold = modelMat(0xFFD23A, 0.8f, 0.95f), brass = modelMat(0xB98A3C, 0.0f, 0.6f), lamp = modelMat(0xFFC85A, 5.0f), hot = modelMat(0xFFF2C8, 6.0f);
+    const Mat ray = modelMat(0xFF9A4A, 1.6f, 0.6f), night = modelMat(0x1E2C5A, 0.05f, 0.5f), wave = modelMat(0x2F7480, 0.0f, 0.12f), star = modelMat(0xFFFFFF, 0.8f);
     ModelBuilder b("emblem");
     b.model().floats = true;
-    b.part(Role::SPIN, {0, 12, 0}).fill({-20, 0, -3}, {20, 26, 3}, [&](Vec3 p) {
-        const float x = p.x, y = p.y - 12.0f, d = std::sqrt(x * x + y * y);
-        const float az = std::fabs(p.z);
-        if (d < 3.6f)
+    b.part(Role::SPIN, {0, 14, 0}).fill({-18, -3, -3}, {18, 31, 3}, [&](Vec3 p) {
+        const float x = p.x, y = p.y - 14.0f, d = std::sqrt(x * x + y * y), az = std::fabs(p.z), ax = std::fabs(x);
+        // 灯籠
+        if (y > 5.0f && y < 9.0f && ax < 5.8f * std::pow(1.0f - (y - 5.0f) / 4.6f, 0.8f) + 0.6f)
         {
-            return az < 2.6f - d * 0.3f ? static_cast<int>(gem) : 0;
+            return az < 2.4f ? static_cast<int>(gold) : 0;
         }
-        const float a = std::atan2(x, y);
-        const float seg = std::fabs(std::remainder(a, 2.0f * PI_F / 5.0f));
-        const float r = 10.8f * std::cos(PI_F * 0.4f) / std::cos(PI_F * 0.4f - seg * 1.0f + 0.0f) * 1.0f;
-        const float star = lerp(10.8f, 4.9f, clamp01(seg / (PI_F / 5.0f)));
-        (void)r;
-        if (d < star && az < 1.6f - d * 0.06f + 0.3f)
+        if (y > -4.6f && y <= 5.0f && ax < 4.0f)
         {
-            return static_cast<int>(d > star - 0.9f || d < 4.6f ? brass : gold);
+            const bool frame = ax > 3.0f || y > 4.2f || y < -3.8f || (ax < 0.4f && y > 1.6f);
+            const float fd = sq(x / 1.7f) + sq((y + 0.6f) / 2.6f);
+            return az < (frame ? 2.4f : 1.6f) ? static_cast<int>(frame ? brass : fd < 1.0f ? hot : lamp) : 0;
         }
-        const float ax = std::fabs(x); // 左右の翼
-        if (ax > 6.0f && ax < 18.5f && az < 0.9f)
+        if (y > -6.6f && y <= -4.6f && ax < 5.4f)
         {
-            const float top = 6.5f + (ax - 6.0f) * 0.25f - 3.0f, len = 3.0f + std::sin((ax - 6.0f) / 12.5f * PI_F) * 5.5f;
-            if (y < top && y > top - len)
+            return az < 2.4f ? static_cast<int>(gold) : 0;
+        }
+        // 夜空と水面の円盤
+        if (d < 11.0f)
+        {
+            if (az > 0.8f)
             {
-                return static_cast<int>(static_cast<int>(ax + y * 0.4f) % 3 == 0 ? dark : silver);
+                return 0;
             }
+            if (y < -6.0f + 0.7f * std::sin(x * 1.4f))
+            {
+                return static_cast<int>(wave);
+            }
+            return static_cast<int>(cellHash(p, 5) % 31 == 0 && az > 0.4f ? star : night);
+        }
+        if (d < 12.6f)
+        {
+            return az < 1.5f ? static_cast<int>(d > 12.0f ? brass : gold) : 0;
+        }
+        // 上半分にだけ広がる朝の光
+        const float a = std::atan2(x, y + 1.0f);
+        if (std::fabs(a) < 1.62f)
+        {
+            const float seg = std::fabs(std::remainder(a, PI_F / 6.0f)) / (PI_F / 12.0f);
+            const int index = static_cast<int>(std::lround(a / (PI_F / 6.0f)));
+            const float len = index % 2 == 0 ? 17.4f : 15.4f;
+            return d < lerp(len, 11.0f, seg * 1.15f) && az < 1.0f ? static_cast<int>(ray) : 0;
         }
         return 0;
     });
@@ -878,16 +986,23 @@ const VoxelModel& hero()
 
 const VoxelModel& enemy(ENEMY_TYPE _type)
 {
-    static const std::array<ModelPtr, ENEMY_TYPE_NUMBER> all = {
-        makeDeka(), makeGuri(), makeJelyf(), makeYummy(), makeCrystal(), makeSpider(), makeIron(), makeTatsu(), makeBall()};
-    return *all[static_cast<size_t>(std::clamp(static_cast<int>(_type), 0, ENEMY_TYPE_NUMBER - 1))];
+    static const std::vector<ModelPtr> all = []() {
+        std::vector<ModelPtr> list = {makeDeka(), makeGuri(), makeJelyf(), makeYummy(), makeCrystal(), makeSpider(), makeIron(), makeTatsu(), makeBall()};
+        for (const ModelPtr& m : creature::makeShadows()) { list.push_back(m); }
+        for (const ModelPtr& m : creature::makeBosses()) { list.push_back(m); }
+        return list;
+    }();
+    return *all[std::min(static_cast<size_t>(std::max(0, static_cast<int>(_type))), all.size() - 1)];
 }
 
 const VoxelModel& partner(PARTNER_SPECIES _species)
 {
-    static const std::array<ModelPtr, PARTNER_SPECIES_COUNT> all = {
-        makeLeafFawn(), makeEmberPanda(), makeOtter(), makeThunderOwl(), makeCottonHare()};
-    return *all[static_cast<size_t>(std::clamp(static_cast<int>(_species), 0, PARTNER_SPECIES_COUNT - 1))];
+    static const std::vector<ModelPtr> all = []() {
+        std::vector<ModelPtr> list = {makeLeafFawn(), makeEmberPanda(), makeOtter(), makeThunderOwl(), makeCottonHare()};
+        for (const ModelPtr& m : creature::makeCompanions()) { list.push_back(m); }
+        return list;
+    }();
+    return *all[std::min(static_cast<size_t>(std::max(0, static_cast<int>(_species))), all.size() - 1)];
 }
 
 const VoxelModel& rescueTarget()
