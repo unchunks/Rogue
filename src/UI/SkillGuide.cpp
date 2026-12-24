@@ -69,7 +69,8 @@ void SkillGuide::select(int _slot, const Player& _player)
 
 SkillGuide::Result SkillGuide::handleInput(const SDL_Event& _event, const Player& _player)
 {
-    if (!mOpen || _event.type != SDL_KEYDOWN)
+    // 開いたキーを押し続けても閉じないように、キーリピートは無視する
+    if (!mOpen || _event.type != SDL_KEYDOWN || _event.key.repeat != 0)
     {
         return {};
     }
