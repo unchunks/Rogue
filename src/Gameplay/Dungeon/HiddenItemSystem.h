@@ -43,6 +43,9 @@ public:
     );
 
     void Clear();
+
+    /// @brief すべての隠し道具を、通常の道具へ変える
+    void RevealAll(const RevealItemFunc& _onReveal);
     const std::vector<HiddenItemEntry>& GetHiddenItems() const { return mHiddenItems; }
 
 private:

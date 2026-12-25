@@ -36,6 +36,7 @@ void Player::reset()
     mSpecialCooldown = 0;
     mSkillCooldowns.fill(0);
     mEmberHeartUsed = false;
+    mFlameBoost = {};
     clearStatusConditions();
     mOil = mMaxOil;
 }

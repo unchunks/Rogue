@@ -8,6 +8,7 @@
 
 #include "AStar.h"
 #include "Character.h"
+#include "ChargeShape.h"
 #include "Const.h"
 #include "Enum.h"
 
@@ -29,6 +30,29 @@ struct EnemySpec
     SKILL_ID chargeSkill = SKILL_NONE;      // ボスの大技の見た目に使う灯技
 };
 
+/// @brief 名うての影が持つ特別な力
+enum class ELITE_TRAIT
+{
+    NONE,
+    HARD,       // 岩肌の
+    SWIFT,      // 疾風の
+    THORN,      // いばらの
+    VENOM,      // 毒まといの
+    SPARK,      // 雷まといの
+    KEEN,       // 千里眼の
+    REAPER,     // 灯狩りの
+    BLAZE,      // 燃えさかる
+    COUNT
+};
+
+struct EliteSpec
+{
+    ELITE_TRAIT trait = ELITE_TRAIT::NONE;
+    std::string title;
+    ABILITY_TYPE ability = ABILITY_NONE;
+    std::string warning;    // 現れたときの言葉
+};
+
 class Enemy : public Character
 {
 public:
@@ -39,6 +63,11 @@ public:
     /// @brief 種別ごとの定義を返す
     static const EnemySpec& GetSpec(ENEMY_TYPE _type);
     static bool IsBossType(ENEMY_TYPE _type) {return _type >= ENEMY_NORMAL_NUMBER && _type < ENEMY_TYPE_NUMBER;}
+
+    static const EliteSpec& GetEliteSpec(ELITE_TRAIT _trait);
+    /// @brief 名うての影にする。二つ名が付き、ほかの影より手ごわくなる
+    void promote(ELITE_TRAIT _trait);
+    bool isElite() const {return mElite != ELITE_TRAIT::NONE;}
 
     /// @brief 迷宮の深さに応じて能力を強化する（0 で変化なし）
     void applyThreat(int _level);
@@ -63,12 +92,18 @@ public:
     int getElapsedTurn() {return elapsedTurn;}
     ENEMY_TYPE getEnemyType() const {return enemy_type;}
     bool isBoss() const {return mIsBoss;}
-    bool canPursue() const {return GetSpec(enemy_type).pursues;}
+    bool canPursue() const {return isElite() || GetSpec(enemy_type).pursues;}
+    /// @brief 相手に気づく距離を増減する（夜模様による）
+    void setSightBonus(int _tiles) {mSightBonus = _tiles;}
 
     // ボスの大技（1ターン溜めてから周囲へ放つ）
     bool isCharging() const {return mIsCharging;}
     int getChargeTimer() const {return mChargeTimer;}
-    void setCharging(bool _charging) {mIsCharging = _charging; mChargeTimer = 0;}
+    void setCharging(bool _charging);
+    /// @brief 溜めている大技の形。HPが半分以下になると変わる
+    CHARGE_SHAPE getChargeShape() const {return mChargeShape;}
+    /// @brief 溜めている大技が、そのマスに届くか
+    bool chargeHits(Ivec2 _tile) const {return chargeShapeHits(mChargeShape, _tile - getDataPos());}
     void tickChargeTimer() {mChargeTimer++;}
 
     int ID = 0;
@@ -83,4 +118,8 @@ private:
     bool mIsBoss = false;
     bool mIsCharging = false;
     int mChargeTimer = 0;
+    int mChargeCount = 0;
+    CHARGE_SHAPE mChargeShape = CHARGE_SHAPE::SQUARE;
+    int mSightBonus = 0;
+    ELITE_TRAIT mElite = ELITE_TRAIT::NONE;
 };

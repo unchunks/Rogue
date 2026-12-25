@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "Gameplay/Dungeon/NightMood.h"
 #include "GenerateDungeon/Enum.h"
 #include "Render3D/Voxel.h"
 
@@ -48,4 +49,6 @@ DungeonTheme themeForRealm(REALM_TYPE _realm);
 const char* themeName(DungeonTheme _theme);
 Atmosphere themeAtmosphere(DungeonTheme _theme);
 std::shared_ptr<VoxelWorld> build(const DungeonPlan& _plan);
+/// @brief 夜模様に合わせて、霧や光の色を変える
+void applyMood(Atmosphere& _air, NIGHT_MOOD _mood);
 } // namespace dungeon3d

@@ -23,10 +23,15 @@ public:
 
     int GetTurnsSinceDecay() const { return mTurnsSinceDecay; }
 
+    /// @brief 油が減る速さ（%）。100 がふつう
+    void SetDrainPercent(int _percent) { mDrainPercent = _percent; }
+
 private:
     void syncWarningFlags(int _oil);
 
     int mTurnsSinceDecay = 0;
+    int mDrainPercent = 100;
+    int mDrainCarry = 0;    // 100 たまるごとに、減るまでの時間が1ターン進む
     bool mWarned20 = false;
     bool mWarned10 = false;
     bool mWarned0 = false;

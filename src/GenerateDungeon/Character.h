@@ -21,6 +21,16 @@ enum STATE {
     DEAD
 };
 
+/// @brief もらい火による戦いの力の上乗せ（%）
+struct FlameBoost
+{
+    int strike = 0;     // ふつうの攻撃
+    int skill = 0;      // 灯技
+    int guard = 0;      // 受けるダメージを減らす
+    int critical = 0;   // 会心の一撃の出やすさ
+    int brink = 0;      // HPが半分以下のとき
+};
+
 class Character
 {
 public:
@@ -61,6 +71,9 @@ public:
     void markEmberHeartUsed() { mEmberHeartUsed = true; }
     void resetFloorAbilityState() { mEmberHeartUsed = false; }
 
+    void setFlameBoost(const FlameBoost& _boost) { mFlameBoost = _boost; }
+    const FlameBoost& getFlameBoost() const { return mFlameBoost; }
+
     bool isStunned() const { return mStunnedTurns > 0; }
     int getStunnedTurns() const { return mStunnedTurns; }
     STATUS_AILMENT getAilment() const { return (mStunnedTurns > 0) ? mAilment : STATUS_AILMENT::NONE; }
@@ -80,6 +93,10 @@ public:
     int getSleepTurns() const { return mSleepTurns; }
     /// @brief ねむらせる。気質で防いだときと、灯守と仲間が踏みとどまったときは false
     bool applySleep(int _turns);
+    /// @brief 打たれるまで起きない、深いねむりか
+    bool isDeepAsleep() const { return mSleepTurns > DEEP_SLEEP_TURNS; }
+    /// @brief ねむりから覚ます
+    void wakeUp() { mSleepTurns = 0; }
     bool consumeSleep();
 
     bool isPoisoned() const { return mPoisonTurns > 0; }
@@ -194,4 +211,5 @@ protected:
     STATUS_AILMENT mAilment = STATUS_AILMENT::NONE;
     int mSpeedBoostTurns = 0;
     int mRecoveryGuard = 0; // 解けたあと、ねむりやしびれにかからない残りターン
+    FlameBoost mFlameBoost;
 };

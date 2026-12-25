@@ -28,11 +28,15 @@ public:
         int _floorNum,
         const CELL_TYPE _floor[FLOOR_H][FLOOR_W],
         const std::vector<Ivec2>& _forbiddenPositions,
-        const RandomPosFunc& _getRandomPos
+        const RandomPosFunc& _getRandomPos,
+        int _extra = 0
     );
 
     /// @brief 指定位置にワナを手動追加する（テスト用）
     void AddTrap(const Trap& _trap);
+
+    /// @brief すべてのワナを見えるようにする
+    void RevealAll();
 
     /// @brief 全ワナをクリアする
     void Clear();

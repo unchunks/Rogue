@@ -46,6 +46,15 @@ bool HiddenItemSystem::hasHiddenItemAt(Ivec2 _pos) const
     return false;
 }
 
+void HiddenItemSystem::RevealAll(const RevealItemFunc& _onReveal)
+{
+    for (const HiddenItemEntry& entry : mHiddenItems)
+    {
+        _onReveal(entry.type, entry.pos);
+    }
+    mHiddenItems.clear();
+}
+
 void HiddenItemSystem::InitFloor(
     int _floorNum,
     const CELL_TYPE _floor[FLOOR_H][FLOOR_W],

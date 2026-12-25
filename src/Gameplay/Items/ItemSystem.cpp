@@ -757,7 +757,8 @@ bool ItemSystem::TryDropEnemyItem(
     Ivec2 _pos,
     std::vector<Item>& _floorItems,
     const std::string& _enemyName,
-    EventBus* _eventBus)
+    EventBus* _eventBus,
+    int _bonusPercent)
 {
     if (_pos.x < 0 || _pos.y < 0 || hasItemAt(_pos, _floorItems))
     {
@@ -765,7 +766,7 @@ bool ItemSystem::TryDropEnemyItem(
     }
 
     const int chanceRoll = random_num(random_engine) % 100;
-    if (chanceRoll >= ENEMY_DROP_CHANCE_PERCENT)
+    if (chanceRoll >= ENEMY_DROP_CHANCE_PERCENT + _bonusPercent)
     {
         return false;
     }

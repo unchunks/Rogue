@@ -4,6 +4,7 @@
 #include <stdexcept>
 
 #include "AreaDivide.h"
+#include "Hall.h"
 #include "RRA.h"
 #include "Enum.h"
 
@@ -69,6 +70,15 @@ private:
     TGenerator mGenerator;
 };
 
+/// @brief 階の地形のつくり
+enum class FLOOR_LAYOUT
+{
+    PATHS,  // 石畳の道（部屋と通路）
+    CAVE,   // けもの道（入り組んだ洞窟）
+    HALL,   // 大きな広間
+    HOLLOW  // 小さな休み場
+};
+
 // 生成方式の生成責務を一箇所に集める Factory。
 // 新しい生成方式を追加するときは Dungeon 本体ではなくここを拡張する。
 class DungeonGenerationStrategyFactory
@@ -79,11 +89,27 @@ public:
         switch (scene)
         {
         case DUNGEON_AREA_DIVIDE:
-            return std::make_unique<DungeonGenerationStrategy<AreaDivide>>("AreaDivide");
+            return create(FLOOR_LAYOUT::PATHS);
         case DUNGEON_RRA:
-            return std::make_unique<DungeonGenerationStrategy<RRA>>("RRA");
+            return create(FLOOR_LAYOUT::CAVE);
         default:
             throw std::invalid_argument("Scene is not a dungeon generation scene");
+        }
+    }
+
+    static std::unique_ptr<IDungeonGenerationStrategy> create(FLOOR_LAYOUT layout)
+    {
+        switch (layout)
+        {
+        case FLOOR_LAYOUT::CAVE:
+            return std::make_unique<DungeonGenerationStrategy<RRA>>("RRA");
+        case FLOOR_LAYOUT::HALL:
+            return std::make_unique<DungeonGenerationStrategy<GreatHall>>("GreatHall");
+        case FLOOR_LAYOUT::HOLLOW:
+            return std::make_unique<DungeonGenerationStrategy<RestHollow>>("RestHollow");
+        case FLOOR_LAYOUT::PATHS:
+        default:
+            return std::make_unique<DungeonGenerationStrategy<AreaDivide>>("AreaDivide");
         }
     }
 };

@@ -443,7 +443,7 @@ void EffectSystem::SubscribeTo(EventBus& _bus)
     {
         mFloorTransition.active = true;
         mFloorTransition.label = "B" + std::to_string(evt.currentFloor) + "F";
-        mFloorTransition.subLabel = evt.isLastFloor ? "— 最下層 —" : "YOMOSHIBI";
+        mFloorTransition.subLabel = evt.isLastFloor ? "— 最下層 —" : evt.note.empty() ? "YOMOSHIBI" : "— " + evt.note + " —";
         mFloorTransition.startTime = SDL_GetTicks();
         mFloorTransition.fadeOutMs = (evt.currentFloor > 1) ? static_cast<Uint32>(FX_FLOOR_FADE_OUT_MS) : 0;
         mFloorTransition.holdMs = static_cast<Uint32>(FX_FLOOR_HOLD_MS);

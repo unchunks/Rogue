@@ -91,7 +91,8 @@ public:
         Ivec2 _pos,
         std::vector<Item>& _floorItems,
         const std::string& _enemyName,
-        EventBus* _eventBus = nullptr
+        EventBus* _eventBus = nullptr,
+        int _bonusPercent = 0
     );
 
     /// @brief 2座標が同じ部屋内にあるか判定する

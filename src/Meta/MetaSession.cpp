@@ -1,6 +1,7 @@
 #include "Meta/MetaSession.h"
 
 #include <algorithm>
+#include <random>
 
 #include "GenerateDungeon/Item.h"
 #include "Meta/SaveManager.h"
@@ -15,6 +16,7 @@ MetaSession::MetaSession()
     : mOffers(MissionBoard::getAvailableMissions())
     , mSelectedIndex(0)
     , mSavePath(SaveManager::getDefaultSavePath())
+    , mErrandSeed(std::random_device{}())
 {
 }
 
@@ -104,6 +106,18 @@ void MetaSession::applyProfileToPlayer(Player& _player) const
     {
         _player.setSkillSlot(slot, mProfile.getPlayerSkill(slot));
     }
+}
+
+Errand MetaSession::getErrand() const
+{
+    const unsigned roll = (mErrandSeed ^ (static_cast<unsigned>(mSelectedIndex) * 0x9E3779B9U)) * 0x85EBCA6BU;
+    return Errand::Create(getSelectedMission(), !mProfile.getActivePartnerIndices().empty(), roll >> 16);
+}
+
+void MetaSession::settleErrand(const Errand& _errand, bool _fulfilled)
+{
+    mErrandText = _errand.getText();
+    mErrandCoins = _fulfilled ? _errand.getReward() : 0;
 }
 
 std::vector<Partner> MetaSession::createActivePartners() const
@@ -234,6 +248,15 @@ void MetaSession::recordVictory(const Mission& _mission, int _floorReached, cons
     }
     mStoredOverflow.fill(0);
 
+    // ことづてを果たしていれば、お礼が上乗せされる
+    result.errandText = mErrandText;
+    result.errandCoins = mErrandCoins;
+    result.coinsEarned += mErrandCoins;
+    mProfile.setCoins(mProfile.getCoins() + mErrandCoins);
+    mErrandText.clear();
+    mErrandCoins = 0;
+    ++mErrandSeed;
+
     mLastResult = result;
     save();
 }
@@ -285,6 +308,7 @@ void MetaSession::recordDefeat(const Mission& _mission, int _floorReached, const
     }
 
     mStoredOverflow.fill(0);
+    ++mErrandSeed;
     mProfile.applyMissionDefeat(result);
     mLastResult = result;
     save();

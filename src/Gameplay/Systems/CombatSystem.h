@@ -38,6 +38,25 @@ public:
         return std::max(1, static_cast<int>(base * powerMultiplier));
     }
 
+    /// @brief もらい火による威力の上乗せと、受けるダメージの軽減
+    static int ApplyFlames(const Character& _attacker, const Character& _defender, int _damage, double _powerMultiplier)
+    {
+        const FlameBoost& flame = _attacker.getFlameBoost();
+        int percent = 100 + (_powerMultiplier == 1.0 ? flame.strike : flame.skill);
+        if (_attacker.getNowHP() * 2 <= _attacker.getMaxHP())
+        {
+            percent += flame.brink;
+        }
+        percent = percent * (100 - _defender.getFlameBoost().guard) / 100;
+        return std::max(1, _damage * percent / 100);
+    }
+
+    static bool RollFlameCrit(const Character& _attacker)
+    {
+        const int chance = _attacker.getFlameBoost().critical;
+        return chance > 0 && static_cast<int>(random_engine() % 100) < chance;
+    }
+
     static DamageResult ApplyDamageWithAbilities(
         Character& _attacker,
         Character& _defender,
@@ -52,7 +71,8 @@ public:
         std::uniform_real_distribution<double> variance(DAMAGE_VARIANCE_MIN, DAMAGE_VARIANCE_MAX);
         damage = std::max(1, static_cast<int>(damage * variance(random_engine)));
 
-        result.isCrit = _forceCrit || (_allowCrit && (_attacker.isCriticalHit() || AbilitySystem::RollBonusCrit(_attacker)));
+        // 深くねむっている相手への最初の一撃は、必ず会心になる
+        result.isCrit = _forceCrit || _defender.isDeepAsleep() || (_allowCrit && (_attacker.isCriticalHit() || AbilitySystem::RollBonusCrit(_attacker) || RollFlameCrit(_attacker)));
         if (result.isCrit)
         {
             const double critMult = AbilitySystem::GetCritMultiplier(_attacker);
@@ -62,6 +82,7 @@ public:
         damage = AbilitySystem::ApplyAttackerMultiplier(_attacker, damage, result.attackerAbilityTriggered, _eventBus, _powerMultiplier);
         damage = AbilitySystem::ApplyFinisher(_attacker, _defender, damage, _eventBus);
         damage = AbilitySystem::ApplyDefenderReduction(_defender, damage, result.defenderAbilityTriggered, _eventBus);
+        damage = ApplyFlames(_attacker, _defender, damage, _powerMultiplier);
 
         const int prevHp = _defender.getNowHP();
         if (AbilitySystem::TryEmberHeartSurvive(_defender, damage, _eventBus))

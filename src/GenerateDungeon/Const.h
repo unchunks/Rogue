@@ -19,6 +19,7 @@ constexpr int ENEMY_COUNT_MAX = 8;
 constexpr int ENEMY_COUNT_WITH_BOSS = 4;   // 主のいる階での上限
 // 倒した影の代わりが1体わくまでのターン数
 constexpr int ENEMY_REINFORCE_INTERVAL = 20;
+constexpr int ENDLESS_BOSS_INTERVAL = 5;    // 底なしの夜で主が現れる間隔
 // 影がわく場所を、灯守からこれだけ離す（マス）
 constexpr int ENEMY_SPAWN_DISTANCE = 8;
 // 敵の検知範囲
@@ -218,11 +219,11 @@ constexpr int BOSS_YONAKA_VIT  = 24;
 constexpr int BOSS_EXP         = 120;
 // ボスの大技: 1ターン溜めてから、周囲 N マスへ高威力の一撃を放つ
 constexpr int BOSS_CHARGE_INTERVAL = 4;
-constexpr int BOSS_CHARGE_RANGE = 2;
-constexpr double BOSS_CHARGE_MULTIPLIER = 1.7;
+constexpr int BOSS_CHARGE_RANGE = 3;         // 相手がこの距離まで近づくと溜めはじめる
+constexpr double BOSS_CHARGE_MULTIPLIER = 2.3;
 // 迷宮の深さによる影の強化（1段あたり%）
-constexpr int THREAT_HP_PERCENT = 12;
-constexpr int THREAT_STR_PERCENT = 7;
+constexpr int THREAT_HP_PERCENT = 15;
+constexpr int THREAT_STR_PERCENT = 9;
 constexpr int THREAT_VIT_PERCENT = 5;
 
 // =========================================================================
@@ -407,3 +408,59 @@ constexpr int UPGRADE_OIL_PER_LEVEL = 15;
 constexpr int UPGRADE_BAG_PER_LEVEL = 2;
 constexpr int UPGRADE_BOND_PERCENT_PER_LEVEL = 4;
 constexpr int MAX_MISSION_KINDS = 32;
+
+// =========================================================================
+// 夜模様・もらい火・寄り道・ことづて
+// =========================================================================
+constexpr int REST_FLOOR_MIN_FLOORS = 5;            // これより短い依頼には、灯だまりをはさまない
+constexpr int MOOD_FOG_SIGHT = 4;                   // 濃い霧の夜に、影の姿が見える距離
+constexpr int MOOD_FOG_FIND_BONUS = -1;             // 濃い霧の夜に、影が気づく距離の増減
+constexpr int MOOD_VOICES_FIND_BONUS = 1;           // 呼び声の夜に、影が気づく距離の増減
+constexpr int MOOD_TREASURE_ITEMS = 4;
+constexpr int MOOD_TREASURE_TRAPS = 3;
+constexpr int MOOD_HASTE_DRAIN_PERCENT = 200;
+constexpr int MOOD_SLUMBER_TURNS = 200;
+constexpr int DEEP_SLEEP_TURNS = 30;                // これより長いねむりは「深いねむり」。打たれると目を覚ます
+constexpr int MOOD_SLUMBER_WAKE_RANGE = 2;
+constexpr int MOOD_SLUMBER_WAKE_PERCENT = 12;
+
+constexpr int GIFT_CHOICES = 3;                     // もらい火を選ぶときに並ぶ数
+constexpr int FLAME_STRIKE_PERCENT = 25;
+constexpr int FLAME_SKILL_PERCENT = 20;
+constexpr int FLAME_VIGOR_PERCENT = 15;
+constexpr int FLAME_GUARD_PERCENT = 10;
+constexpr int FLAME_CRITICAL_PERCENT = 10;
+constexpr int FLAME_BRINK_PERCENT = 30;
+constexpr int FLAME_MEND_PERCENT = 6;
+constexpr int FLAME_HEARTH_PERCENT = 20;
+constexpr int FLAME_COMPANION_PERCENT = 15;
+constexpr int FLAME_THRIFT_PERCENT = 30;
+constexpr int FLAME_GLEAN_PERCENT = 20;
+
+constexpr int WAY_SITE_FIRST_PERCENT = 70;          // 寄り道の場所が1つある確率
+constexpr int WAY_SITE_SECOND_PERCENT = 25;         // さらに2つめがある確率
+constexpr int PEDDLER_GOODS = 3;
+constexpr int PEDDLER_PRICE_PERCENT = 60;           // よろず屋の値段に対する割合
+constexpr int SEALED_BOX_OIL = 25;
+constexpr int SHRINE_OIL = 40;
+constexpr int SHRINE_HP_PERCENT = 30;
+constexpr int SPRING_HEAL_PERCENT = 50;
+constexpr int OFFERING_COST = 30;
+
+constexpr int WAY_LAMP_COUNT = 5;                   // 1つの階にある道灯の数
+constexpr int WAY_LAMP_SPACING = 6;
+constexpr int WAY_LAMP_OIL = 3;                     // ともすと灯りが息をつき、油が少しもどる
+constexpr int WAY_LAMP_SIGHT = 4;                   // ともすと地図に書きこまれる広さ
+constexpr int WAY_LAMP_COIN = 15;                   // すべてともしたときのルク（階の深さぶん増える）
+
+constexpr int ELITE_BASE_PERCENT = 35;              // 名うての影が現れる確率（2階から）
+constexpr int ELITE_FLOOR_STEP_PERCENT = 5;
+constexpr int ELITE_MAX_PERCENT = 60;
+constexpr int ELITE_HP_PERCENT = 220;
+constexpr int ELITE_STR_PERCENT = 125;
+constexpr int ELITE_COIN = 40;
+
+constexpr int ERRAND_REWARD_BASE = 40;
+constexpr int ERRAND_REWARD_PER_FLOOR = 15;
+constexpr int ERRAND_REWARD_PER_THREAT = 8;
+constexpr int ERRAND_SWIFT_PERCENT = 40;            // のこす帰り火の割合

@@ -34,6 +34,11 @@ void renderResultPanel(SDL_Renderer* _renderer, bool _victory, float _seconds)
             {"獲得EXP", "+" + num(res.expEarned) + "  (Lv." + num(profile.getPlayerLevel()) + " " + num(profile.getPlayerExp()) + "/" + num(profile.getExpToNextLevel()) + ")", green},
         };
         if (res.dungeonCoinsFound > 0) { rows.insert(rows.begin() + 5, {"", "うち拾得 " + num(res.dungeonCoinsFound), sub}); }
+        if (!res.errandText.empty())
+        {
+            const bool kept = res.errandCoins > 0;
+            rows.push_back({"ことづて", kept ? "はたした  +" + num(res.errandCoins) + "ルク" : "はたせなかった", kept ? gold : sub});
+        }
         if (res.newBestDepth) { stars.push_back("最深記録を 更新した！ " + num(res.bestDepth) + "階"); }
         if (res.rankedUp) { stars.push_back("位が 上がった！ " + Profile::getRankName(res.oldRank) + " → " + Profile::getRankName(res.newRank)); }
         if (res.leveledUp) { stars.push_back("レベルアップ！ Lv." + num(res.oldLevel) + " → Lv." + num(res.newLevel)); }

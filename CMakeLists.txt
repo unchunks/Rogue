@@ -244,6 +244,7 @@ if(ROGUE_BUILD_TESTS)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/Meta/SaveManager.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/Meta/MissionBoard.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/Meta/MetaSession.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Dungeon/Errand.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Items/ItemInventory.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/Item.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/GenerateDungeon/Mission.cpp"
@@ -306,6 +307,7 @@ if(ROGUE_BUILD_TESTS)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/Meta/SaveManager.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/Meta/MissionBoard.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/Meta/MetaSession.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Dungeon/Errand.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/Player.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/Partner.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/Character.cpp"
@@ -342,6 +344,7 @@ if(ROGUE_BUILD_TESTS)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/Meta/SaveManager.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/Meta/MissionBoard.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/Meta/MetaSession.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Dungeon/Errand.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/Player.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/Partner.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/Character.cpp"
@@ -358,9 +361,43 @@ if(ROGUE_BUILD_TESTS)
     )
     add_test(NAME test_party COMMAND test_party)
 
+    add_executable(test_events
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_events.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Hall.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Generator.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/AreaDivide.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/RRA.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Dungeon/Errand.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Dungeon/GiftFlame.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Dungeon/NightMood.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Dungeon/WaySite.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Party/PartnerAIController.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Skills/AbilitySystem.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Skills/Skill.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Skills/SkillSystem.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Gameplay/Pathfinding/AStarFinder.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/AStar.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/GenerateDungeon/Mission.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Meta/MissionBoard.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Player.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Partner.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Character.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Enemy.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/Tile.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/LTexture.cpp"
+    )
+    rogue_enable_warnings(test_events)
+    target_include_directories(test_events
+        PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/include"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src"
+            "${CMAKE_CURRENT_SOURCE_DIR}"
+    )
+    add_test(NAME test_events COMMAND test_events)
+
     add_custom_target(run_tests
         COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure
-        DEPENDS test_player test_architecture test_meta test_gimmicks test_items test_party
+        DEPENDS test_player test_architecture test_meta test_gimmicks test_items test_party test_events
         USES_TERMINAL
     )
 

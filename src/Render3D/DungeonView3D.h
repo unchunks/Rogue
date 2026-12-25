@@ -11,7 +11,9 @@
 
 #include "Core/EventBus.h"
 #include "Core/GameEvents.h"
+#include "Gameplay/Dungeon/NightMood.h"
 #include "Gameplay/Dungeon/Trap.h"
+#include "Gameplay/Dungeon/WaySite.h"
 #include "GenerateDungeon/Const.h"
 #include "GenerateDungeon/Enemy.h"
 #include "GenerateDungeon/Item.h"
@@ -38,6 +40,8 @@ public:
         std::vector<Item>& items;
         std::vector<RescueTarget>& targets;
         const std::vector<Trap>& traps;
+        const std::vector<WaySite>& sites;
+        const std::vector<WayLamp>& lamps;
     };
 
     void SubscribeTo(EventBus& _bus);
@@ -74,6 +78,9 @@ public:
     void reset();
     /// @brief この階の地図をすべて明かす（星図）
     void revealAll();
+    /// @brief 場所のわかっているマスを、地図に書きこむ
+    void markKnown(Ivec2 _tile, int _reach = 1);
+    void setMood(NIGHT_MOOD _mood) { mMood = _mood; }
 
 private:
     enum class Kind { HERO, PARTNER, ENEMY };
@@ -103,7 +110,10 @@ private:
         bool dead = false;
         bool boss = false;
         float ring = 0.0f;       // 足元の輪の大きさ
+        bool elite = false;        // 名うての影
         bool charging = false;     // 大技を溜めている
+        CHARGE_SHAPE shape = CHARGE_SHAPE::SQUARE; // その大技の形
+        float veil = 0.0f;         // 霧に隠れている度合い
         bool ghost = false;        // 倒れる演出のために残した分身
         bool asleep = false, stunned = false, poisoned = false, fast = false;
         float seed = 0.0f;
@@ -158,6 +168,10 @@ private:
     struct Target { Ivec2 tile; std::string name; PARTNER_SPECIES species; };
     std::vector<Target> mTargets;
     std::vector<Trap> mTraps;
+    std::vector<WaySite> mSites;
+    struct Lamp { Ivec2 tile; bool lit; float glow; };
+    std::vector<Lamp> mLamps;
+    NIGHT_MOOD mMood = MOOD_CALM;
     std::vector<Ivec2> mStairs;
     std::vector<DungeonPlan::RoomRect> mRooms;
     std::array<std::array<uint8_t, FLOOR_W>, FLOOR_H> mCells{};

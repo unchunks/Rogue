@@ -5,6 +5,10 @@
 
 #include <SDL.h>
 
+#include "Gameplay/Dungeon/Errand.h"
+#include "Gameplay/Dungeon/GiftFlame.h"
+#include "Gameplay/Dungeon/NightMood.h"
+#include "Gameplay/Dungeon/WaySite.h"
 #include "GenerateDungeon/Mission.h"
 #include "GenerateDungeon/Partner.h"
 #include "GenerateDungeon/Player.h"
@@ -25,11 +29,17 @@ public:
         int bagUsed = 0;
         int bagMax = 0;
         bool mapOpen = false;
+        NIGHT_MOOD mood = MOOD_CALM;
+        const GiftFlames& flames;
+        const Errand& errand;
+        const std::vector<WayLamp>& lamps;
     };
 
     /// @brief 階層に着いたときの見出しを出す
     void startBanner() { mBannerStart = SDL_GetTicks(); }
     void render(SDL_Renderer* _renderer, const State& _state, DungeonView3D& _view);
+    /// @brief もらい火の一覧を、画面の右はしに並べる（2D表示とも共通）
+    static void renderFlames(SDL_Renderer* _renderer, const GiftFlames& _flames, int _top);
 
 private:
     void renderParty(SDL_Renderer* _renderer, const State& _state) const;

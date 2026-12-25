@@ -106,13 +106,17 @@ Dungeon::Dungeon()
     // 敵撃破時の道具ドロップを購読
     mEventBus.Subscribe<EnemyDefeatedEvent>([this](const EnemyDefeatedEvent& evt)
     {
-        ItemSystem::TryDropEnemyItem(floor_num, Ivec2(evt.tileX, evt.tileY), mItems, evt.enemyName, &mEventBus);
+        ItemSystem::TryDropEnemyItem(floor_num, Ivec2(evt.tileX, evt.tileY), mItems, evt.enemyName, &mEventBus, mFlames.level(FLAME_GLEAN) * FLAME_GLEAN_PERCENT);
+        onShadowDefeated(evt);
         MetaSession::Instance().noteEnemyDefeated(evt.type);
         if (Enemy::IsBossType(evt.type))
         {
             mMission.markBossDefeated();
         }
     });
+    // ことづての進み具合を数える
+    mEventBus.Subscribe<TrapTriggeredEvent>([this](const TrapTriggeredEvent&) { mErrand.note(ERRAND_CAREFUL); });
+    mEventBus.Subscribe<PartnerFaintedEvent>([this](const PartnerFaintedEvent&) { mErrand.note(ERRAND_TOGETHER); });
     mEffectSystem.SetPlayerPosGetter([this]()
     {
         return player.getDataPos();
@@ -190,6 +194,7 @@ void Dungeon::OnEnter()
     mPendingRecruits.clear();
     MetaSession::Instance().loadStorageToInventory(mItemInventory);
     mCollectedCoins = 0;
+    mErrand = MetaSession::Instance().getErrand();
     mItemMenu.close();
     mSkillGuide.close();
     mFaceOnly = false;
@@ -226,7 +231,7 @@ void Dungeon::Input(SDL_Event event)
         return;
     }
     // 画面を閉じたキーを押し続けてもターンが進まないように、画面で押したキーは離すまで使わない
-    const bool menuOpen = mItemMenu.isOpen() || mSkillGuide.isOpen();
+    const bool menuOpen = mItemMenu.isOpen() || mSkillGuide.isOpen() || mChoice.isOpen();
     if (event.type == SDL_KEYDOWN && menuOpen)
     {
         mMenuKey = pressedKey;
@@ -252,6 +257,22 @@ void Dungeon::Input(SDL_Event event)
 
     if (!in_dungeon || go_next_floor)
     {
+        return;
+    }
+
+    // もらい火や、寄り道の場所での選択
+    if (mChoice.isOpen())
+    {
+        const int picked = mChoice.handleInput(event);
+        if (picked >= 0)
+        {
+            resolveChoice(picked);
+        }
+        else if (picked == ChoiceMenu::CANCEL)
+        {
+            mChoiceKind = ChoiceKind::NONE;
+            mPendingSite = -1; // もう一度踏み入れるまで、開きなおさない
+        }
         return;
     }
 
@@ -552,6 +573,7 @@ void Dungeon::Update()
     }
 
     player.setCamera(camera);
+    openPendingChoice();
 
     if (use3D)
     {
@@ -605,6 +627,7 @@ void Dungeon::Update()
             return;
         }
         log.addText("迷い子は みんな見つかった！ 宿へ帰ろう！");
+        finishErrand();
         MetaSession::Instance().recordVictory(mMission, floor_num, mItemInventory, mCollectedCoins, mPendingRecruits);
         gLastResult = "見つけた迷い子 " + std::to_string(mMission.getRescuedCount()) + " / " + std::to_string(mMission.getTurnCount()) + " ターン";
         quit();
@@ -697,7 +720,7 @@ void Dungeon::stepTurn()
 
 DungeonView3D::Source Dungeon::viewSource()
 {
-    return {floor, player, mPartners, enemies, mItems, mRescueTargets, mTrapSystem.GetTraps()};
+    return {floor, player, mPartners, enemies, mItems, mRescueTargets, mTrapSystem.GetTraps(), mWaySites, mWayLamps};
 }
 
 DungeonPlan Dungeon::floorPlan() const
@@ -724,6 +747,7 @@ const std::shared_ptr<VoxelWorld>& Dungeon::floorWorld(const DungeonPlan& _plan)
     if (!mFloorWorld)
     {
         mFloorWorld = dungeon3d::build(_plan);
+        dungeon3d::applyMood(mFloorWorld->atmosphere, mMood);
     }
     return mFloorWorld;
 }
@@ -732,13 +756,15 @@ void Dungeon::loadView()
 {
     const DungeonPlan plan = floorPlan();
     mView.loadFloor(viewSource(), plan, floorWorld(plan));
+    mView.setMood(mMood);
+    markKnownPlaces();
     mHud.startBanner();
     mHasBufferedInput = false;
 }
 
 void Dungeon::continueInput()
 {
-    if (mOutcomeTimer >= 0.0f || mView.isBusy() || mItemMenu.isOpen() || mSkillGuide.isOpen() || mTurnSystem.GetPhase() != TurnPhase::PLAYER_INPUT)
+    if (mOutcomeTimer >= 0.0f || mView.isBusy() || mItemMenu.isOpen() || mSkillGuide.isOpen() || mChoice.isOpen() || mTurnSystem.GetPhase() != TurnPhase::PLAYER_INPUT)
     {
         return;
     }
@@ -840,11 +866,16 @@ void Dungeon::Output()
             mCollectedCoins,
             mItemInventory.getUsedCapacity(),
             mItemInventory.getCapacity(),
-            mMapOpen
+            mMapOpen,
+            mMood,
+            mFlames,
+            mErrand,
+            mWayLamps
         };
         mHud.render(gRenderer, state, mView);
         mSkillGuide.render(gRenderer, player, countAimedFoes());
         mItemMenu.render(gRenderer, mItemInventory);
+        mChoice.render(gRenderer);
         mEffectSystem.RenderOverlay(gRenderer, true);
         return;
     }
@@ -878,11 +909,11 @@ void Dungeon::Output()
         const Ivec2 center = e.getDataPos();
         SDL_SetRenderDrawBlendMode(gRenderer, SDL_BLENDMODE_BLEND);
         SDL_SetRenderDrawColor(gRenderer, 255, 50, 40, static_cast<Uint8>(90 + 40 * std::sin(SDL_GetTicks() * 0.009)));
-        for (int y = std::max(0, center.y - BOSS_CHARGE_RANGE); y <= std::min(FLOOR_H - 1, center.y + BOSS_CHARGE_RANGE); ++y)
+        for (int y = std::max(0, center.y - CHARGE_SHAPE_REACH); y <= std::min(FLOOR_H - 1, center.y + CHARGE_SHAPE_REACH); ++y)
         {
-            for (int x = std::max(0, center.x - BOSS_CHARGE_RANGE); x <= std::min(FLOOR_W - 1, center.x + BOSS_CHARGE_RANGE); ++x)
+            for (int x = std::max(0, center.x - CHARGE_SHAPE_REACH); x <= std::min(FLOOR_W - 1, center.x + CHARGE_SHAPE_REACH); ++x)
             {
-                if (floor[y][x] >= FLOOR)
+                if (floor[y][x] >= FLOOR && e.chargeHits(Ivec2(x, y)))
                 {
                     const SDL_Rect mark = {x * TILE_W - renderCamera.x + 4, y * TILE_H - renderCamera.y + 4, TILE_W - 8, TILE_H - 8};
                     SDL_RenderFillRect(gRenderer, &mark);
@@ -916,6 +947,7 @@ void Dungeon::Output()
         }
     };
     for (const auto& item : mItems) { itemShade(item.getPos()); }
+    renderWaySites(renderCamera);
     for (const auto& target : mRescueTargets) { if (!target.isRescued()) { itemShade(target.getPos()); } }
 
     // 床の模様に埋もれないよう、足元に影と役の色の輪を敷く
@@ -941,7 +973,7 @@ void Dungeon::Output()
     };
     footMark(player, FigureRole::HERO);
     for (const auto& partner : mPartners) { footMark(partner, FigureRole::PARTNER); }
-    for (const auto& e : enemies) { footMark(e, FigureRole::ENEMY); }
+    for (const auto& e : enemies) { if (!isHiddenByFog(e)) { footMark(e, FigureRole::ENEMY); } }
 
     player.render(renderCamera);
 
@@ -951,7 +983,10 @@ void Dungeon::Output()
     }
 
     for (auto &e : enemies)
-        e.render(renderCamera);
+    {
+        if (!isHiddenByFog(e)) { e.render(renderCamera); }
+    }
+    renderEliteMarks(renderCamera);
 
     const Uint32 animTicks = SDL_GetTicks();
 
@@ -1002,6 +1037,8 @@ void Dungeon::Output()
         renderTileText(gRenderer, gFontB ? gFontB : gFontN, "!", target.getPos(), renderCamera, markColor);
         renderTileText(gRenderer, gFontN, target.getName(), target.getPos().down(), renderCamera, nameColor);
     }
+
+    renderFog(renderCamera);
 
     // ワールド空間の視覚エフェクト（ヒットフラッシュ・気絶・浮遊ダメージ）
     mEffectSystem.RenderWorld(gRenderer, renderCamera);
@@ -1084,17 +1121,30 @@ void Dungeon::Output()
     {
         statusX += renderHudText(gRenderer, gFontN, "ルク: " + std::to_string(mCollectedCoins), statusX, statusY, {255, 215, 0, 255}) + 10;
     }
+    statusX += renderHudText(gRenderer, gFontN, NightMoods::Get(mMood).name, statusX + 8, statusY, {190, 205, 255, 255}) + 18;
+    if (mErrand.isActive())
+    {
+        statusX += renderHudText(gRenderer, gFontN, "ことづて: " + mErrand.getProgress(mMission), statusX, statusY, {255, 222, 150, 255}) + 10;
+    }
+    if (!mWayLamps.empty() && mMood != MOOD_REST)
+    {
+        const auto lit = std::count_if(mWayLamps.begin(), mWayLamps.end(), [](const WayLamp& _lamp) { return _lamp.lit; });
+        statusX += renderHudText(gRenderer, gFontN, "道灯: " + std::to_string(lit) + "/" + std::to_string(mWayLamps.size()), statusX, statusY, {255, 196, 120, 255}) + 10;
+    }
+    renderHudText(gRenderer, gFontN, compassText(), statusX, statusY, {150, 226, 255, 255});
 
     // 操作ガイド（3行目）
     renderHudText(gRenderer, gFontN, "[WASD]移動  [Shift+方向]向き  [1-4]灯技  [K]灯技の確認  [F]さがす  [Space]待機  [I]道具", 12, 56, subColor);
 
     mPartyHud.render(gRenderer, player, mPartners);
     mSkillHud.render(gRenderer, player);
+    DungeonHud::renderFlames(gRenderer, mFlames, 86);
     log.render(gRenderer);
     mSkillGuide.render(gRenderer, player, countAimedFoes());
 
     // 道具選択メニュー（モーダルなのでHUD群より前面に描画）
     mItemMenu.render(gRenderer, mItemInventory);
+    mChoice.render(gRenderer);
 
     // 階層遷移フェードなどのスクリーンオーバーレイ
     mEffectSystem.RenderOverlay(gRenderer);
@@ -1151,6 +1201,7 @@ void Dungeon::InitDungeon()
 
     if (floor_num > mMission.getFloorCount())
     {
+        finishErrand();
         MetaSession::Instance().recordVictory(mMission, mMission.getFloorCount(), mItemInventory, mCollectedCoins, mPendingRecruits);
         gLastResult = "見つけた迷い子 " + std::to_string(mMission.getRescuedCount()) + " / " + std::to_string(mMission.getTurnCount()) + " ターン";
         quit();
@@ -1164,7 +1215,9 @@ void Dungeon::InitDungeon()
         mMission.extendTurns(mMission.getTraits().turnsPerFloor);
     }
 
-    mEventBus.Publish(FloorTransitionEvent{floor_num, floor_num == mMission.getFloorCount()});
+    beginNight();
+    const NightMoodInfo& mood = NightMoods::Get(mMood);
+    mEventBus.Publish(FloorTransitionEvent{floor_num, floor_num == mMission.getFloorCount(), mood.name});
 
     if (floor_num > 1)
     {
@@ -1175,9 +1228,13 @@ void Dungeon::InitDungeon()
     {
         log.addText("ついに最下層に到達した！");
     }
+    if (mMood != MOOD_CALM)
+    {
+        log.addText(mood.name + "。" + mood.effect);
+    }
 
     // GoF Strategy: 生成方式ファクトリ
-    dungeonGenerator = DungeonGenerationStrategyFactory::create(gNowScene);
+    dungeonGenerator = DungeonGenerationStrategyFactory::create(floorLayout());
     dungeonGenerator->generate();
     dungeonGenerator->copyTo(floor);
     mFloorSeed = SDL_GetTicks() * 2654435761U + static_cast<uint32_t>(floor_num) * 977U;
@@ -1214,12 +1271,16 @@ void Dungeon::InitDungeon()
     // 迷い子・道具のスポーン
     spawnRescueTargets();
     spawnItems();
+    placeWaySites(data_pos);
+    placeWayLamps(data_pos);
 
     // ワナ・闇だまり・隠し道具の初期化
     initFloorGimmicks(data_pos);
+    settleNight();
 
     mItemMenu.close();
     mSkillGuide.close();
+    mChoice.close();
     AudioSystem::Instance().SetGround(mMission.getRealmForFloor(floor_num));
 }
 
@@ -1241,9 +1302,19 @@ void Dungeon::quit()
     mItemInventory.clear();
     mItemMenu.close();
     mSkillGuide.close();
+    mChoice.close();
     mBossFight = false;
     mCollectedCoins = 0;
     mTurnWarningShown = false;
+    mMood = MOOD_CALM;
+    mFlames.reset();
+    mErrand = Errand();
+    mWaySites.clear();
+    mWayLamps.clear();
+    mPendingGifts = 0;
+    mPendingSite = -1;
+    mLeapFrom.clear();
+    mEliteSeen = false;
 }
 
 int Dungeon::isOtherPos(Ivec2 _data_pos)
@@ -1411,7 +1482,7 @@ void Dungeon::spawnRescueTargets()
 {
     mRescueTargets.clear();
 
-    const int countToSpawn = mMission.getLostOnesForFloor(floor_num);
+    const int countToSpawn = mMood == MOOD_REST ? 0 : mMission.getLostOnesForFloor(floor_num);
     for (int i = 0; i < countToSpawn; i++)
     {
         // まだ宿にいない種族を優先し、もういる種族は呼び名（「雷ふくろう」など）で現れる
@@ -1438,6 +1509,8 @@ void Dungeon::spawnRescueTargets()
 
 void Dungeon::revealFloorMap()
 {
+    mKnowStairs = true;
+    mKnowLost = true;
     mView.revealAll();
     if (mView.hasFloor())
     {
@@ -1465,6 +1538,15 @@ void Dungeon::spawnItems()
     mItems = ItemSystem::GenerateFloorItems(floor_num, [this]() {
         return getRandomDataPos();
     });
+    if (mMood == MOOD_REST)
+    {
+        mItems.resize(std::min<size_t>(mItems.size(), 2), Item(ITEM_FIREFLY_BERRY, Ivec2(0, 0)));
+    }
+    for (int i = 0; mMood == MOOD_TREASURE && i < MOOD_TREASURE_ITEMS; ++i)
+    {
+        const ITEM_TYPE type = ItemSystem::RollFloorItemType(floor_num, random_num(random_engine) % 100);
+        mItems.emplace_back(type, getRandomDataPos(), ItemSystem::RollItemAmount(type));
+    }
 }
 
 void Dungeon::spawnFloorEnemies()
@@ -1473,11 +1555,16 @@ void Dungeon::spawnFloorEnemies()
     mNextEnemyId = 0;
     mReinforceTimer = 0;
 
+    if (mMood == MOOD_REST)
+    {
+        return;
+    }
     const int count = mMission.getEnemyCountForFloor(floor_num);
     for (int i = 0; i < count; i++)
     {
         spawnEnemyAt(getEnemySpawnPos());
     }
+    promoteShadow();
 
     // 主がいる階では、倒すまで階段が封じられる
     const ENEMY_TYPE bossType = mMission.getBossForFloor(floor_num);
@@ -1494,7 +1581,7 @@ void Dungeon::reinforceEnemies()
     const auto alive = std::count_if(enemies.begin(), enemies.end(), [](const Enemy& _enemy) {
         return !_enemy.isBoss() && _enemy.getState() != DEAD;
     });
-    if (alive >= mMission.getEnemyCountForFloor(floor_num))
+    if (mMood == MOOD_REST || alive >= mMission.getEnemyCountForFloor(floor_num))
     {
         mReinforceTimer = 0;
         return;
@@ -1538,6 +1625,10 @@ void Dungeon::rescueTarget()
         {
             target.setRescued();
             mMission.addRescue();
+            if (!mMission.isComplete())
+            {
+                ++mPendingGifts; // 見つけた迷い子が、灯を分けてくれる
+            }
             log.addText(target.getName() + "を 見つけた！ (" + std::to_string(mMission.getRescuedCount()) + "/" + std::to_string(mMission.getRescueTarget()) + ")");
             mEventBus.Publish(RescueEvent{
                 target.getName(),
@@ -1571,8 +1662,10 @@ void Dungeon::rescueTarget()
 
 void Dungeon::pickUpItem()
 {
+    const int coins = mCollectedCoins;
     ItemSystem::PickUpAt(player.getDataPos(), mItems, mItemInventory, mCollectedCoins, &mEventBus,
         player.getAbility() == ABILITY_TREASURE_NOSE ? ABILITY_TREASURE_NOSE_MULTIPLIER : 1.0);
+    mErrand.note(ERRAND_COINS, mCollectedCoins - coins);
 }
 
 std::vector<Room> Dungeon::collectFloorRooms() const
@@ -1679,6 +1772,7 @@ void Dungeon::useItemFromMenu(ITEM_TYPE _type)
     // 道具使用に成功した場合のみ1ターン消費して敵のターンへ
     if (useItem(_type))
     {
+        mErrand.note(ERRAND_FRUGAL);
         if (!in_dungeon || gNowScene == SCENE::HOME)
         {
             return;
@@ -1786,6 +1880,21 @@ void Dungeon::initFloorGimmicks(const Ivec2& _playerStartPos)
     {
         forbidden.push_back(item.getPos());
     }
+    for (const auto& site : mWaySites)
+    {
+        forbidden.push_back(site.pos);
+    }
+    for (const auto& lamp : mWayLamps)
+    {
+        forbidden.push_back(lamp.pos);
+    }
+    if (mMood == MOOD_REST)
+    {
+        mHiddenItemSystem.Clear();
+        mTrapSystem.Clear();
+        mShadowNest.Reset();
+        return;
+    }
 
     auto getFloorCandidate = [this]() -> Ivec2 {
         return dungeonGenerator ? dungeonGenerator->randomFloorDataPos() : Ivec2(0, 0);
@@ -1797,9 +1906,9 @@ void Dungeon::initFloorGimmicks(const Ivec2& _playerStartPos)
         forbidden.push_back(hidden.pos);
     }
 
-    mTrapSystem.InitFloor(floor_num, floor, forbidden, getFloorCandidate);
+    mTrapSystem.InitFloor(floor_num, floor, forbidden, getFloorCandidate, mMood == MOOD_TREASURE ? MOOD_TREASURE_TRAPS : 0);
 
-    if (dungeonGenerator)
+    if (dungeonGenerator && mMood != MOOD_SLUMBER)
     {
         mShadowNest.InitFloor(floor_num, *dungeonGenerator, _playerStartPos);
     }
@@ -1861,11 +1970,14 @@ void Dungeon::onPlayerActionResolved()
         spawnShadow,
         &mEventBus
     );
+    enterWaySite();
+    lightWayLamps();
 }
 
 void Dungeon::onTurnCompleted()
 {
     mLastPlayerPos = player.getDataPos();
+    tickNight();
     reinforceEnemies();
     mTrapSystem.TickStatus(player, &mEventBus);
     const int oil = player.getOil();
@@ -1904,6 +2016,7 @@ void Dungeon::spawnEnemyAt(Ivec2 _pos)
     ENEMY_TYPE type = getFloorEnemyType(floor_num);
     Enemy e = EnemyFactory::create(type, mNextEnemyId++, enemy_sprite_clips, _pos);
     e.applyThreat(mMission.getThreatForFloor(floor_num));
+    e.setSightBonus(mMood == MOOD_FOG ? MOOD_FOG_FIND_BONUS : mMood == MOOD_VOICES ? MOOD_VOICES_FIND_BONUS : 0);
     e.isMoved = false;
     enemies.push_back(e);
 }

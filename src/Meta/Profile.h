@@ -46,6 +46,8 @@ struct MissionResult
     int newLevel = 1;
 
     std::string clearText;      // 依頼を果たしたあとの言葉
+    std::string errandText;     // ことづての内容（なければ空）
+    int errandCoins = 0;        // ことづてのお礼（果たせなければ 0）
     bool endless = false;       // 底なしの夜の記録か
     bool newBestDepth = false;  // 最深記録を更新したか
     int bestDepth = 0;

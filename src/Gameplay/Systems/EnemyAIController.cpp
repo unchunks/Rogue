@@ -60,7 +60,7 @@ void EnemyAIController::UpdateEnemy(
     // 状態異常（ねむり・しびれ・かなしばり）ならこのターン行動不能
     if (enemy.onTileCenter() && enemy.consumeSleep())
     {
-        if (eventBus)
+        if (eventBus && !enemy.isDeepAsleep())
         {
             eventBus->Publish(LogMessageEvent{enemy.getName() + "は ねむっている…"});
         }
@@ -111,15 +111,18 @@ bool EnemyAIController::UpdateBossCharge(Enemy& boss, Player& player, std::vecto
 
     const EnemySpec& spec = Enemy::GetSpec(boss.getEnemyType());
     const Ivec2 center = boss.getDataPos();
-    const auto inRange = [&center](const Character& _target, int _range) {
+    const auto isNear = [&center](const Character& _target) {
         const Ivec2 diff = _target.getDataPos() - center;
-        return _target.getState() != DEAD && std::max(std::abs(diff.x), std::abs(diff.y)) <= _range;
+        return _target.getState() != DEAD && std::max(std::abs(diff.x), std::abs(diff.y)) <= BOSS_CHARGE_RANGE;
+    };
+    const auto isHit = [&boss](const Character& _target) {
+        return _target.getState() != DEAD && boss.chargeHits(_target.getDataPos());
     };
 
     if (!boss.isCharging())
     {
         boss.tickChargeTimer();
-        if (boss.getChargeTimer() < BOSS_CHARGE_INTERVAL || !inRange(player, BOSS_CHARGE_RANGE))
+        if (boss.getChargeTimer() < BOSS_CHARGE_INTERVAL || !isNear(player))
         {
             return false;
         }
@@ -128,12 +131,12 @@ bool EnemyAIController::UpdateBossCharge(Enemy& boss, Player& player, std::vecto
         if (eventBus)
         {
             eventBus->Publish(BossChargeEvent{boss.getName(), spec.chargeName, center.x, center.y, BOSS_CHARGE_RANGE});
-            eventBus->Publish(LogMessageEvent{boss.getName() + "が 力を ためている… 離れろ！"});
+            eventBus->Publish(LogMessageEvent{boss.getName() + "が 力を ためている… 光るマスから 離れろ！"});
         }
         return true;
     }
 
-    // 溜めた次のターンに放つ。範囲の外へ逃げていれば当たらない
+    // 溜めた次のターンに放つ。光るマスの外へ逃げていれば当たらない
     boss.setCharging(false);
     boss.isMoved = false;
     if (eventBus)
@@ -144,7 +147,7 @@ bool EnemyAIController::UpdateBossCharge(Enemy& boss, Player& player, std::vecto
         eventBus->Publish(LogMessageEvent{boss.getName() + "の " + spec.chargeName + "！"});
     }
     bool hit = false;
-    if (inRange(player, BOSS_CHARGE_RANGE))
+    if (isHit(player))
     {
         hit = true;
         CombatSystem::ApplyDamageWithAbilities(boss, player, BOSS_CHARGE_MULTIPLIER, false, eventBus);
@@ -153,7 +156,7 @@ bool EnemyAIController::UpdateBossCharge(Enemy& boss, Player& player, std::vecto
     {
         for (auto& partner : *partners)
         {
-            if (inRange(partner, BOSS_CHARGE_RANGE))
+            if (isHit(partner))
             {
                 hit = true;
                 CombatSystem::ApplyDamageWithAbilities(boss, partner, BOSS_CHARGE_MULTIPLIER, false, eventBus);

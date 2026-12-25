@@ -1565,4 +1565,39 @@ std::shared_ptr<VoxelWorld> build(const DungeonPlan& _plan)
     }
     return world;
 }
+
+void applyMood(Atmosphere& _air, NIGHT_MOOD _mood)
+{
+    switch (_mood)
+    {
+    case MOOD_FOG:
+        _air.fogColor = _air.fogColor * 0.4f + Vec3(0.085f, 0.105f, 0.120f);
+        _air.fogDensity = std::max(_air.fogDensity * 3.0f, 0.0085f); _air.fogHeight = 34.0f;
+        _air.sunColor = _air.sunColor * 0.45f; _air.saturation *= 0.72f; _air.shafts *= 0.4f;
+        break;
+    case MOOD_REST:
+        _air.tint = Vec3(1.08f, 1.01f, 0.92f); _air.exposure *= 1.12f; _air.bloom *= 1.25f;
+        break;
+    case MOOD_TREASURE:
+        _air.tint = Vec3(1.09f, 1.02f, 0.86f); _air.bloom *= 1.15f;
+        break;
+    case MOOD_SLUMBER:
+        _air.tint = Vec3(0.86f, 0.92f, 1.14f); _air.saturation *= 0.84f; _air.exposure *= 0.94f;
+        break;
+    case MOOD_STARFALL:
+        _air.tint = Vec3(0.94f, 0.96f, 1.12f); _air.bloom *= 1.4f; _air.exposure *= 1.06f;
+        break;
+    case MOOD_HASTE:
+        _air.tint = Vec3(1.12f, 0.88f, 0.86f); _air.exposure *= 0.90f; _air.contrast *= 1.06f;
+        break;
+    case MOOD_TWISTED:
+        _air.tint = Vec3(1.05f, 0.88f, 1.14f); _air.saturation *= 1.12f;
+        break;
+    case MOOD_VOICES:
+        _air.tint = Vec3(0.90f, 1.07f, 1.00f); _air.saturation *= 0.90f;
+        break;
+    default:
+        break;
+    }
+}
 } // namespace dungeon3d

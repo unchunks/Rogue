@@ -11,11 +11,17 @@
 namespace
 {
 constexpr Uint32 BANNER_MS = 3000;
+constexpr int STATUS_H = 337;
 const SDL_Color WHITE = {245, 248, 255, 255};
 const SDL_Color SUB = {178, 196, 224, 255};
 const SDL_Color GOLD = {255, 222, 105, 255};
 const SDL_Color CYAN = {140, 226, 255, 255};
 const SDL_Color RED = {255, 110, 100, 255};
+
+SDL_Color rgb(unsigned _c)
+{
+    return {static_cast<Uint8>(_c >> 16 & 0xFF), static_cast<Uint8>(_c >> 8 & 0xFF), static_cast<Uint8>(_c & 0xFF), 255};
+}
 
 SDL_Color hpColor(float _ratio)
 {
@@ -49,6 +55,7 @@ void DungeonHud::render(SDL_Renderer* _renderer, const State& _state, DungeonVie
     renderStatus(_renderer, _state, _view);
     renderLog(_renderer, _state);
     renderSkills(_renderer, _state.player);
+    renderFlames(_renderer, _state.flames, 10 + STATUS_H + 8);
     if (_state.mapOpen)
     {
         const SDL_Rect panel = {(SCREEN_WIDTH - 508) / 2, 26, 508, 530};
@@ -106,7 +113,7 @@ void DungeonHud::renderStatus(SDL_Renderer* _renderer, const State& _state, Dung
 {
     TextCache& text = TextCache::Instance();
     constexpr int W = 180, X = SCREEN_WIDTH - W - 10, Y = 10;
-    drawGlassPanel(_renderer, {X, Y, W, 280});
+    drawGlassPanel(_renderer, {X, Y, W, STATUS_H});
 
     text.draw(_renderer, _view.themeTitle(), X + 10, Y + 8, WHITE);
     text.draw(_renderer, std::to_string(_state.floor) + (_state.mission.isEndless() ? "" : "/" + std::to_string(_state.mission.getFloorCount())) + "階", X + W - 10, Y + 8, GOLD, 14, true, TextCache::RIGHT);
@@ -122,6 +129,37 @@ void DungeonHud::renderStatus(SDL_Renderer* _renderer, const State& _state, Dung
     row(Y + 215, "迷い子", std::to_string(_state.mission.getRescuedCount()) + (_state.mission.isEndless() ? "人" : "/" + std::to_string(_state.mission.getRescueTarget())), {130, 250, 150, 255});
     row(Y + 234, "もちもの", std::to_string(_state.bagUsed) + "/" + std::to_string(_state.bagMax), WHITE);
     row(Y + 253, "ルク", std::to_string(_state.coins), {255, 215, 90, 255});
+    const NightMoodInfo& mood = NightMoods::Get(_state.mood);
+    row(Y + 272, "夜模様", mood.name, rgb(mood.color));
+    const auto lit = std::count_if(_state.lamps.begin(), _state.lamps.end(), [](const WayLamp& _lamp) { return _lamp.lit; });
+    row(Y + 291, "道灯", std::to_string(lit) + "/" + std::to_string(_state.lamps.size()), {255, 196, 120, 255});
+    const bool broken = _state.errand.isActive() && _state.errand.isBroken(_state.mission);
+    row(Y + 310, "ことづて", _state.errand.isActive() ? _state.errand.getProgress(_state.mission) : "なし", !_state.errand.isActive() || broken ? SDL_Color{140, 148, 170, 255} : GOLD);
+}
+
+void DungeonHud::renderFlames(SDL_Renderer* _renderer, const GiftFlames& _flames, int _top)
+{
+    constexpr int W = 122, ROW = 19, X = SCREEN_WIDTH - W - 10, MAX_ROWS = 9;
+    TextCache& text = TextCache::Instance();
+    std::vector<GIFT_FLAME> owned;
+    for (int i = 0; i < GIFT_FLAME_COUNT; ++i)
+    {
+        if (_flames.level(static_cast<GIFT_FLAME>(i)) > 0) { owned.push_back(static_cast<GIFT_FLAME>(i)); }
+    }
+    const int rows = std::min(MAX_ROWS, static_cast<int>(owned.size()));
+    for (int i = 0; i < rows; ++i)
+    {
+        const GiftFlameInfo& info = GiftFlames::Get(owned[static_cast<size_t>(i)]);
+        const SDL_Color tone = rgb(info.color);
+        const int y = _top + i * ROW, level = _flames.level(info.id);
+        fillRect(_renderer, X, y, W, ROW - 2, {8, 11, 24, 170});
+        fillRect(_renderer, X, y, 4, ROW - 2, tone);
+        text.draw(_renderer, info.name, X + 10, y, tone);
+        for (int n = 0; n < level && info.maxLevel > 1; ++n)
+        {
+            fillRect(_renderer, X + W - 9 - n * 8, y + 6, 5, 5, tone);
+        }
+    }
 }
 
 void DungeonHud::renderSkills(SDL_Renderer* _renderer, const Player& _player) const
@@ -206,6 +244,18 @@ void DungeonHud::renderBanner(SDL_Renderer* _renderer, const State& _state, cons
     fillRect(_renderer, SCREEN_WIDTH / 2 - half, cy - 10, half * 2, 2, {255, 222, 110, alpha});
     fillRect(_renderer, SCREEN_WIDTH / 2 - half, cy + 96, half * 2, 2, {255, 222, 110, alpha});
     TextCache& text = TextCache::Instance();
+    if (_state.mood != MOOD_CALM)
+    {
+        const NightMoodInfo& mood = NightMoods::Get(_state.mood);
+        const SDL_Color tone = rgb(mood.color);
+        for (int i = 0; i < 12; ++i)
+        {
+            const int w = half * 2 * (12 - i) / 12;
+            fillRect(_renderer, SCREEN_WIDTH / 2 - w / 2, cy + 98, w, 58, {8, 11, 26, static_cast<Uint8>(show * 15.0f)});
+        }
+        text.draw(_renderer, "― " + mood.name + " ―", SCREEN_WIDTH / 2, cy + 106, tone, 18, true, TextCache::CENTER, alpha);
+        text.draw(_renderer, mood.effect, SCREEN_WIDTH / 2, cy + 132, WHITE, 14, false, TextCache::CENTER, alpha);
+    }
     const bool last = !_state.mission.isEndless() && _state.floor >= _state.mission.getFloorCount();
     text.draw(_renderer, _state.mission.getName(), SCREEN_WIDTH / 2, cy, CYAN, 14, false, TextCache::CENTER, alpha);
     text.draw(_renderer, _view.themeTitle(), SCREEN_WIDTH / 2, cy + 20, WHITE, 42, true, TextCache::CENTER, alpha);

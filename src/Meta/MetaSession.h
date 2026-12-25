@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "Gameplay/Dungeon/Errand.h"
 #include "Gameplay/Items/ItemInventory.h"
 #include "GenerateDungeon/Enum.h"
 #include "GenerateDungeon/Mission.h"
@@ -38,6 +39,11 @@ public:
     bool isSelectedMissionUnlocked() const;
     bool isMissionUnlocked(size_t _idx) const;
     Mission getSelectedMission() const;
+
+    /// @brief 選んでいる依頼に添えられた、ことづて（冒険の結果が出るまで変わらない）
+    Errand getErrand() const;
+    /// @brief 果たしたかどうかを控える。報酬は、続く recordVictory で足す
+    void settleErrand(const Errand& _errand, bool _fulfilled);
 
     /// @brief プロフィールのレベル・ステータスをダンジョン開始時のプレイヤーへ適用する
     void applyProfileToPlayer(Player& _player) const;
@@ -79,4 +85,7 @@ private:
     MissionResult mLastResult;
     std::filesystem::path mSavePath;
     mutable std::array<int, ITEM_TYPE_NUMBER> mStoredOverflow{};
+    unsigned mErrandSeed = 0;           // 冒険の結果が出るたびに変わる
+    std::string mErrandText;            // 直前の冒険のことづて
+    int mErrandCoins = 0;               // その報酬（果たせなければ 0）
 };

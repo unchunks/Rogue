@@ -6,6 +6,8 @@
 void LampOilSystem::Reset()
 {
     mTurnsSinceDecay = 0;
+    mDrainPercent = 100;
+    mDrainCarry = 0;
     mWarned20 = false;
     mWarned10 = false;
     mWarned0 = false;
@@ -44,7 +46,9 @@ void LampOilSystem::OnTurnEnd(Player& _player, EventBus* _eventBus)
 
     syncWarningFlags(_player.getOil());
 
-    ++mTurnsSinceDecay;
+    mDrainCarry += mDrainPercent;
+    mTurnsSinceDecay += mDrainCarry / 100;
+    mDrainCarry %= 100;
     const int interval = (_player.getAbility() == ABILITY_OIL_SAVER)
         ? OIL_DECAY_INTERVAL * ABILITY_OIL_SAVER_INTERVAL_MULTIPLIER
         : OIL_DECAY_INTERVAL;

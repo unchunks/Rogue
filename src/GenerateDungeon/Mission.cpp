@@ -8,7 +8,6 @@
 namespace
 {
 constexpr int ENDLESS_REALM_FLOORS = 3;     // 底なしの夜で同じ土地が続く階数
-constexpr int ENDLESS_BOSS_INTERVAL = 5;    // 底なしの夜で主が現れる間隔
 constexpr int THREAT_FLOOR_STEP = 3;        // 何階ごとに影が1段強くなるか
 constexpr int BOSS_KIND_COUNT = static_cast<int>(ENEMY_TYPE_NUMBER) - static_cast<int>(ENEMY_NORMAL_NUMBER);
 }
@@ -86,13 +85,15 @@ ENEMY_TYPE Mission::getBossForFloor(int _floor) const
 int Mission::getThreatForFloor(int _floor) const
 {
     const int floorIndex = std::max(0, _floor - 1);
-    return mTraits.threat + (mTraits.endless ? floorIndex / 2 : floorIndex / THREAT_FLOOR_STEP);
+    return mTraits.threat + (mTraits.endless ? floorIndex : floorIndex / THREAT_FLOOR_STEP);
 }
 
 int Mission::getEnemyCountForFloor(int _floor) const
 {
     const int limit = getBossForFloor(_floor) != ENEMY_TYPE_NUMBER ? ENEMY_COUNT_WITH_BOSS : ENEMY_COUNT_MAX;
-    return std::min(limit, ENEMY_COUNT_BASE + getThreatForFloor(_floor) / ENEMY_COUNT_THREAT_STEP);
+    // 底なしの夜は影の強さが早く増すので、数は階の深さから決めて増えすぎないようにする
+    const int step = mTraits.endless ? mTraits.threat + std::max(0, _floor - 1) / 2 : getThreatForFloor(_floor);
+    return std::min(limit, ENEMY_COUNT_BASE + step / ENEMY_COUNT_THREAT_STEP);
 }
 
 int Mission::getLostOnesForFloor(int _floor) const

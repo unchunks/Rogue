@@ -23,6 +23,10 @@ Enemy::Enemy(const Enemy& other)
     mIsBoss = other.mIsBoss;
     mIsCharging = other.mIsCharging;
     mChargeTimer = other.mChargeTimer;
+    mChargeCount = other.mChargeCount;
+    mChargeShape = other.mChargeShape;
+    mSightBonus = other.mSightBonus;
+    mElite = other.mElite;
 }
 
 Enemy& Enemy::operator=(const Enemy& other)
@@ -40,6 +44,10 @@ Enemy& Enemy::operator=(const Enemy& other)
         mIsBoss = other.mIsBoss;
         mIsCharging = other.mIsCharging;
         mChargeTimer = other.mChargeTimer;
+        mChargeCount = other.mChargeCount;
+        mChargeShape = other.mChargeShape;
+        mSightBonus = other.mSightBonus;
+        mElite = other.mElite;
     }
     return *this;
 }
@@ -174,6 +182,51 @@ void Enemy::applyThreat(int _level)
     nowHP = maxHP;
 }
 
+const EliteSpec& Enemy::GetEliteSpec(ELITE_TRAIT _trait)
+{
+    // ELITE_TRAIT の並びと一致させる
+    static const std::vector<EliteSpec> specs = {
+        {ELITE_TRAIT::NONE, "", ABILITY_NONE, ""},
+        {ELITE_TRAIT::HARD, "岩肌の", ABILITY_THICK_SHELL, "岩のように 硬いらしい"},
+        {ELITE_TRAIT::SWIFT, "疾風の", ABILITY_QUICK_STEP, "つづけて 二度おそってくるらしい"},
+        {ELITE_TRAIT::THORN, "いばらの", ABILITY_BURR_COAT, "なぐると とげが返ってくるらしい"},
+        {ELITE_TRAIT::VENOM, "毒まといの", ABILITY_TOXIC_SCALES, "触れると どくに おかされるらしい"},
+        {ELITE_TRAIT::SPARK, "雷まといの", ABILITY_CRACKLE_FUR, "触れると しびれるらしい"},
+        {ELITE_TRAIT::KEEN, "千里眼の", ABILITY_KEEN_EYE, "急所を ねらってくるらしい"},
+        {ELITE_TRAIT::REAPER, "灯狩りの", ABILITY_FINISHER, "弱った相手を 見のがさないらしい"},
+        {ELITE_TRAIT::BLAZE, "燃えさかる", ABILITY_FLARE_UP, "追いつめるほど 強くなるらしい"},
+    };
+    const auto index = static_cast<size_t>(_trait);
+    return index < specs.size() ? specs[index] : specs[0];
+}
+
+void Enemy::promote(ELITE_TRAIT _trait)
+{
+    const EliteSpec& spec = GetEliteSpec(_trait);
+    if (spec.trait == ELITE_TRAIT::NONE || mIsBoss || isElite())
+    {
+        return;
+    }
+    mElite = _trait;
+    mName = spec.title + " " + mName;
+    setAbility(spec.ability);
+    maxHP = maxHP * ELITE_HP_PERCENT / 100;
+    STR = STR * ELITE_STR_PERCENT / 100;
+    EXP *= 3;
+    nowHP = maxHP;
+}
+
+void Enemy::setCharging(bool _charging)
+{
+    if (_charging)
+    {
+        mChargeShape = chargeShapeOf(enemy_type, mChargeCount, nowHP * 2 <= maxHP);
+        ++mChargeCount;
+    }
+    mIsCharging = _charging;
+    mChargeTimer = 0;
+}
+
 Enemy::~Enemy()
 {
     route.clear();
@@ -274,7 +327,7 @@ bool Enemy::find(Character _opponent)
     if (!onTileCenter())
         return false;
 
-    const int range = mIsBoss ? BOSS_FIND_RANGE : ENEMY_FIND_RANGE;
+    const int range = (mIsBoss ? BOSS_FIND_RANGE : ENEMY_FIND_RANGE) + mSightBonus;
     return (getDataPos().manhattan(_opponent.getDataPos()) <= range);
 }
 

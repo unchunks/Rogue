@@ -35,10 +35,15 @@
 #include "../Gameplay/Dungeon/LampOilSystem.h"
 #include "../Gameplay/Dungeon/ShadowNest.h"
 #include "../Gameplay/Dungeon/HiddenItemSystem.h"
+#include "../Gameplay/Dungeon/NightMood.h"
+#include "../Gameplay/Dungeon/GiftFlame.h"
+#include "../Gameplay/Dungeon/WaySite.h"
+#include "../Gameplay/Dungeon/Errand.h"
 #include "../Gameplay/Items/ItemInventory.h"
 #include "../Gameplay/Items/ItemSystem.h"
 #include "../UI/ItemMenu.h"
 #include "../UI/SkillGuide.h"
+#include "../UI/ChoiceMenu.h"
 #include "../UI/PartyHud.h"
 #include "../UI/DungeonHud.h"
 #include "../UI/TileMap.h"
@@ -66,7 +71,7 @@ public:
     void Output() override;
     bool Frame3D(float _time, float _dt) override;
     void OnWheel(float _steps) override { mView.zoom(_steps); }
-    bool HandlesEscape() const override { return mItemMenu.isOpen() || mSkillGuide.isOpen(); }
+    bool HandlesEscape() const override { return mItemMenu.isOpen() || mSkillGuide.isOpen() || mChoice.isOpen(); }
 
     void InitDungeon();
     void quit();
@@ -119,6 +124,50 @@ private:
     void onTurnCompleted();
     void revealAdjacentGimmicks(int _chancePercent);
     void spawnEnemyAt(Ivec2 _pos);
+
+    // 階ごとの変化（4_DungeonEvents.cpp）
+    /// @brief この階の夜模様を決める
+    void beginNight();
+    FLOOR_LAYOUT floorLayout() const;
+    /// @brief 階のものを置き終えたあとに、夜模様ともらい火の働きを反映する
+    void settleNight();
+    /// @brief 影の1体を、名うての影にする
+    void promoteShadow();
+    void placeWaySites(const Ivec2& _playerStartPos);
+    /// @brief 影が倒れたときの、もらい火・名うての影・ことづての処理
+    void onShadowDefeated(const EnemyDefeatedEvent& _evt);
+    /// @brief ターンの終わりに、眠った影の目覚めや 飛び火を進める
+    void tickNight();
+    void leapFlames();
+    /// @brief 立ち止まった場所に、選ぶことがあれば画面を開く
+    void openPendingChoice();
+    void openGiftChoice();
+    void openSiteChoice();
+    void resolveChoice(int _index);
+    void takeFlame(GIFT_FLAME _id);
+    void refreshOilDrain();
+    void useSite(WaySite& _site, int _index);
+    void enterWaySite();
+    void placeWayLamps(const Ivec2& _playerStartPos);
+    /// @brief そばを通った道灯をともす
+    void lightWayLamps();
+    /// @brief わかっている階段や迷い子の場所を、3D表示の地図に写す
+    void markKnownPlaces();
+    /// @brief _to の方角と距離を、「北東 12」のように返す
+    std::string compassTo(Ivec2 _to) const;
+    std::string compassText() const;
+    bool findStairs(Ivec2& _pos) const;
+    void gainCoins(int _amount);
+    /// @brief 道具を渡す。持ちきれなければ _pos の近くに置く
+    void giveItem(ITEM_TYPE _type, int _amount, Ivec2 _pos);
+    void spawnShadowsNear(Ivec2 _pos, int _count);
+    void finishErrand();
+    /// @brief 2D表示の、寄り道の場所と名うての影と霧
+    void renderWaySites(const SDL_Rect& _camera) const;
+    void renderEliteMarks(const SDL_Rect& _camera) const;
+    void renderFog(const SDL_Rect& _camera) const;
+    /// @brief 霧に隠れて見えない影か
+    bool isHiddenByFog(const Enemy& _enemy) const;
 
     /// @brief ターン進行を1ステップ進める
     void stepTurn();
@@ -187,6 +236,24 @@ private:
     Ivec2 mLastPlayerPos{0, 0};
     int mNextEnemyId = 0;
     int mReinforceTimer = 0;        // 影が減ってから過ぎたターン数
+
+    // 階ごとの変化
+    enum class ChoiceKind { NONE, GIFT, SITE };
+    NIGHT_MOOD mMood = MOOD_CALM;
+    GiftFlames mFlames;
+    Errand mErrand;
+    std::vector<WaySite> mWaySites;
+    std::vector<WayLamp> mWayLamps;
+    ChoiceMenu mChoice;
+    ChoiceKind mChoiceKind = ChoiceKind::NONE;
+    std::vector<GIFT_FLAME> mOfferedFlames;
+    int mPendingGifts = 0;          // まだ選んでいない もらい火の数
+    int mPendingSite = -1;          // 立ち寄ったまま、まだ画面を開いていない場所
+    std::vector<Ivec2> mLeapFrom;   // 飛び火が燃えうつる元の位置
+    std::vector<int> mSettledShadows; // この階で倒したことを数え終えた影の番号
+    bool mEliteSeen = false;        // この冒険で、名うての影がもう現れたか
+    bool mKnowStairs = false;       // 階段の場所がわかっているか
+    bool mKnowLost = false;         // 迷い子の場所がわかっているか
 
     int floor_num = 0;
     bool mBossFight = false;        // 主との戦いが始まっているか

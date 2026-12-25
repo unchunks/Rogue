@@ -146,7 +146,8 @@ void DungeonMenu::renderOverlay() const
     const auto& offer = MetaSession::Instance().getSelectedOffer();
     const int center = SCREEN_WIDTH / 2;
     const auto num = [](int _v) { return std::to_string(_v); };
-    drawGlassPanel(gRenderer, {center - 300, 16, 600, 122}, {255, 214, 110, 225}, 175);
+    const Errand errand = MetaSession::Instance().getErrand();
+    drawGlassPanel(gRenderer, {center - 300, 16, 600, errand.isActive() ? 156 : 122}, {255, 214, 110, 225}, 175);
     text.draw(gRenderer, "出撃準備  ―  " + offer.client + "の依頼", center, 24, {150, 226, 255, 255}, 14, false, TextCache::CENTER);
     text.draw(gRenderer, offer.title, center, 42, {255, 232, 140, 255}, 28, true, TextCache::CENTER);
     const auto& traits = offer.mission.getTraits();
@@ -158,6 +159,12 @@ void DungeonMenu::renderOverlay() const
         : traits.boss != ENEMY_TYPE_NUMBER ? "最下階に " + Enemy::GetSpec(traits.boss).name + "の気配"
         : traits.endless ? "五階ごとに 主の気配" : "主の気配は ない";
     text.draw(gRenderer, boss, center, 108, traits.boss != ENEMY_TYPE_NUMBER || traits.bossRush || traits.endless ? SDL_Color{255, 140, 124, 255} : SDL_Color{150, 240, 170, 255}, 14, false, TextCache::CENTER);
+
+    if (errand.isActive())
+    {
+        fillRect(gRenderer, center - 280, 132, 560, 1, {255, 214, 110, 120});
+        text.draw(gRenderer, "ことづて「" + errand.getText() + "」  お礼 " + num(errand.getReward()) + "ルク", center, 142, {255, 222, 150, 255}, 14, false, TextCache::CENTER);
+    }
 
     const char* names[2] = {"石畳の道", "けもの道"};
     const char* notes[2] = {"整った部屋と 通路がつづく", "迷路のように 入り組んでいる"};

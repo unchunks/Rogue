@@ -10,6 +10,8 @@ public:
     bool levelUp(int _exp);
     void reset();
     /// @brief この冒険のあいだだけ STR/VIT を上げる（ちから茶・まもり茶）
+    /// @brief 最大HPを増やし、増えたぶんだけ回復する
+    void raiseMaxHP(int _amount) { maxHP += _amount; nowHP += _amount; }
     void boostStats(int _strBonus, int _vitBonus);
     void applyMetaStats(int _level, int _exp, int _maxHP, int _STR, int _VIT);
 

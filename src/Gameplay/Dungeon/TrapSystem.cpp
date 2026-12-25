@@ -148,7 +148,8 @@ void TrapSystem::InitFloor(
     int _floorNum,
     const CELL_TYPE _floor[FLOOR_H][FLOOR_W],
     const std::vector<Ivec2>& _forbiddenPositions,
-    const RandomPosFunc& _getRandomPos)
+    const RandomPosFunc& _getRandomPos,
+    int _extra)
 {
     mTraps.clear();
     if (!_getRandomPos)
@@ -157,7 +158,7 @@ void TrapSystem::InitFloor(
     }
 
     const int floorOffset = std::max(0, _floorNum - 1);
-    const int targetCount = std::min(TRAP_MAX_PER_FLOOR, TRAP_BASE_PER_FLOOR + floorOffset * TRAP_INCREMENT_PER_FLOOR);
+    const int targetCount = std::min(TRAP_MAX_PER_FLOOR, TRAP_BASE_PER_FLOOR + floorOffset * TRAP_INCREMENT_PER_FLOOR) + _extra;
 
     constexpr int MAX_ATTEMPTS = 250;
     int attempts = 0;
@@ -451,6 +452,14 @@ void TrapSystem::triggerTrapEffect(
 
     default:
         break;
+    }
+}
+
+void TrapSystem::RevealAll()
+{
+    for (Trap& trap : mTraps)
+    {
+        trap.reveal();
     }
 }
 

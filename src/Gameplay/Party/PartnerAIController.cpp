@@ -74,6 +74,14 @@ bool isTileOccupied(
     return false;
 }
 
+/// @brief 主が溜めている大技の届くマスか
+bool isInChargeArea(Ivec2 _pos, const std::vector<Enemy>& _enemies)
+{
+    return std::any_of(_enemies.begin(), _enemies.end(), [_pos](const Enemy& _enemy) {
+        return _enemy.getState() != DEAD && _enemy.isCharging() && _enemy.chargeHits(_pos);
+    });
+}
+
 bool hasLineTarget(
     Ivec2 _origin,
     int _range,
@@ -146,6 +154,24 @@ PartnerDecision PartnerAIController::DecideAction(
     }
 
     const Ivec2 pos = _partner.getDataPos();
+
+    // 0. 主の大技が届くマスにいて、となりに安全なマスがあれば、そこへ逃げる
+    if (isInChargeArea(pos, _enemies))
+    {
+        const Ivec2 offsets[4] = {Ivec2(0, -1), Ivec2(0, 1), Ivec2(-1, 0), Ivec2(1, 0)};
+        for (const Ivec2& off : offsets)
+        {
+            const Ivec2 candidate = pos + off;
+            if (SkillSystem::IsWalkableTile(_floor, candidate) && !isInChargeArea(candidate, _enemies)
+                && !isTileOccupied(candidate, _partner, _leader, _allPartners, _enemies))
+            {
+                decision.action = PartnerAction::MOVE;
+                decision.targetTile = candidate;
+                decision.dir = directionTo(pos, candidate);
+                return decision;
+            }
+        }
+    }
 
     // 1. 回復・補助灯技（HP50%未満、または状態異常の味方がいる場合）
     for (int slot = 0; slot < 2; ++slot)
@@ -307,7 +333,7 @@ PartnerDecision PartnerAIController::DecideAction(
         if (path.size() >= 2)
         {
             const Ivec2 nextStep = path[1];
-            if (SkillSystem::IsWalkableTile(_floor, nextStep) &&
+            if (SkillSystem::IsWalkableTile(_floor, nextStep) && !isInChargeArea(nextStep, _enemies) &&
                 !isTileOccupied(nextStep, _partner, _leader, _allPartners, _enemies))
             {
                 decision.action = PartnerAction::MOVE;

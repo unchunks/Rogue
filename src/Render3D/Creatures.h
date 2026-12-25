@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Gameplay/Dungeon/WaySite.h"
 #include "GenerateDungeon/Enum.h"
 #include "Render3D/Renderer3D.h"
 #include "Render3D/VoxelModel.h"
@@ -14,11 +15,15 @@ const VoxelModel& partner(PARTNER_SPECIES _species);
 const VoxelModel& rescueTarget();
 const VoxelModel& item(ITEM_TYPE _type);
 const VoxelModel& trap(TRAP_TYPE _type);
+/// @brief 寄り道の場所。灯守が手前に立てるよう、マスの奥側に寄せてある
+const VoxelModel& site(WAY_SITE _type);
+const VoxelModel& wayLamp(bool _lit);
 const VoxelModel& emblem();
 
 /// @brief モデルを代表する色（破片や光に使う）
 Vec3 itemGlow(ITEM_TYPE _type);
 Vec3 trapGlow(TRAP_TYPE _type);
+Vec3 siteGlow(WAY_SITE _type);
 } // namespace models
 
 /// @brief 手続きアニメーションの入力

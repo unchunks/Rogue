@@ -15,6 +15,7 @@ constexpr int ENEMY_KEY = 1000;
 constexpr float WALK_SPEED = 80.0f;     // 1秒に進む距離（1マス=16）
 constexpr float HIT_DELAY = 0.11f;      // 振りかぶってから当たるまで
 constexpr float BEAT = 0.23f;           // 攻撃1回ぶんの間
+const Vec3 LAMP_OFFSET(-3.8f, 0.0f, -4.4f); // 道灯は、マスの奥の角に立てる
 
 float wrapAngle(float _a)
 {
@@ -35,6 +36,17 @@ Weather themeWeather(DungeonTheme _theme)
     case DungeonTheme::CLOCKWORK: return Weather::DUST;
     case DungeonTheme::ABYSS: return Weather::NIGHT;
     default: return Weather::STARS;
+    }
+}
+
+/// @brief 夜模様によって変わる空もよう
+Weather moodWeather(NIGHT_MOOD _mood, DungeonTheme _theme)
+{
+    switch (_mood)
+    {
+    case MOOD_STARFALL: return Weather::STARS;
+    case MOOD_REST: return Weather::PETALS;
+    default: return themeWeather(_theme);
     }
 }
 
@@ -87,6 +99,8 @@ void DungeonView3D::reset()
     mPickups.clear();
     mTargets.clear();
     mTraps.clear();
+    mSites.clear();
+    mLamps.clear();
     mStairs.clear();
     mFx.clear();
     mBeat = 0.0f;
@@ -101,6 +115,14 @@ void DungeonView3D::revealAll()
 {
     mRevealAll = true;
     for (auto& row : mSeen) { row.fill(1); }
+}
+
+void DungeonView3D::markKnown(Ivec2 _tile, int _reach)
+{
+    for (int y = std::max(0, _tile.y - _reach); y <= std::min(FLOOR_H - 1, _tile.y + _reach); ++y)
+    {
+        for (int x = std::max(0, _tile.x - _reach); x <= std::min(FLOOR_W - 1, _tile.x + _reach); ++x) { mSeen[y][x] = 1; }
+    }
 }
 
 void DungeonView3D::loadFloor(const Source& _src, const DungeonPlan& _plan, const std::shared_ptr<VoxelWorld>& _world)
@@ -202,7 +224,10 @@ void DungeonView3D::sync(const Source& _src)
         alive.push_back(key);
         place(key, Kind::ENEMY, models::enemy(e.getEnemyType()), e.getEnemyType(), e);
         mActors[key].boss = e.isBoss();
+        if (e.isElite() && !mActors[key].elite) { mActors[key].ring = std::min(12.0f, mActors[key].ring * 1.28f); }
+        mActors[key].elite = e.isElite();
         mActors[key].charging = e.isCharging();
+        mActors[key].shape = e.getChargeShape();
         mSealed = mSealed || (e.isBoss() && e.getState() != DEAD);
     }
     for (auto it = mActors.begin(); it != mActors.end();)
@@ -232,6 +257,22 @@ void DungeonView3D::sync(const Source& _src)
     for (const Trap& t : _src.traps)
     {
         if (t.isRevealed() && t.isActive()) { mTraps.push_back(t); }
+    }
+    mSites = _src.sites;
+    if (mLamps.size() != _src.lamps.size())
+    {
+        mLamps.clear();
+        for (const WayLamp& lamp : _src.lamps) { mLamps.push_back({lamp.pos, lamp.lit, lamp.lit ? 1.0f : 0.0f}); }
+    }
+    for (size_t i = 0; i < mLamps.size(); ++i)
+    {
+        if (_src.lamps[i].lit && !mLamps[i].lit)
+        {
+            mLamps[i].lit = true;
+            const Vec3 at = tileCenter(mLamps[i].tile.x, mLamps[i].tile.y) + LAMP_OFFSET;
+            mFx.pickup(at + Vec3(0, 6, 0), Vec3(1.0f, 0.62f, 0.22f));
+            popup(at + Vec3(0, 20, 0), "道灯", {255, 206, 130, 255}, false, 1.0f);
+        }
     }
     reveal();
 }
@@ -523,9 +564,14 @@ void DungeonView3D::updateActor(int _key, Actor& _a, float _dt)
     if (mBeat < 0.15f || _a.hurt > 0.0f) { _a.shownHp += (ratio - _a.shownHp) * damp(9.0f, _dt); }
     if (_a.dead && !_a.ghost && mBeat < 0.05f) { _a.dissolve = std::min(1.0f, _a.dissolve + _dt * 1.4f); }
 
+    // 濃い霧の夜は、離れた影が見えなくなる
+    const Vec3 apart = _a.goal - mActors[HERO_KEY].goal;
+    const bool veiled = mMood == MOOD_FOG && _a.kind == Kind::ENEMY && !_a.boss && std::max(std::fabs(apart.x), std::fabs(apart.z)) > (MOOD_FOG_SIGHT + 0.5f) * 16.0f;
+    _a.veil = std::clamp(_a.veil + (veiled ? 3.0f : -4.0f) * _dt, 0.0f, 1.0f);
+
     // 状態異常の目印
     _a.statusTimer -= _dt;
-    if (_a.statusTimer <= 0.0f && !_a.dead && !_a.ghost)
+    if (_a.statusTimer <= 0.0f && !_a.dead && !_a.ghost && _a.veil < 0.5f)
     {
         _a.statusTimer = 0.16f;
         const float h = _a.model->height * _a.model->voxelSize;
@@ -542,7 +588,7 @@ void DungeonView3D::updateActor(int _key, Actor& _a, float _dt)
 
 void DungeonView3D::drawActor(int _key, const Actor& _a) const
 {
-    if (_a.model == nullptr || _a.dissolve >= 1.0f || _a.appear <= 0.0f || (_a.dead && !_a.ghost && _key >= ENEMY_KEY))
+    if (_a.model == nullptr || _a.dissolve >= 1.0f || _a.veil >= 1.0f || _a.appear <= 0.0f || (_a.dead && !_a.ghost && _key >= ENEMY_KEY))
     {
         return;
     }
@@ -558,18 +604,22 @@ void DungeonView3D::drawActor(int _key, const Actor& _a) const
     const float lunge = _a.attack >= 0.0f ? std::sin(clamp01(_a.attack * 1.15f) * PI_F) * 6.5f : 0.0f;
     const Vec3 pos = _a.pos + Vec3(std::sin(_a.yaw), 0.0f, std::cos(_a.yaw)) * lunge;
     const float grow = _a.appear < 1.0f ? 0.4f + 0.6f * smoothstepf(0.0f, 1.0f, _a.appear) : 1.0f;
-    ModelInstance m = poseModel(*_a.model, pos, _a.yaw, s, grow);
+    ModelInstance m = poseModel(*_a.model, pos, _a.yaw, s, grow * (_a.elite ? 1.28f : 1.0f) * (1.0f - 0.6f * _a.veil));
     m.flash = std::max(_a.flash * 0.85f, _a.appear < 1.0f ? (1.0f - _a.appear) * 0.9f : 0.0f);
     m.flashColor = _a.appear < 1.0f ? Vec3(0.8f, 0.4f, 1.0f) : _a.flashColor;
     m.dissolve = _a.dissolve;
     // 明るい色のキャラクターが日なたや灯りのそばで白く飛ばないよう、少し沈める
-    m.tint = _a.poisoned ? Vec3(0.66f, 0.54f, 0.80f) : Vec3(0.74f, 0.74f, 0.74f);
+    m.tint = _a.poisoned ? Vec3(0.66f, 0.54f, 0.80f) : _a.elite ? Vec3(0.86f, 0.62f, 0.94f) : Vec3(0.74f, 0.74f, 0.74f);
     m.xray = 0.6f;
     m.role = _a.kind == Kind::HERO ? FigureRole::HERO : _a.kind == Kind::PARTNER ? FigureRole::PARTNER : FigureRole::ENEMY;
     m.xrayColor = _a.kind == Kind::HERO ? Vec3(0.25f, 0.75f, 1.3f) : _a.kind == Kind::PARTNER ? Vec3(0.25f, 1.0f, 0.45f) : Vec3(1.2f, 0.22f, 0.18f);
     Renderer3D& r = Renderer3D::Instance();
     r.drawModel(m);
-    if (_a.dissolve <= 0.0f && _a.appear >= 1.0f && !(_a.dead && !_a.ghost && _key >= ENEMY_KEY))
+    if (_a.elite && !_a.ghost)
+    {
+        r.addLight({_a.pos + Vec3(0, 14, 5), Vec3(2.4f, 0.8f, 3.6f) * (0.75f + 0.25f * std::sin(mTime * 3.4f + _a.seed)), 46.0f, 0.1f});
+    }
+    if (_a.dissolve <= 0.0f && _a.veil <= 0.0f && _a.appear >= 1.0f && !(_a.dead && !_a.ghost && _key >= ENEMY_KEY))
     {
         r.addRing({_a.pos, _a.ring, m.role});
     }
@@ -664,11 +714,11 @@ void DungeonView3D::frame(float _time, float _dt)
         if (!a.charging || a.dead || a.ghost) { continue; }
         const int cx = static_cast<int>(a.goal.x) / 16, cy = static_cast<int>(a.goal.z) / 16;
         const float pulse = 0.5f + 0.5f * std::sin(mTime * 9.0f);
-        for (int y = cy - BOSS_CHARGE_RANGE; y <= cy + BOSS_CHARGE_RANGE; ++y)
+        for (int y = cy - CHARGE_SHAPE_REACH; y <= cy + CHARGE_SHAPE_REACH; ++y)
         {
-            for (int x = cx - BOSS_CHARGE_RANGE; x <= cx + BOSS_CHARGE_RANGE; ++x)
+            for (int x = cx - CHARGE_SHAPE_REACH; x <= cx + CHARGE_SHAPE_REACH; ++x)
             {
-                if (x < 0 || y < 0 || x >= FLOOR_W || y >= FLOOR_H || mCells[y][x] < FLOOR) { continue; }
+                if (!chargeShapeHits(a.shape, Ivec2(x - cx, y - cy)) || x < 0 || y < 0 || x >= FLOOR_W || y >= FLOOR_H || mCells[y][x] < FLOOR) { continue; }
                 const Vec3 at = tileCenter(x, y) + Vec3(0, 1.4f, 0);
                 CubeInstance mark;
                 mark.pos = at; mark.size = 14.4f; mark.stretch = 0.02f; mark.color = Vec3(1.0f, 0.10f, 0.06f); mark.alpha = 0.16f + 0.16f * pulse;
@@ -749,6 +799,44 @@ void DungeonView3D::frame(float _time, float _dt)
         r.drawModel(poseModel(models::trap(t.getType()), at, 0.0f, s));
         r.addLight({at + Vec3(0, 5, 0), models::trapGlow(t.getType()) * (1.6f + 0.6f * std::sin(mTime * 4.0f)), 34.0f, 0.0f});
     }
+    for (Lamp& lamp : mLamps)
+    {
+        const Vec3 at = tileCenter(lamp.tile.x, lamp.tile.y) + LAMP_OFFSET;
+        lamp.glow += ((lamp.lit ? 1.0f : 0.0f) - lamp.glow) * damp(5.0f, _dt);
+        if (!near(at)) { continue; }
+        AnimState s;
+        s.time = mTime + lamp.tile.x;
+        ModelInstance m = poseModel(models::wayLamp(lamp.lit), at, 0.0f, s, 1.25f);
+        if (!lamp.lit) { m.role = FigureRole::ITEM; } // まだともしていないものは、見つけやすいよう縁を光らせる
+        r.drawModel(m);
+        if (lamp.glow > 0.02f)
+        {
+            const float flicker = 1.0f + 0.07f * std::sin(mTime * 9.0f + lamp.tile.x * 2.1f) * std::sin(mTime * 5.3f + lamp.tile.y);
+            r.addLight({at + Vec3(0, 19, 6), Vec3(3.6f, 2.1f, 0.85f) * (lamp.glow * flicker), 74.0f, 0.3f});
+        }
+    }
+    for (const WaySite& site : mSites)
+    {
+        const Vec3 at = tileCenter(site.pos.x, site.pos.y);
+        if (!near(at)) { continue; }
+        AnimState s;
+        s.time = mTime + site.pos.x;
+        ModelInstance m = poseModel(models::site(site.type), at, 0.0f, s);
+        const Vec3 glow = models::siteGlow(site.type);
+        if (site.used)
+        {
+            m.tint = Vec3(0.42f, 0.42f, 0.48f); // 用の済んだ場所は、灯が落ちて見える
+            r.drawModel(m);
+            continue;
+        }
+        m.role = FigureRole::ITEM;
+        r.drawModel(m);
+        r.addLight({at + Vec3(0, 20, 13), glow * (0.85f + 0.2f * std::sin(mTime * 2.6f + site.pos.x)), 58.0f, 0.1f});
+        for (int side = -1; side <= 1; side += 2) // 両わきに立つ、細い光
+        {
+            Effects3D::beam(r, at + Vec3(side * 8.6f, 0, -7.6f), glow, 34.0f, 1.6f, mTime + side);
+        }
+    }
     for (const Ivec2& t : mStairs)
     {
         const Vec3 at = tileCenter(t.x, t.y);
@@ -756,7 +844,7 @@ void DungeonView3D::frame(float _time, float _dt)
     }
 
     mFx.ambient(*mWorld, mFocus, 210.0f, _dt);
-    mFx.weather(themeWeather(mTheme), mFocus, 150.0f, _dt);
+    mFx.weather(moodWeather(mMood, mTheme), mFocus, 150.0f, _dt);
     mFx.update(_dt);
     mFx.draw(r);
 
@@ -779,7 +867,11 @@ void DungeonView3D::renderLabels(SDL_Renderer* _renderer)
     {
         const Actor& a = entry.second;
         const bool show = a.barTimer > 0.0f || (entry.first >= ENEMY_KEY && a.hp < a.maxHp);
-        if (a.boss) { continue; } // 主は画面の上に大きく出す
+        if (a.boss || a.veil > 0.3f) { continue; } // 主は画面の上に大きく出す
+        if (a.elite && !a.dead && !a.ghost && r.project(a.pos + Vec3(0, a.model->height * a.model->voxelSize * 1.28f + 6.0f, 0), x, y))
+        {
+            text.draw(_renderer, a.name, static_cast<int>(x), static_cast<int>(y) - 26, {232, 176, 255, 255}, 14, true, TextCache::CENTER);
+        }
         if (a.dead || a.ghost || !show || a.appear < 1.0f || !r.project(a.pos + Vec3(0, a.model->height * a.model->voxelSize + 3.0f, 0), x, y))
         {
             continue;
@@ -811,6 +903,14 @@ void DungeonView3D::renderLabels(SDL_Renderer* _renderer)
         {
             text.draw(_renderer, "!", static_cast<int>(x), static_cast<int>(y) - 30, {255, 226, 80, 255}, 28, true, TextCache::CENTER);
             text.draw(_renderer, t.name, static_cast<int>(x), static_cast<int>(y), {255, 255, 255, 255}, 14, false, TextCache::CENTER);
+        }
+    }
+    for (const WaySite& site : mSites)
+    {
+        const Vec3 at = tileCenter(site.pos.x, site.pos.y);
+        if (!site.used && length(at - mFocus) < 130.0f && r.project(at + Vec3(0, 22, -4), x, y) && y > 0)
+        {
+            text.draw(_renderer, WaySite::NameOf(site.type), static_cast<int>(x), static_cast<int>(y) - 10, {255, 240, 200, 255}, 14, false, TextCache::CENTER);
         }
     }
     for (const Popup& p : mPopups)
@@ -857,6 +957,17 @@ void DungeonView3D::renderMinimap(SDL_Renderer* _renderer, const SDL_Rect& _area
     for (const Ivec2& t : mStairs) { if (seen(t.x, t.y)) { dot(t.x, t.y, mSealed ? SDL_Color{255, 90, 90, 255} : SDL_Color{90, 240, 255, 255}, 1); } }
     for (const Pickup& p : mPickups) { if (seen(p.tile.x, p.tile.y)) { figure(p.tile.x, p.tile.y, FigureRole::ITEM, -1); } }
     for (const Trap& t : mTraps) { dot(t.getPos().x, t.getPos().y, {190, 90, 240, 255}, 0); }
+    for (const Lamp& lamp : mLamps)
+    {
+        if (seen(lamp.tile.x, lamp.tile.y)) { dot(lamp.tile.x, lamp.tile.y, lamp.lit ? SDL_Color{255, 176, 84, 255} : SDL_Color{150, 154, 172, 255}, 0); }
+    }
+    for (const WaySite& site : mSites)
+    {
+        if (site.used || !seen(site.pos.x, site.pos.y)) { continue; }
+        const unsigned c = WaySite::ColorOf(site.type);
+        dot(site.pos.x, site.pos.y, {8, 10, 22, 255}, 2);
+        dot(site.pos.x, site.pos.y, {static_cast<Uint8>(c >> 16 & 0xFF), static_cast<Uint8>(c >> 8 & 0xFF), static_cast<Uint8>(c & 0xFF), 255}, 1);
+    }
     for (const Target& t : mTargets) { if (seen(t.tile.x, t.tile.y) && blink) { figure(t.tile.x, t.tile.y, FigureRole::LOST, 1); } }
     const Vec3 heroPos = mActors[HERO_KEY].goal;
     for (const auto& entry : mActors)
@@ -866,7 +977,7 @@ void DungeonView3D::renderMinimap(SDL_Renderer* _renderer, const SDL_Rect& _area
         const int tx = static_cast<int>(a.goal.x) / 16, ty = static_cast<int>(a.goal.z) / 16;
         if (entry.first == HERO_KEY) { continue; }
         if (entry.first < ENEMY_KEY) { figure(tx, ty, FigureRole::PARTNER, 0); }
-        else if (seen(tx, ty) && (mRevealAll || length(a.goal - heroPos) < 190.0f)) { figure(tx, ty, FigureRole::ENEMY, 0); }
+        else if (a.veil < 0.5f && seen(tx, ty) && (mRevealAll || length(a.goal - heroPos) < 190.0f)) { figure(tx, ty, FigureRole::ENEMY, 0); }
     }
     figure(static_cast<int>(heroPos.x) / 16, static_cast<int>(heroPos.z) / 16, FigureRole::HERO, 1);
     dot(static_cast<int>(heroPos.x) / 16, static_cast<int>(heroPos.z) / 16, {255, 255, 255, 255}, blink ? 1 : 0);

@@ -921,6 +921,135 @@ ModelPtr makeTrap(TRAP_TYPE _type)
 }
 
 /// @brief 灯守隊の紋章。のぼる朝日の輪のなかに灯籠
+ModelPtr makeSite(WAY_SITE _type)
+{
+    const Mat glowMat = modelMat(WaySite::ColorOf(_type), 3.0f, 0.4f);
+    const Mat wood = modelMat(0x6E4A2C, 0, 0.2f), darkWood = modelMat(0x3E2A1C, 0, 0.15f), stone = modelMat(0x7C8494, 0, 0.35f), darkStone = modelMat(0x4C5262, 0, 0.3f);
+    const Mat brass = modelMat(0xC89A44, 0.1f, 0.8f), lamp = modelMat(0xFFC85A, 5.0f);
+    ModelBuilder b("site" + std::to_string(_type));
+    b.part(Role::BODY, {0, 0, 0});
+    switch (_type)
+    {
+    case SITE_PEDDLER:
+    {
+        // 大きな荷を背負い、灯りをさげた行商人
+        const Mat cloth = modelMat(0x3C5A78, 0, 0.1f), hem = modelMat(0xD8A24A, 0.1f, 0.3f), straw = modelMat(0xB8935A, 0, 0.1f), strawDark = modelMat(0x7E6038, 0, 0.1f), dark = modelMat(0x15161F), eye = modelMat(0xFFE28A, 4.0f);
+        const Mat pack = modelMat(0x8A5A34, 0, 0.15f), roll = modelMat(0xB84E46, 0, 0.1f), roll2 = modelMat(0x4E8A66, 0, 0.1f);
+        b.fill({-5, 0, -8}, {5, 11, 1}, [&](Vec3 p) {
+            const float d = std::sqrt(sq(p.x) + sq(p.z + 3.5f)), r = 4.4f - p.y * 0.2f;
+            return d < r ? static_cast<int>(p.y < 1.4f ? hem : cloth) : 0;
+        });
+        b.ellipsoid({0, 11.6f, -3.0f}, {2.8f, 2.8f, 2.7f}, dark);
+        b.box({-1.6f, 11.2f, -0.9f}, {-0.6f, 12.4f, 0.1f}, eye).box({0.6f, 11.2f, -0.9f}, {1.6f, 12.4f, 0.1f}, eye);
+        b.fill({-7, 12.4f, -10}, {7, 17, 4}, [&](Vec3 p) { // すげ笠
+            const float d = std::sqrt(sq(p.x) + sq(p.z + 3.0f)), top = 16.6f - d * 0.62f;
+            return d < 5.0f && p.y < top && p.y > top - 1.4f ? static_cast<int>(std::fabs(std::remainder(d, 1.6f)) < 0.35f ? strawDark : straw) : 0;
+        });
+        b.box({-5.2f, 4.0f, -9.6f}, {5.2f, 14.0f, -6.6f}, pack);
+        b.limb({-6.4f, 15.0f, -8.2f}, {6.4f, 15.0f, -8.2f}, 1.3f, 1.3f, roll).limb({-5.4f, 17.2f, -8.2f}, {5.4f, 17.2f, -8.2f}, 1.1f, 1.1f, roll2);
+        b.limb({5.0f, 13.0f, -7.6f}, {8.0f, 15.0f, -3.0f}, 0.4f, 0.4f, darkWood);
+        b.box({6.8f, 9.4f, -4.2f}, {9.2f, 13.0f, -1.8f}, lamp).box({6.4f, 13.0f, -4.6f}, {9.6f, 13.9f, -1.4f}, brass).box({6.4f, 8.6f, -4.6f}, {9.6f, 9.4f, -1.4f}, brass);
+        // 足もとに広げた品物
+        b.box({-7.6f, 0, 1.6f}, {7.6f, 0.6f, 6.4f}, roll);
+        b.ellipsoid({-5.0f, 1.8f, 4.0f}, {1.3f, 1.4f, 1.3f}, modelMat(0x6CE07A, 1.4f, 0.8f)).ellipsoid({-1.6f, 1.8f, 4.0f}, {1.3f, 1.4f, 1.3f}, modelMat(0xFF7A6A, 1.4f, 0.8f));
+        b.box({1.0f, 0.6f, 3.0f}, {3.0f, 2.8f, 5.0f}, brass).ellipsoid({5.4f, 1.6f, 4.0f}, {1.5f, 1.2f, 1.5f}, modelMat(0x7CC8FF, 1.2f, 0.8f));
+        break;
+    }
+    case SITE_SEALED_BOX:
+    {
+        const Mat iron = modelMat(0x3A3F52, 0, 0.8f), box = modelMat(0x54365E, 0, 0.25f), lid = modelMat(0x6C4678, 0, 0.3f);
+        b.fill({-7, 0, -8}, {7, 11, 1}, [&](Vec3 p) {
+            const float arch = 7.0f + std::sqrt(std::max(0.0f, 1.0f - sq((p.z + 3.5f) / 4.4f))) * 3.2f;
+            if (p.y > arch || std::fabs(p.x) > 6.6f || std::fabs(p.z + 3.5f) > 4.3f) { return 0; }
+            const bool seam = std::fabs(p.y - 6.7f) < 0.45f, band = std::fabs(std::fabs(p.x) - 4.4f) < 0.8f || std::fabs(p.x) > 6.0f || p.y < 0.9f;
+            return static_cast<int>(seam ? glowMat : band ? iron : p.y > 6.7f ? lid : box);
+        });
+        for (int side = -1; side <= 1; side += 2) // 斜めにかけた鎖
+        {
+            for (int i = 0; i < 9; ++i)
+            {
+                b.ellipsoid({side * (-5.6f + i * 1.4f), 1.4f + i * 0.95f, 1.0f}, {0.75f, 0.6f, 0.6f}, i % 2 == 0 ? iron : darkStone);
+            }
+        }
+        b.box({-1.8f, 3.6f, 0.8f}, {1.8f, 7.2f, 2.2f}, brass).box({-0.5f, 4.4f, 2.0f}, {0.5f, 6.0f, 2.6f}, glowMat);
+        break;
+    }
+    case SITE_SHRINE:
+    {
+        const Mat roof = modelMat(0xA8443A, 0, 0.2f), ridge = modelMat(0x6E2A2A, 0, 0.2f), rope = modelMat(0xE8DDBE, 0, 0.05f);
+        b.box({-7, 0, -8.5f}, {7, 1.6f, 1.5f}, darkStone).box({-5.8f, 1.6f, -8}, {5.8f, 3.0f, 0.4f}, stone);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            b.box({side * 4.4f - 0.7f, 3.0f, -1.4f}, {side * 4.4f + 0.7f, 10.6f, 0.0f}, wood).box({side * 4.4f - 0.7f, 3.0f, -7.4f}, {side * 4.4f + 0.7f, 10.6f, -6.0f}, wood);
+        }
+        b.box({-4.4f, 3.0f, -7.4f}, {4.4f, 10.6f, -6.6f}, darkWood);
+        b.fill({-8, 10, -10}, {8, 17, 3}, [&](Vec3 p) { // 反りのある屋根
+            const float d = std::fabs(p.z + 3.7f), top = 16.0f - d * 0.95f + sq(p.x / 8.0f) * 1.2f;
+            if (p.y > top || p.y < top - 1.7f || d > 6.0f) { return 0; }
+            return static_cast<int>(d < 0.8f || std::fabs(p.x) > 7.2f ? ridge : roof);
+        });
+        b.limb({-4.4f, 9.6f, 0.2f}, {0, 8.7f, 0.4f}, 0.6f, 0.75f, rope).limb({0, 8.7f, 0.4f}, {4.4f, 9.6f, 0.2f}, 0.75f, 0.6f, rope);
+        b.box({-2.0f, 3.0f, -5.4f}, {2.0f, 4.2f, -2.0f}, brass);
+        b.part(Role::FLAME, {0, 4.2f, -3.7f}).ellipsoid({0, 6.0f, -3.7f}, {1.6f, 2.2f, 1.6f}, glowMat).ellipsoid({0, 7.6f, -3.7f}, {0.8f, 1.5f, 0.8f}, lamp);
+        break;
+    }
+    case SITE_SPRING:
+    {
+        const Mat water = modelMat(0x4CC4F0, 1.5f, 0.95f), foam = modelMat(0xE8FAFF, 2.2f, 0.9f), moss = modelMat(0x4E8A4A, 0, 0.05f, MAT_LEAF);
+        b.fill({-8, 0, -9}, {8, 5, 7}, [&](Vec3 p) {
+            const float d = std::sqrt(sq(p.x) + sq(p.z + 1.0f)) + 0.35f * std::sin(std::atan2(p.x, p.z + 1.0f) * 7.0f);
+            if (d > 7.4f) { return 0; }
+            if (d < 5.4f) { return p.y < 1.4f ? static_cast<int>(std::fabs(std::remainder(d, 2.2f)) < 0.3f ? foam : water) : 0; }
+            const float h = 2.2f + 0.8f * std::sin(std::atan2(p.x, p.z + 1.0f) * 5.0f) + (p.z < -3.0f ? 1.2f : 0.0f);
+            return p.y < h ? static_cast<int>(p.y > h - 0.7f && cellHash(p, 3) % 3 == 0 ? moss : cellHash(p, 2) % 4 == 0 ? darkStone : stone) : 0;
+        });
+        b.limb({0, 1.0f, -7.6f}, {0, 7.4f, -7.6f}, 1.3f, 1.0f, darkStone).limb({0, 7.0f, -7.6f}, {0, 6.6f, -4.6f}, 0.9f, 0.7f, stone);
+        b.limb({0, 6.2f, -4.4f}, {0, 1.2f, -3.6f}, 0.5f, 0.7f, foam);
+        break;
+    }
+    case SITE_OFFERING:
+    default:
+    {
+        b.box({-7, 0, -7.5f}, {7, 1.0f, 0.5f}, darkWood);
+        b.fill({-7, 1, -8}, {7, 9, 1}, [&](Vec3 p) {
+            const float ax = std::fabs(p.x), az = std::fabs(p.z + 3.5f);
+            if (ax > 6.2f || az > 3.6f || p.y > 8.4f) { return 0; }
+            const bool wall = ax > 5.2f || az > 2.7f;
+            if (!wall) { return p.y > 7.4f && std::fabs(std::remainder(p.x, 2.0f)) < 0.55f ? static_cast<int>(wood) : p.y < 5.8f ? static_cast<int>(cellHash(p, 2) % 3 == 0 ? glowMat : brass) : 0; }
+            return static_cast<int>(ax > 5.2f && az > 2.7f ? brass : std::fabs(p.y - 4.6f) < 0.5f ? darkWood : wood);
+        });
+        b.box({-2.6f, 2.6f, 0.0f}, {2.6f, 6.6f, 0.7f}, darkWood).ellipsoid({0, 4.6f, 0.6f}, {1.6f, 1.6f, 0.7f}, glowMat);
+        // 後ろに立つ柱と、さげた鈴
+        b.limb({-5.6f, 0, -8.2f}, {-5.6f, 15.0f, -8.2f}, 0.7f, 0.6f, darkWood).limb({5.6f, 0, -8.2f}, {5.6f, 15.0f, -8.2f}, 0.7f, 0.6f, darkWood).limb({-7.0f, 15.0f, -8.2f}, {7.0f, 15.0f, -8.2f}, 0.8f, 0.8f, modelMat(0xB84038, 0, 0.2f));
+        b.limb({0, 15.0f, -7.8f}, {0, 11.8f, -7.2f}, 0.35f, 0.35f, modelMat(0xE8DDBE)).ellipsoid({0, 10.8f, -7.2f}, {1.5f, 1.5f, 1.5f}, brass);
+        break;
+    }
+    }
+    return b.build();
+}
+
+ModelPtr makeWayLamp(bool _lit)
+{
+    // 石の柱に、油皿をのせた灯。上から見おろしても、灯の有無がわかるようにする
+    const Mat stone = modelMat(0xA2A8B8, 0, 0.3f), dark = modelMat(0x5E6476, 0, 0.25f), band = modelMat(0xC08A3E, 0.05f, 0.7f);
+    const Mat bed = _lit ? modelMat(0xFF9A3C, 4.0f) : modelMat(0x24222C), ember = modelMat(0xC2501E, 1.8f);
+    ModelBuilder b(_lit ? "wayLampLit" : "wayLamp");
+    b.part(Role::BODY, {0, 0, 0});
+    b.box({-3.0f, 0, -3.0f}, {3.0f, 1.2f, 3.0f}, dark).box({-2.2f, 1.2f, -2.2f}, {2.2f, 2.2f, 2.2f}, stone);
+    b.limb({0, 2.0f, 0}, {0, 8.4f, 0}, 1.4f, 1.1f, stone).box({-1.7f, 5.0f, -1.7f}, {1.7f, 5.8f, 1.7f}, band);
+    b.fill({-4, 8, -4}, {4, 12, 4}, [&](Vec3 p) {
+        const float d = std::sqrt(p.x * p.x + p.z * p.z), rim = 1.6f + (p.y - 8.0f) * 0.62f;
+        if (d > rim) { return 0; }
+        if (d < rim - 1.0f && p.y > 10.2f) { return p.y < 11.0f ? static_cast<int>(!_lit && cellHash(p, 2) % 4 == 0 ? ember : bed) : 0; }
+        return static_cast<int>(p.y > 11.0f ? band : p.y > 9.6f ? stone : dark);
+    });
+    if (_lit)
+    {
+        b.part(Role::FLAME, {0, 11.0f, 0}).ellipsoid({0, 13.4f, 0}, {2.3f, 3.0f, 2.3f}, modelMat(0xFF8A2A, 3.6f)).ellipsoid({0, 16.0f, 0}, {1.2f, 2.4f, 1.2f}, modelMat(0xFFB04A, 4.0f)).ellipsoid({0, 12.8f, 0}, {1.4f, 2.0f, 1.4f}, modelMat(0xFFF0B8, 5.0f));
+    }
+    return b.build();
+}
+
 ModelPtr makeEmblem()
 {
     const Mat gold = modelMat(0xFFD23A, 0.8f, 0.95f), brass = modelMat(0xB98A3C, 0.0f, 0.6f), lamp = modelMat(0xFFC85A, 5.0f), hot = modelMat(0xFFF2C8, 6.0f);
@@ -1033,6 +1162,23 @@ const VoxelModel& trap(TRAP_TYPE _type)
     return *all[i];
 }
 
+const VoxelModel& site(WAY_SITE _type)
+{
+    static std::array<ModelPtr, WAY_SITE_COUNT> all;
+    const size_t i = static_cast<size_t>(std::clamp(static_cast<int>(_type), 0, WAY_SITE_COUNT - 1));
+    if (!all[i])
+    {
+        all[i] = makeSite(static_cast<WAY_SITE>(i));
+    }
+    return *all[i];
+}
+
+const VoxelModel& wayLamp(bool _lit)
+{
+    static const ModelPtr lit = makeWayLamp(true), out = makeWayLamp(false);
+    return _lit ? *lit : *out;
+}
+
 const VoxelModel& emblem()
 {
     static const ModelPtr model = makeEmblem();
@@ -1041,6 +1187,7 @@ const VoxelModel& emblem()
 
 Vec3 itemGlow(ITEM_TYPE _type) { return srgbToLinear(itemLook(_type).color); }
 Vec3 trapGlow(TRAP_TYPE _type) { return srgbToLinear(trapColor(_type)); }
+Vec3 siteGlow(WAY_SITE _type) { return srgbToLinear(WaySite::ColorOf(_type)); }
 } // namespace models
 
 ModelInstance poseModel(const VoxelModel& _model, const Vec3& _pos, float _yaw, const AnimState& _anim, float _scale)

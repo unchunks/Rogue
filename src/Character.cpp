@@ -237,6 +237,7 @@ std::string Character::attack(Character &_opponent)
 std::string Character::receiveDamage(int _damage)
 {
     receivingDamage = true;
+    if (isDeepAsleep()) { wakeUp(); }
 
     _damage -= (VIT / 2);
     if (_damage <= 0)
@@ -641,6 +642,7 @@ int Character::applyDirectDamage(int _amount, bool _flash)
     {
         receivingDamage = true;
     }
+    if (isDeepAsleep()) { wakeUp(); }
     const int prevHp = nowHP;
     nowHP -= _amount;
     if (nowHP <= 0)

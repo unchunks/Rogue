@@ -60,6 +60,7 @@ struct FloorTransitionEvent
 {
     int currentFloor;
     bool isLastFloor;
+    std::string note = {};  // 夜模様の名前
 };
 
 // シーン遷移リクエストイベント
